@@ -1,0 +1,318 @@
+{
+  "snapshot_id": "synthetic-cn-v1",
+  "businesses": [
+    {
+      "business_id": "s80",
+      "city": "上海",
+      "name": "合成小馆",
+      "cuisine": "本帮菜",
+      "avg_cost_cny": 80
+    },
+    {
+      "business_id": "s100",
+      "city": "上海",
+      "name": "合成小馆",
+      "cuisine": "川菜",
+      "avg_cost_cny": 100
+    },
+    {
+      "business_id": "s0",
+      "city": "上海",
+      "name": "合成茶餐厅",
+      "cuisine": "粤菜",
+      "avg_cost_cny": null
+    }
+  ],
+  "reviews": [
+    {
+      "review_id": 2,
+      "business_id": "s80",
+      "time_ms": 1300000000000,
+      "content": "包间很安静。"
+    },
+    {
+      "review_id": 3,
+      "business_id": "s80",
+      "time_ms": 1310000000000,
+      "content": "环境安静，适合聊天。"
+    },
+    {
+      "review_id": 4,
+      "business_id": "s100",
+      "time_ms": 1310000000000,
+      "content": "晚上有点吵。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "normal",
+      "request": {
+        "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+        "members": [
+          {
+            "member_id": "甲",
+            "preferences": {
+              "本帮菜": 1
+            }
+          },
+          {
+            "member_id": "乙",
+            "preferences": {
+              "安静": 1
+            }
+          }
+        ],
+        "city": "上海",
+        "max_avg_cost_cny": 80
+      },
+      "expected": {
+        "eligible": [
+          "s80"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "over_budget": [
+          "s100"
+        ],
+        "score": 100,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "missing_origin",
+      "request": {
+        "original_text": "在上海，两个人只考虑直线距离1000米以内的店。",
+        "members": [
+          {
+            "member_id": "甲"
+          },
+          {
+            "member_id": "乙"
+          }
+        ],
+        "city": "上海",
+        "max_distance_m": 1000,
+        "pending_questions": [
+          "从哪里出发？"
+        ]
+      },
+      "reply": {
+        "origin": {
+          "latitude": 31.23,
+          "longitude": 121.47,
+          "coordinate_system": "synthetic-cn-v1"
+        }
+      },
+      "expected": {
+        "missing": [
+          "origin"
+        ],
+        "action": "ask_user"
+      }
+    },
+    {
+      "id": "cross_store",
+      "base": "normal",
+      "inject": {
+        "business_id": "s80",
+        "review_id": 4
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "repair_role": "restaurant",
+        "actual_owner": "s100"
+      }
+    },
+    {
+      "id": "budget_change",
+      "base": "normal",
+      "reply": {
+        "max_avg_cost_cny": 120,
+        "changed_fields": [
+          "max_avg_cost_cny"
+        ]
+      },
+      "expected": {
+        "eligible": [
+          "s80",
+          "s100"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "reuse": [
+          "s80"
+        ],
+        "added": [
+          "s100"
+        ]
+      }
+    }
+  ],
+  "outputs": {
+    "restaurant": {
+      "sampling_manifest": {
+        "snapshot_id": "synthetic-cn-v1",
+        "pool_ref": "normal",
+        "limit": 20,
+        "seed": 42,
+        "eligible_count": 1,
+        "selected_ids": [
+          "s80"
+        ],
+        "truncated": false
+      },
+      "candidates": [
+        {
+          "business_id": "s80",
+          "city": "上海",
+          "name": "合成小馆",
+          "cuisine": "本帮菜",
+          "avg_cost_cny": 80
+        }
+      ],
+      "pending_ids": [
+        "s0"
+      ],
+      "review_features": [
+        {
+          "business_id": "s80",
+          "aspect": "安静",
+          "sample_size": 2,
+          "start_ms": 1300000000000,
+          "end_ms": 1310000000000,
+          "verdict": "PASS",
+          "evidence_refs": [
+            "r2",
+            "r3"
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "business_id": "s80",
+          "member_id": "甲",
+          "preference": "本帮菜",
+          "verdict": "PASS",
+          "evidence_refs": [
+            "cuisine"
+          ]
+        },
+        {
+          "business_id": "s80",
+          "member_id": "乙",
+          "preference": "安静",
+          "verdict": "PASS",
+          "evidence_refs": [
+            "r2",
+            "r3"
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "price",
+          "field": "avg_cost_cny",
+          "source_type": "synthetic",
+          "snapshot_id": "synthetic-cn-v1",
+          "business_id": "s80"
+        },
+        {
+          "evidence_id": "cuisine",
+          "field": "cuisine",
+          "source_type": "synthetic",
+          "snapshot_id": "synthetic-cn-v1",
+          "business_id": "s80"
+        },
+        {
+          "evidence_id": "r2",
+          "review_id": 2,
+          "field": "content",
+          "source_type": "synthetic",
+          "snapshot_id": "synthetic-cn-v1",
+          "business_id": "s80"
+        },
+        {
+          "evidence_id": "r3",
+          "review_id": 3,
+          "field": "content",
+          "source_type": "synthetic",
+          "snapshot_id": "synthetic-cn-v1",
+          "business_id": "s80"
+        }
+      ]
+    },
+    "recommendation": {
+      "scoring_config_version": "equal-mean-min-v1",
+      "ranking": [
+        {
+          "business_id": "s80",
+          "constraints": {
+            "max_avg_cost_cny": "PASS"
+          },
+          "scores": [
+            {
+              "member_id": "甲",
+              "lower": 100,
+              "upper": 100,
+              "coverage": 1
+            },
+            {
+              "member_id": "乙",
+              "lower": 100,
+              "upper": 100,
+              "coverage": 1
+            }
+          ],
+          "group_score": 100,
+          "reason": "历史人均等于上限。菜系和两条环境证据分别支持两位成员的偏好。",
+          "evidence_refs": [
+            "price",
+            "cuisine",
+            "r2",
+            "r3"
+          ]
+        }
+      ],
+      "pending": [
+        {
+          "business_id": "s0",
+          "constraints": {
+            "max_avg_cost_cny": "UNKNOWN"
+          },
+          "reason": "缺少历史人均"
+        }
+      ],
+      "rejected": [
+        {
+          "business_id": "s100",
+          "constraints": {
+            "max_avg_cost_cny": "FAIL"
+          },
+          "reason": "超出历史预算"
+        }
+      ]
+    },
+    "verification": {
+      "verdict": "PASS",
+      "issues": []
+    },
+    "cross_store_report": {
+      "verdict": "FAIL",
+      "issues": [
+        {
+          "field": "review_id",
+          "business_id": "s80",
+          "expected": "s80",
+          "actual": "s100",
+          "evidence_refs": [
+            "synthetic-cn-v1:4"
+          ],
+          "repair_role": "restaurant",
+          "action": "重新关联评论"
+        }
+      ]
+    }
+  }
+}

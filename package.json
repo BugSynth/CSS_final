@@ -7,6 +7,10 @@
     "pnpm": ">=11 <12"
   },
   "scripts": {
-    "dsh:version": "pnpm dlx @deepseek-ai/dsh@0.3.0-rc.4 --version"
+    "dsh:version": "dsh --version"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   }
 }

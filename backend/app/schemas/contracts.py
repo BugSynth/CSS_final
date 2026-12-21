@@ -1,0 +1,260 @@
+"""Version 1 of the shared contracts for the four restaurant agents."""
+
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+Role = Literal["requirement", "restaurant", "recommendation", "verification"]
+Verdict = Literal["PASS", "FAIL", "UNKNOWN"]
+City = Literal["北京", "上海", "成都"]
+T = TypeVar("T")
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+
+
+class Member(Contract):
+    member_id: str = Field(min_length=1)
+    preferences: dict[str, float] = Field(default_factory=dict)
+    restrictions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def valid_weights(self):
+        if self.preferences and (min(self.preferences.values()) < 0 or sum(self.preferences.values()) <= 0):
+            raise ValueError("Preference weights must be nonnegative with positive total")
+        return self
+
+
+class Origin(Contract):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    coordinate_system: str = Field(min_length=1)
+
+
+class GroupRequest(Contract):
+    original_text: str = Field(min_length=1)
+    city: City | None = None
+    members: list[Member] = Field(default_factory=list)
+    max_avg_cost_cny: float | None = Field(default=None, gt=0)
+    max_distance_m: float | None = Field(default=None, gt=0)
+    origin: Origin | None = None
+    required_cuisines: list[str] = Field(default_factory=list)
+    changed_fields: list[str] = Field(default_factory=list)
+    pending_questions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def distinct_members(self):
+        if len({member.member_id for member in self.members}) != len(self.members):
+            raise ValueError("Duplicate member_id")
+        return self
+
+    def required_inputs(self) -> list[str]:
+        missing = []
+        if not self.city:
+            missing.append("city")
+        if not self.members:
+            missing.append("members")
+        if self.max_distance_m is not None and self.origin is None:
+            missing.append("origin")
+        return missing
+
+
+class EvidenceRecord(Contract):
+    evidence_id: str = Field(min_length=1)
+    source_type: Literal["synthetic", "dianping_snapshot"]
+    snapshot_id: str = Field(min_length=1)
+    business_id: str = Field(min_length=1)
+    field: str = Field(min_length=1)
+    review_id: int | None = Field(default=None, ge=2)
+
+
+class CandidateRestaurant(Contract):
+    business_id: str = Field(min_length=1)
+    name: str
+    city: City
+    cuisine: str
+    avg_cost_cny: float | None = Field(default=None, gt=0)
+    distance_m: float | None = Field(default=None, ge=0)
+
+
+class SamplingManifest(Contract):
+    snapshot_id: str
+    seed: int
+    limit: int = Field(gt=0)
+    eligible_count: int = Field(ge=0)
+    selected_ids: list[str]
+    pool_ref: str = Field(min_length=1)
+    truncated: bool
+
+    @model_validator(mode="after")
+    def check_selection(self):
+        if self.truncated != (self.eligible_count > self.limit):
+            raise ValueError("Inconsistent truncation flag")
+        if len(self.selected_ids) != min(self.eligible_count, self.limit):
+            raise ValueError("Unexpected sample size")
+        if len(set(self.selected_ids)) != len(self.selected_ids):
+            raise ValueError("Duplicate sampled business")
+        return self
+
+
+class AspectEvidence(Contract):
+    business_id: str
+    aspect: str
+    verdict: Verdict
+    evidence_refs: list[str]
+    sample_size: int = Field(ge=0)
+    start_ms: int | None = None
+    end_ms: int | None = None
+
+
+class MemberMatch(Contract):
+    member_id: str
+    business_id: str
+    preference: str
+    verdict: Verdict
+    evidence_refs: list[str]
+
+
+class RestaurantInsights(Contract):
+    sampling_manifest: SamplingManifest
+    candidates: list[CandidateRestaurant]
+    pending_ids: list[str] = Field(default_factory=list)
+    review_features: list[AspectEvidence] = Field(default_factory=list)
+    matches: list[MemberMatch] = Field(default_factory=list)
+    evidence: list[EvidenceRecord] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def consistent_snapshot(self):
+        ids = [item.business_id for item in self.candidates]
+        if sorted(ids) != sorted(self.sampling_manifest.selected_ids):
+            raise ValueError("Candidate IDs differ from the sampled IDs")
+        if any(item.snapshot_id != self.sampling_manifest.snapshot_id for item in self.evidence):
+            raise ValueError("Mixed snapshots")
+        return self
+
+
+class MemberScore(Contract):
+    member_id: str
+    lower: float = Field(ge=0, le=100)
+    upper: float = Field(ge=0, le=100)
+    coverage: float = Field(ge=0, le=1)
+
+
+class Decision(Contract):
+    business_id: str
+    constraints: dict[str, Verdict]
+    scores: list[MemberScore] = Field(default_factory=list)
+    group_score: float | None = Field(default=None, ge=0, le=100)
+    reason: str
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class RecommendationSet(Contract):
+    scoring_config_version: str
+    ranking: list[Decision]
+    pending: list[Decision]
+    rejected: list[Decision]
+
+
+class Issue(Contract):
+    field: str
+    business_id: str | None = None
+    expected: str
+    actual: str
+    evidence_refs: list[str]
+    repair_role: Role | None = None
+    action: str
+
+
+class VerificationReport(Contract):
+    verdict: Verdict
+    issues: list[Issue] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def consistent_verdict(self):
+        if self.verdict == "PASS" and self.issues:
+            raise ValueError("PASS cannot contain unresolved issues")
+        if self.verdict == "FAIL" and not self.issues:
+            raise ValueError("FAIL must identify a problem")
+        return self
+
+
+class TaskContext(Contract):
+    session_id: str
+    run_id: str
+    task_id: str
+    request_version: int = Field(ge=1)
+    attempt: int = Field(default=1, ge=1)
+    snapshot_id: str
+
+
+class AgentResult(Contract, Generic[T]):
+    run_id: str
+    task_id: str
+    request_version: int = Field(ge=1)
+    attempt: int = Field(default=1, ge=1)
+    agent_name: Role
+    success: bool
+    data: T | None = None
+    errors: list[str] = Field(default_factory=list)
+    missing_fields: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    next_actions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_execution(self):
+        if self.success and self.data is None:
+            raise ValueError("Successful execution requires a result")
+        if not self.success and not self.errors:
+            raise ValueError("Failed execution requires an error")
+        return self
+
+
+class RunEvent(TaskContext):
+    event_id: str
+    seq: int = Field(ge=1)
+    sender: str
+    recipient: str
+    trigger: str
+    action: str
+    status: str
+    result_ref: str | None = None
+    evidence_refs: list[str] = Field(default_factory=list)
+    disposition: Literal["accepted", "rejected", "pending"] = "pending"
+
+
+class SharedState(Contract):
+    session_id: str
+    run_id: str
+    parent_run_id: str | None = None
+    request_version: int = Field(ge=1)
+    snapshot_id: str
+    scoring_config_version: str
+    request: GroupRequest
+    insights: RestaurantInsights | None = None
+    recommendation: RecommendationSet | None = None
+    verification: VerificationReport | None = None
+    completed_tasks: list[str] = Field(default_factory=list)
+    invalidated_tasks: list[str] = Field(default_factory=list)
+    events: list[RunEvent] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def consistent_versions(self):
+        if self.insights and self.insights.sampling_manifest.snapshot_id != self.snapshot_id:
+            raise ValueError("Insights belong to a different snapshot")
+        if self.recommendation and self.recommendation.scoring_config_version != self.scoring_config_version:
+            raise ValueError("Scoring configuration mismatch")
+        last_seq = 0
+        seen = set()
+        for event in self.events:
+            if (event.session_id, event.run_id, event.request_version, event.snapshot_id) != (
+                self.session_id, self.run_id, self.request_version, self.snapshot_id
+            ):
+                raise ValueError("Stale event")
+            if event.seq <= last_seq or event.event_id in seen:
+                raise ValueError("Repeated or unordered event")
+            last_seq = event.seq
+            seen.add(event.event_id)
+        return self
