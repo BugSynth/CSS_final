@@ -11,6 +11,7 @@ from backend.app.schemas.contracts import (
     AgentResult, CandidateRestaurant, GroupRequest, RecommendationSet, RestaurantInsights,
     RunEvent, SamplingManifest, VerificationReport,
 )
+from backend.tests.harness.check_dsh import Probe, synthetic_tools
 
 
 @pytest.fixture
@@ -94,6 +95,43 @@ def test_versions_and_event_order(sample, cases):
     assert EventPage(run_id="r", events=[event], next_seq=1).events[0] == event
     assert AgentInput(context=event.model_dump(include={"session_id", "run_id", "task_id",
                       "request_version", "snapshot_id"}), request=state.request).request == state.request
+
+
+@pytest.mark.parametrize("score, verdict, action", [
+    (100, "PASS", "complete"),
+    (99, "FAIL", "recommendation"),
+    (98, "FAIL", "recommendation"),
+    (0, "FAIL", "recommendation"),
+    (99.5, "FAIL", "recommendation"),
+    (None, "UNKNOWN", "unresolved"),
+])
+def test_probe_score(score, verdict, action):
+    probe = Probe(run_id="r", task_id="t", score=score)
+    report = VerificationReport.model_validate(synthetic_tools(probe)["verify_recommendation"])
+    assert report.verdict == verdict
+    assert after_verification(report) == action
+    if verdict == "FAIL":
+        assert report.issues[0].actual == str(score)
+        assert report.issues[0].expected == "100"
+
+
+def test_event_page_context_and_cursor():
+    first = dict(session_id="s", run_id="r", request_version=1, snapshot_id="v1",
+                 task_id="t1", seq=5, event_id="e1", sender="requirement",
+                 recipient="restaurant", trigger="ready", action="search", status="pending")
+    last = {**first, "task_id": "t2", "seq": 6, "event_id": "e2"}
+    assert EventPage(run_id="r", events=[], next_seq=5).next_seq == 5
+    assert EventPage(run_id="r", events=[first, last], next_seq=6).events[-1].seq == 6
+    with pytest.raises(ValidationError):
+        EventPage(run_id="other", events=[first], next_seq=5)
+    with pytest.raises(ValidationError):
+        EventPage(run_id="r", events=[first, last], next_seq=7)
+    for change in ({"session_id": "other"}, {"run_id": "other"}, {"request_version": 2},
+                   {"snapshot_id": "v2"}, {"event_id": "e1"}, {"event_id": ""},
+                   {"seq": 5}, {"seq": 4}):
+        invalid = {**last, **change}
+        with pytest.raises(ValidationError):
+            EventPage(run_id="r", events=[first, invalid], next_seq=invalid["seq"])
 
 
 def test_contract_boundaries(sample):

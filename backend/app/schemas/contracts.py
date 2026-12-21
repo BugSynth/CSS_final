@@ -213,7 +213,7 @@ class AgentResult(Contract, Generic[T]):
 
 
 class RunEvent(TaskContext):
-    event_id: str
+    event_id: str = Field(min_length=1)
     seq: int = Field(ge=1)
     sender: str
     recipient: str
@@ -223,6 +223,23 @@ class RunEvent(TaskContext):
     result_ref: str | None = None
     evidence_refs: list[str] = Field(default_factory=list)
     disposition: Literal["accepted", "rejected", "pending"] = "pending"
+
+
+def validate_events(events: list[RunEvent], run_id: str) -> None:
+    if not events:
+        return
+    first = events[0]
+    seen = set()
+    last_seq = 0
+    for event in events:
+        if (event.run_id, event.session_id, event.request_version, event.snapshot_id) != (
+            run_id, first.session_id, first.request_version, first.snapshot_id
+        ):
+            raise ValueError("Mixed event contexts")
+        if event.seq <= last_seq or event.event_id in seen:
+            raise ValueError("Repeated or unordered event")
+        seen.add(event.event_id)
+        last_seq = event.seq
 
 
 class SharedState(Contract):
@@ -246,15 +263,11 @@ class SharedState(Contract):
             raise ValueError("Insights belong to a different snapshot")
         if self.recommendation and self.recommendation.scoring_config_version != self.scoring_config_version:
             raise ValueError("Scoring configuration mismatch")
-        last_seq = 0
-        seen = set()
-        for event in self.events:
-            if (event.session_id, event.run_id, event.request_version, event.snapshot_id) != (
-                self.session_id, self.run_id, self.request_version, self.snapshot_id
+        validate_events(self.events, self.run_id)
+        if self.events:
+            first = self.events[0]
+            if (first.session_id, first.request_version, first.snapshot_id) != (
+                self.session_id, self.request_version, self.snapshot_id
             ):
                 raise ValueError("Stale event")
-            if event.seq <= last_seq or event.event_id in seen:
-                raise ValueError("Repeated or unordered event")
-            last_seq = event.seq
-            seen.add(event.event_id)
         return self

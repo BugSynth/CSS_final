@@ -5,7 +5,6 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from backend.app.harness.dsh import TOOLS, run_agent
 from backend.app.orchestration.routing import after_request, after_tool_failure, after_verification
@@ -14,6 +13,7 @@ from backend.app.schemas.contracts import Contract, GroupRequest, Role, Verifica
 HERE = Path(__file__).resolve().parent
 SAMPLE = json.loads((HERE.parent / "fixtures/day1.json").read_text(encoding="utf8"))
 WAITING = next(case for case in SAMPLE["cases"] if case["id"] == "missing_origin")
+EXPECTED_SCORE = next(case for case in SAMPLE["cases"] if case["id"] == "normal")["expected"]["score"]
 app = FastAPI()
 
 
@@ -26,19 +26,24 @@ class Probe(Contract):
 
 
 def synthetic_tools(probe: Probe) -> dict:
-    # No production data or scoring logic. Inject a known discrepancy for routing.
+    # Compare the submitted value to the independent expectation in the fixture.
     outputs = SAMPLE["outputs"]
-    report = outputs["verification"]
-    if probe.score == 99:
+    ranking = outputs["recommendation"]["ranking"][0]
+    if probe.score is None:
+        report = {"verdict": "UNKNOWN", "issues": []}
+    elif probe.score != EXPECTED_SCORE:
         report = {"verdict": "FAIL", "issues": [{
-            "field": "group_score", "business_id": "s80", "expected": "100",
-            "actual": "99", "evidence_refs": ["price", "cuisine", "r2", "r3"],
+            "field": "group_score", "business_id": ranking["business_id"],
+            "expected": str(EXPECTED_SCORE), "actual": str(probe.score).removesuffix(".0"),
+            "evidence_refs": ranking["evidence_refs"],
             "repair_role": "recommendation", "action": "rescore",
         }]}
+    else:
+        report = outputs["verification"]
     return {
         "search_restaurants": {"ids": ["s80"]},
         "analyze_reviews": {"evidence": ["r2", "r3"]},
-        "score_restaurants": {"score": outputs["recommendation"]["ranking"][0]["group_score"]},
+        "score_restaurants": {"score": ranking["group_score"]},
         "verify_recommendation": report,
     }
 
@@ -96,6 +101,8 @@ def probe(role: Role, probe: Probe):
 
 
 def main():
+    from fastapi.testclient import TestClient
+
     run_id = uuid4().hex
     history = []
 
@@ -105,26 +112,33 @@ def main():
         response.raise_for_status()
         result = response.json()
         print(json.dumps(result), flush=True)
-        assert result["calls"] == TOOLS[role] and result["results"] == len(TOOLS[role])
-        assert result["failed"] == kwargs.get("fault", False)
+        if result["calls"] != TOOLS[role] or result["results"] != len(TOOLS[role]):
+            raise RuntimeError(f"Unexpected tool calls for {role}")
+        if result["failed"] != kwargs.get("fault", False):
+            raise RuntimeError(f"Unexpected failure status for {role}")
         history.append(role)
         return result
 
     with TestClient(app) as client:
         first = invoke("requirement")
-        assert first["action"] == "ask_user" and history == ["requirement"]
+        if first["action"] != "ask_user" or history != ["requirement"]:
+            raise RuntimeError("Missing origin must pause the run")
         resumed = GroupRequest.model_validate({**WAITING["request"], **WAITING["reply"],
                                                "pending_questions": []})
         invoke(after_request(resumed), request=resumed.model_dump())
         attempt = invoke("recommendation", fault=True)
-        assert attempt["action"] == "retry"
+        if attempt["action"] != "retry":
+            raise RuntimeError("Tool failure did not trigger a retry")
         score = invoke("recommendation")["output"]["score"]
-        assert score == 100
+        if score != EXPECTED_SCORE:
+            raise RuntimeError("Unexpected initial fixture score")
         report = invoke("verification", score=score - 1)
-        assert report["action"] == "recommendation"
+        if report["action"] != "recommendation":
+            raise RuntimeError("Wrong repair target")
         repaired = invoke(report["action"])
-        assert invoke("verification", score=repaired["output"]["score"])["action"] == "complete"
-        assert history[-2:] == ["recommendation", "verification"]
+        final = invoke("verification", score=repaired["output"]["score"])
+        if final["action"] != "complete" or history[-2:] != ["recommendation", "verification"]:
+            raise RuntimeError("Repair did not pass re-verification")
         print("PASS: DSH roles, tool isolation, HTTP, fault events and external routing")
 
 

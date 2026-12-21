@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
     Contract, GroupRequest, RecommendationSet, RestaurantInsights, RunEvent,
-    SharedState, TaskContext,
+    SharedState, TaskContext, validate_events,
 )
 
 
@@ -40,6 +40,13 @@ class AgentInput(Contract):
 
 
 class EventPage(Contract):
-    run_id: str
+    run_id: str = Field(min_length=1)
     events: list[RunEvent]
     next_seq: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def consistent_page(self):
+        validate_events(self.events, self.run_id)
+        if self.events and self.next_seq != self.events[-1].seq:
+            raise ValueError("Cursor must match the last event sequence")
+        return self
