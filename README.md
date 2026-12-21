@@ -1,5 +1,18 @@
 # 多智能体多人聚餐推荐系统
 
+## B 端开发入口
+
+查看[十天计划与明日任务](docs/十天开发计划.md)、[第 1 天验证记录](docs/第1天验证记录.md)、[公共数据结构](backend/app/schemas/contracts.py)和[合成样例](backend/tests/fixtures/day1.json)。仓库根目录使用 Python 3.12 和约定的 Node、pnpm 版本。
+
+```powershell
+python -m pip install -e ".[test]"
+python -m pytest -q backend/tests
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run dsh:version
+```
+
+联网验证需在环境变量或本地 `.env` 设置 `DEEPSEEK_API_KEY`。在根目录运行 `python -m backend.tests.harness.check_dsh` 将调用 DeepSeek 并产生模型费用。该验证通过 FastAPI TestClient 调用 DSH，业务工具使用合成返回值。日常 pytest 不调用模型。
+
 A、B 共用[原版大众点评 Dianping Review Dataset](https://yongfeng.me/dataset/)的三城历史快照。当前已实现 SQLite 导入、商户与评论只读回查。Agent、调度、API 和前端按[技术框架](docs/技术框架冻结.md)并行开发。高德 API 作为可选实时补充，尚未接入，快照构建和测试无需网络或密钥。
 
 ## 构建数据
@@ -27,7 +40,7 @@ python -m backend.app.services.dianping
 
 ## 双方同步前检查
 
-两边不需要等待对方生成原始数据或数据库。B 可以只用仓库内的合成样例和测试启动 Scheduler、FastAPI、Harness 及事件流。A 可以用同一组模拟事件开发前端，并在本地生成 `dianping-cn-v1` 后接通数据服务。
+双方可先用同一份合成样例开发接口。第 1 天已提供 DSH 能力验证入口与外部路由规则。业务 FastAPI 服务、事件轮询和前端按十天计划逐步接通。
 
 提交前双方分别确认以下内容。
 
