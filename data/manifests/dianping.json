@@ -1,0 +1,33 @@
+{
+  "snapshot_id": "dianping-cn-v1",
+  "source_type": "dianping_snapshot",
+  "source_url": "https://yongfeng.me/dataset/",
+  "archive_sha256": "b461047c006258d896d4d1509dd3d12b150809b0e1da144ddadfaaec7266acd8",
+  "sha256": {
+    "businesses.txt": "ddc0c2c3a6b21ab91123f7ea40beeec808f0d98c308382a6067fc6d409636339",
+    "reviews.txt": "ff433d19c1cae348355252f34cf601b87ab9ffe7cbd4d5212e8d5bb6b1d87735",
+    "city.txt": "b8fc536e0a6258c8b320159695df06d24bffe3cfa5bcac7df101a2b9113d6d67",
+    "readme.txt": "5dbebfe14ddc5d4200e47cc5563f3d95e39c2a63f1b875a1931e0babaf7f97b3"
+  },
+  "cities": {
+    "1": [
+      "上海",
+      121.47,
+      31.23,
+      16672
+    ],
+    "2": [
+      "北京",
+      116.4,
+      39.9,
+      12511
+    ],
+    "8": [
+      "成都",
+      104.07,
+      30.66,
+      1601
+    ]
+  },
+  "minimum_reviews": 10
+}

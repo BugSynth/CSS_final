@@ -1,0 +1,12 @@
+{
+  "name": "ccs-final",
+  "private": true,
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "pnpm": ">=11 <12"
+  },
+  "scripts": {
+    "dsh:version": "pnpm dlx @deepseek-ai/dsh@0.3.0-rc.4 --version"
+  }
+}
