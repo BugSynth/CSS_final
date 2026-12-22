@@ -182,12 +182,12 @@ class VerificationReport(Contract):
 
 
 class TaskContext(Contract):
-    session_id: str
-    run_id: str
-    task_id: str
+    session_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    task_id: str = Field(min_length=1)
     request_version: int = Field(ge=1)
     attempt: int = Field(default=1, ge=1)
-    snapshot_id: str
+    snapshot_id: str = Field(min_length=1)
 
 
 class AgentResult(Contract, Generic[T]):

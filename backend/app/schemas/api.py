@@ -5,19 +5,33 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
-    Contract, GroupRequest, RecommendationSet, RestaurantInsights, RunEvent,
-    SharedState, TaskContext, validate_events,
+    AgentResult, Contract, GroupRequest, RecommendationSet, RestaurantInsights, RunEvent,
+    SharedState, TaskContext, VerificationReport, validate_events,
 )
 
 
+SyntheticSnapshot = Literal["synthetic-cn-v1"]
+
+
+class Health(Contract):
+    status: Literal["ok"] = "ok"
+    snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
+
+
 class CreateSession(Contract):
-    message: str = Field(min_length=1)
-    snapshot_id: str = Field(default="dianping-cn-v1", min_length=1)
+    message: str = Field(min_length=1, examples=["normal", "missing_origin", "cross_store"])
+    snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
 
 
 class UserMessage(Contract):
-    message: str = Field(min_length=1)
+    message: str = Field(min_length=1, examples=["从人民广场出发", "人均改为120元"])
     request_version: int = Field(ge=1)
+
+
+class Conflict(Contract):
+    detail: str
+    request_version: int
+    run_id: str
 
 
 class SessionView(SharedState):
@@ -27,7 +41,7 @@ class SessionView(SharedState):
 
 class AgentInput(Contract):
     context: TaskContext
-    message: str | None = None
+    message: str | None = Field(default=None, min_length=1)
     request: GroupRequest | None = None
     insights: RestaurantInsights | None = None
     recommendation: RecommendationSet | None = None
@@ -37,6 +51,10 @@ class AgentInput(Contract):
         if self.insights and self.insights.sampling_manifest.snapshot_id != self.context.snapshot_id:
             raise ValueError("Agent input snapshot mismatch")
         return self
+
+
+class AgentOutput(AgentResult[GroupRequest | RestaurantInsights | RecommendationSet | VerificationReport]):
+    snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
 
 
 class EventPage(Contract):

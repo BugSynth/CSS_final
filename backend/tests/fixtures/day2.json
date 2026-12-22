@@ -1,0 +1,31 @@
+{
+  "create": {"message": "normal", "snapshot_id": "synthetic-cn-v1"},
+  "waiting": {"message": "missing_origin"},
+  "origin": {"message": "从人民广场出发", "request_version": 1},
+  "budget": {"message": "人均改为120元", "request_version": 1},
+  "cross_store": {"message": "cross_store"},
+  "standalone": {
+    "context": {
+      "session_id": "demo", "run_id": "demo-run", "task_id": "task-1",
+      "request_version": 1, "snapshot_id": "synthetic-cn-v1"
+    },
+    "message": "normal"
+  },
+  "stale": {"detail": "stale_context", "request_version": 2, "run_id": "latest-run"},
+  "missing": {"context": {
+    "session_id": "demo", "run_id": "demo-run", "task_id": "task-2",
+    "request_version": 1, "snapshot_id": "synthetic-cn-v1"
+  }},
+  "distance_m": {"s80": 600, "s100": 1300, "s0": null},
+  "added_decision": {
+    "business_id": "s100",
+    "constraints": {"max_avg_cost_cny": "PASS"},
+    "scores": [
+      {"member_id": "甲", "lower": 0, "upper": 0, "coverage": 1},
+      {"member_id": "乙", "lower": 0, "upper": 0, "coverage": 1}
+    ],
+    "group_score": 0,
+    "reason": "人均100元在预算内。菜系为川菜，评论提到有点吵，两项软偏好均未满足。",
+    "evidence_refs": ["price100", "cuisine100", "r4"]
+  }
+}
