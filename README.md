@@ -2,6 +2,8 @@
 
 ## B 端开发入口
 
+第 2 天的六个接口已提供固定响应。按[接口联调说明](docs/第2天接口联调.md)启动本地服务，或直接使用 [OpenAPI](docs/openapi.json)。联调无需密钥、Node 和真实数据库。
+
 查看[十天计划与明日任务](docs/十天开发计划.md)、[第 1 天验证记录](docs/第1天验证记录.md)、[公共数据结构](backend/app/schemas/contracts.py)和[合成样例](backend/tests/fixtures/day1.json)。仓库根目录使用 Python 3.12 和约定的 Node、pnpm 版本。
 
 ```powershell
@@ -40,7 +42,7 @@ python -m backend.app.services.dianping
 
 ## 双方同步前检查
 
-双方可先用同一份合成样例开发接口。第 1 天已提供 DSH 能力验证入口与外部路由规则。业务 FastAPI 服务、事件轮询和前端按十天计划逐步接通。
+双方可用同一份合成样例开发接口。第 1 天已提供 DSH 能力验证入口与外部路由规则。第 2 天的 FastAPI 服务支持会话、事件轮询和单角色调用，真实模型与评分工具按十天计划逐步接通。
 
 提交前双方分别确认以下内容。
 
