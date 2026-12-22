@@ -1,36 +1,11 @@
-import json
-import sqlite3
-from contextlib import closing
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
 import pytest
 
 from backend.app.schemas.contracts import GroupRequest, Origin
 from backend.app.services.search import search_restaurants
 
 
-@pytest.fixture
-def sample():
-    data = json.loads(Path(__file__).with_name("fixtures").joinpath("day1.json").read_text("utf8"))
-    with TemporaryDirectory() as folder:
-        path = Path(folder) / "sample.sqlite3"
-        with closing(sqlite3.connect(path)) as db, db:
-            db.executescript("""
-                CREATE TABLE metadata(snapshot_id, source_type);
-                CREATE TABLE business(business_id, name, city, cuisine, avg_cost_cny, latitude, longitude);
-                CREATE TABLE review(review_id, business_id);
-            """)
-            db.execute("INSERT INTO metadata VALUES (?, 'synthetic')", (data["snapshot_id"],))
-            db.executemany("""INSERT INTO business VALUES
-                (:business_id,:name,:city,:cuisine,:avg_cost_cny,31.23,121.47)""", data["businesses"])
-            db.execute("UPDATE business SET latitude=32 WHERE business_id='s100'")
-            db.executemany("INSERT INTO review VALUES (:review_id,:business_id)", data["reviews"])
-        yield path, data["snapshot_id"], {case["id"]: case for case in data["cases"]}
-
-
-def test_budget_and_same_name_evidence(sample):
-    path, version, cases = sample
+def test_budget_and_same_name_evidence(restaurant_sample):
+    path, version, cases = restaurant_sample
     req = GroupRequest(**cases["normal"]["request"])
     for case in ("normal", "budget_change"):
         item = cases[case]
@@ -44,8 +19,8 @@ def test_budget_and_same_name_evidence(sample):
         assert "安静。" not in result.model_dump_json()
 
 
-def test_stable_limits_and_empty_pool(sample):
-    path, version, cases = sample
+def test_stable_limits_and_empty_pool(restaurant_sample):
+    path, version, cases = restaurant_sample
     req = GroupRequest(**cases["normal"]["request"])
     req.max_avg_cost_cny = 120
     args = dict(seed=33, limit=1, review_limit=1, path=path)
@@ -61,8 +36,8 @@ def test_stable_limits_and_empty_pool(sample):
     assert not search_restaurants(req, version, **args).candidates
 
 
-def test_distance_and_unknown_grid(sample):
-    path, version, cases = sample
+def test_distance_and_unknown_grid(restaurant_sample):
+    path, version, cases = restaurant_sample
     case = cases["missing_origin"]
     req = GroupRequest(**case["request"])
     with pytest.raises(ValueError, match="origin"):
@@ -76,8 +51,8 @@ def test_distance_and_unknown_grid(sample):
     assert search_restaurants(req, version, path=path).pending_ids == ["s0", "s100", "s80"]
 
 
-def test_invalid_version_limits_and_restrictions(sample):
-    path, version, cases = sample
+def test_invalid_version_limits_and_restrictions(restaurant_sample):
+    path, version, cases = restaurant_sample
     req = GroupRequest(**cases["normal"]["request"])
     with pytest.raises(ValueError, match="version"):
         search_restaurants(req, "wrong", path=path)

@@ -28,6 +28,11 @@ def _distance(origin, snapshot_id, row):
     return 12_742_000 * math.asin(math.sqrt(min(1, h)))
 
 
+def review_ids(db, version, seed, key, limit):
+    ids = db.execute("SELECT review_id FROM review WHERE business_id=?", (key,))
+    return sorted((r[0] for r in ids), key=lambda i: (_digest(version, seed, key, i), i))[:limit]
+
+
 def search_restaurants(request: GroupRequest, snapshot_id: str, *, seed: int = 0,
                        limit: int = 20, review_limit: int = 10, path=DB) -> RestaurantInsights:
     """Read one snapshot. Only return references to reviews, never their text."""
@@ -88,9 +93,7 @@ def search_restaurants(request: GroupRequest, snapshot_id: str, *, seed: int = 0
             if pool[key].distance_m is not None:
                 add("latitude")
                 add("longitude")
-            ids = db.execute("SELECT review_id FROM review WHERE business_id=?", (key,))
-            ordered = sorted((r[0] for r in ids), key=lambda i: (_digest(version, seed, key, i), i))
-            for review_id in ordered[:review_limit]:
+            for review_id in review_ids(db, version, seed, key, review_limit):
                 add("content", review_id)
 
         return RestaurantInsights(sampling_manifest=manifest, candidates=[pool[k] for k in selected],
