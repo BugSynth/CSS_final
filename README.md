@@ -2,6 +2,8 @@
 
 ## B 端开发入口
 
+[第 3 天 Agent 1 联调](docs/第3天需求解析.md)支持独立解析多人需求、预算追问与起点校验。默认保留固定样例，离线解析使用 `mode=local`，启用模型后可选 `mode=dsh`。
+
 第 2 天的六个接口已提供固定响应。按[接口联调说明](docs/第2天接口联调.md)启动本地服务，或直接使用 [OpenAPI](docs/openapi.json)。联调无需密钥、Node 和真实数据库。
 
 查看[十天计划与明日任务](docs/十天开发计划.md)、[第 1 天验证记录](docs/第1天验证记录.md)、[公共数据结构](backend/app/schemas/contracts.py)和[合成样例](backend/tests/fixtures/day1.json)。仓库根目录使用 Python 3.12 和约定的 Node、pnpm 版本。

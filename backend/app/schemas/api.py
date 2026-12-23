@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
-    AgentResult, Contract, GroupRequest, RecommendationSet, RestaurantInsights, RunEvent,
+    AgentResult, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
     SharedState, TaskContext, VerificationReport, validate_events,
 )
 
@@ -41,6 +41,7 @@ class SessionView(SharedState):
 
 class AgentInput(Contract):
     context: TaskContext
+    origin: Origin | None = Field(default=None, description="仅用于需求解析。由调用方提供已核对的同源起点")
     message: str | None = Field(default=None, min_length=1)
     request: GroupRequest | None = None
     insights: RestaurantInsights | None = None
@@ -54,7 +55,7 @@ class AgentInput(Contract):
 
 
 class AgentOutput(AgentResult[GroupRequest | RestaurantInsights | RecommendationSet | VerificationReport]):
-    snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
+    snapshot_id: Literal["synthetic-cn-v1", "dianping-cn-v1"] = "synthetic-cn-v1"
 
 
 class EventPage(Contract):

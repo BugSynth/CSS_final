@@ -1,0 +1,16 @@
+{
+  "context": {
+    "session_id": "parse-demo", "run_id": "parse-1", "task_id": "t1",
+    "request_version": 1, "snapshot_id": "dianping-cn-v1"
+  },
+  "messages": {
+    "normal": "上海三人聚餐，甲喜欢本帮菜，乙喜欢安静，丙花生过敏，人均不超过80元。",
+    "distance": "在上海，两个人只考虑直线距离1.5公里以内的店。",
+    "budget": "北京三个人吃饭，总预算300元。",
+    "ambiguous": "成都两人聚餐，预算200元，甲喜欢火锅。",
+    "split": "对，按人数均摊。",
+    "hard": "成都两人，必须吃火锅，人均100元。"
+  },
+  "origin": {"latitude": 31.23, "longitude": 121.47, "coordinate_system": "synthetic-cn-v1"},
+  "unknown_origin": {"latitude": 31.23, "longitude": 121.47, "coordinate_system": "unverified"}
+}

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "多人聚餐联调 API",
-    "description": "仅使用 synthetic-cn-v1 样例。单进程内存存储，重启后清空。",
-    "version": "0.2.0"
+    "description": "会话使用合成样例。单角色 requirement 可选 local 或 dsh。重启后清空。",
+    "version": "0.3.0"
   },
   "paths": {
     "/api/health": {
@@ -163,7 +163,7 @@
     "/api/agents/{role}/runs": {
       "post": {
         "summary": "Single Agent",
-        "description": "可用 from_session=true 从当前运行补齐缺少的上游产物，显式输入优先。",
+        "description": "需求解析使用 mode=local 或 dsh。将上次 data 传到 request 字段可继续追问。",
         "operationId": "single_agent_api_agents__role__runs_post",
         "parameters": [
           {
@@ -189,6 +189,21 @@
               "type": "boolean",
               "default": false,
               "title": "From Session"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "fixture",
+                "local",
+                "dsh"
+              ],
+              "type": "string",
+              "default": "fixture",
+              "title": "Mode"
             }
           }
         ],
@@ -293,6 +308,17 @@
         "properties": {
           "context": {
             "$ref": "#/components/schemas/TaskContext"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅用于需求解析。由调用方提供已核对的同源起点"
           },
           "message": {
             "anyOf": [
@@ -429,7 +455,10 @@
           },
           "snapshot_id": {
             "type": "string",
-            "const": "synthetic-cn-v1",
+            "enum": [
+              "synthetic-cn-v1",
+              "dianping-cn-v1"
+            ],
             "title": "Snapshot Id",
             "default": "synthetic-cn-v1"
           }

@@ -7,7 +7,7 @@ import subprocess
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Timer
+from threading import Event, Timer
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from backend.app.schemas.contracts import Role
@@ -129,7 +129,13 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
                    "--patch", str(patch)]
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, encoding="utf8", env=env, cwd=root) as process:
-            timer = Timer(timeout, process.kill)
+            expired = Event()
+
+            def stop():
+                expired.set()
+                process.kill()
+
+            timer = Timer(timeout, stop)
             timer.start()
             try:
                 rpc(process, 1, "initialize", {
@@ -145,13 +151,18 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
                 rpc(process, 4, "session/wait", session, events)
                 rpc(process, 5, "shutdown", {}, events)
             finally:
-                process.stdin.close()
+                timer.cancel()
+                try:
+                    process.stdin.close()
+                except BrokenPipeError:
+                    pass
                 try:
                     process.wait(timeout=4)
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-                timer.cancel()
+                if expired.is_set():
+                    raise TimeoutError("DSH turn timed out")
         return completed_turn(events)
 
 

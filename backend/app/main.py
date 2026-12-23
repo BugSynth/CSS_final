@@ -1,11 +1,16 @@
-"""Day-two single-process, in-memory API for frontend integration."""
+"""In-memory demo sessions and standalone requirement parsing."""
 
+import os
+from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.app.agents.requirement.parser import parse
+from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import CASES, SCORING, SNAPSHOT, run_role
 from backend.app.schemas.api import (
     AgentInput, AgentOutput, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
@@ -66,8 +71,8 @@ def build_session(message: str, previous: SessionView | None = None) -> SessionV
 
 
 def create_app() -> FastAPI:
-    api = FastAPI(title="多人聚餐联调 API", version="0.2.0",
-                  description="仅使用 synthetic-cn-v1 样例。单进程内存存储，重启后清空。")
+    api = FastAPI(title="多人聚餐联调 API", version="0.3.0",
+                  description="会话使用合成样例。单角色 requirement 可选 local 或 dsh。重启后清空。")
     api.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
                        expose_headers=["X-Snapshot-Id"])
@@ -77,7 +82,7 @@ def create_app() -> FastAPI:
     @api.middleware("http")
     async def snapshot_header(request, call_next):
         response = await call_next(request)
-        response.headers["X-Snapshot-Id"] = SNAPSHOT
+        response.headers["X-Snapshot-Id"] = getattr(request.state, "snapshot_id", SNAPSHOT)
         return response
 
     def save(view: SessionView) -> SessionView:
@@ -115,11 +120,21 @@ def create_app() -> FastAPI:
         return save(build_session(body.message, previous))
 
     @api.post("/api/agents/{role}/runs", response_model=AgentOutput, responses=CONFLICT)
-    async def single_agent(role: Role, body: AgentInput, from_session: bool = False):
-        """可用 from_session=true 从当前运行补齐缺少的上游产物，显式输入优先。"""
+    async def single_agent(role: Role, body: AgentInput, request: Request, from_session: bool = False,
+                           mode: Literal["fixture", "local", "dsh"] = "fixture"):
+        """需求解析使用 mode=local 或 dsh。将上次 data 传到 request 字段可继续追问。"""
         ctx = body.context
+        if mode != "fixture" and role != "requirement":
+            raise HTTPException(422, "仅 requirement 支持解析模式")
+        if body.origin and mode == "fixture":
+            raise HTTPException(422, "提供起点时请选择解析模式")
+        if ctx.snapshot_id not in (SNAPSHOT, "dianping-cn-v1"):
+            raise HTTPException(422, "unsupported_snapshot")
+        request.state.snapshot_id = ctx.snapshot_id
         view = sessions.get(ctx.session_id)
         history = runs.get(ctx.run_id, [])
+        if history and history[0].snapshot_id != ctx.snapshot_id:
+            raise HTTPException(422, "run_snapshot_mismatch")
         if view:
             if (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
                 return conflict(view)
@@ -133,6 +148,8 @@ def create_app() -> FastAPI:
                 raise HTTPException(404, "session_not_found")
             if role == "requirement" and body.message is None:
                 body.message = view.request.original_text
+            elif role == "requirement" and mode != "fixture":
+                body.request = body.request or view.request
             elif role != "requirement":
                 body.request = body.request or view.request
                 if role in ("recommendation", "verification"):
@@ -140,7 +157,31 @@ def create_app() -> FastAPI:
                 if role == "verification":
                     body.recommendation = body.recommendation or view.recommendation
 
-        result = run_role(role, body)
+        if mode == "fixture":
+            result = run_role(role, body)
+        else:
+            if not body.message:
+                raise HTTPException(422, {"role": role, "missing_fields": ["message"]})
+            if mode == "dsh" and os.getenv("ENABLE_DSH") != "1":
+                raise HTTPException(503, "dsh_disabled")
+            try:
+                if mode == "dsh":
+                    result = await run_in_threadpool(parse, body, use_model=True)
+                else:
+                    result = parse(body)
+            except ModelError as exc:
+                raise HTTPException(504 if str(exc) == "model_timeout" else 502, str(exc)) from None
+            except (ValueError, ArithmeticError):
+                raise HTTPException(422, "请检查人数、成员、金额和距离") from None
+            # A DSH call may have yielded while the user edited the session.
+            view = sessions.get(ctx.session_id)
+            if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
+                return conflict(view)
+            history = runs.get(ctx.run_id, [])
+            if history and (history[0].session_id, history[0].request_version, history[0].snapshot_id) != (
+                ctx.session_id, ctx.request_version, ctx.snapshot_id
+            ):
+                raise HTTPException(422, "run_context_mismatch")
         event = event_for(ctx, result, len(history) + 1, "single_agent")
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
         runs[ctx.run_id] = [*history, event]
@@ -150,9 +191,10 @@ def create_app() -> FastAPI:
         return result
 
     @api.get("/api/runs/{run_id}/events")
-    async def get_events(run_id: str, after_seq: int = Query(default=0, ge=0)) -> EventPage:
+    async def get_events(run_id: str, request: Request, after_seq: int = Query(default=0, ge=0)) -> EventPage:
         if run_id not in runs:
             raise HTTPException(404, "run_not_found")
+        request.state.snapshot_id = runs[run_id][0].snapshot_id
         page = runs[run_id][after_seq:]
         return EventPage(run_id=run_id, events=page, next_seq=page[-1].seq if page else after_seq)
 

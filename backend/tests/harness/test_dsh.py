@@ -10,6 +10,8 @@ from threading import Thread
 import pytest
 
 from backend.app.harness import dsh
+from backend.app.agents.requirement.parser import parse
+from backend.app.schemas.api import AgentInput
 
 
 class LocalModel(BaseHTTPRequestHandler):
@@ -36,7 +38,8 @@ class LocalModel(BaseHTTPRequestHandler):
             delta = dict(type="input_json_delta", partial_json="{}")
         else:
             block = dict(type="text", text="")
-            delta = dict(type="text_delta", text=f"fixture-reply-{index}")
+            reply = getattr(self.server, "reply", f"fixture-reply-{index}")
+            delta = dict(type="text_delta", text=reply)
         send("content_block_start", index=0, content_block=block)
         send("content_block_delta", index=0, delta=delta)
         send("content_block_stop", index=0)
@@ -104,5 +107,17 @@ def test_native_resume_and_tool_isolation(tmp_path, monkeypatch):
             assert [tool["name"] for tool in request["tools"]] == ["score_restaurants"]
             results = [e["data"]["message"] for e in events if e["type"] == "tool/result"]
             assert results and results[0]["isError"]
+
+            # Exercise the complete DSH transport and typed Agent 1 response.
+            sample = json.loads((Path(__file__).parents[1] / "fixtures/day3.json").read_text("utf8"))
+            server.reply = json.dumps({"city": "北京", "members": [
+                {"member_id": "甲", "preferences": {"清淡": 1}},
+                {"member_id": "乙"}, {"member_id": "丙"}]})
+            body = AgentInput(context=sample["context"], message=sample["messages"]["budget"] + "甲口味清淡。")
+            result = parse(body, use_model=True)
+            assert result.data.members[0].preferences == {"清淡": 1}
+            assert result.missing_fields == ["budget"]
+            with pytest.raises(TimeoutError):
+                dsh.run_agent("requirement", "timeout", timeout=0.01)
         finally:
             server.shutdown()
