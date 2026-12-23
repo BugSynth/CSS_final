@@ -820,6 +820,19 @@
             "type": "array",
             "title": "Members"
           },
+          "target_avg_cost_cny": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Avg Cost Cny",
+            "description": "期望人均，例如人均80元，不用于淘汰"
+          },
           "max_avg_cost_cny": {
             "anyOf": [
               {
@@ -830,7 +843,16 @@
                 "type": "null"
               }
             ],
-            "title": "Max Avg Cost Cny"
+            "title": "Max Avg Cost Cny",
+            "description": "人均硬上限，例如人均最多80元"
+          },
+          "preference_conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preference Conflicts",
+            "description": "可供推荐解释的偏好分歧"
           },
           "max_distance_m": {
             "anyOf": [
@@ -993,6 +1015,14 @@
             },
             "type": "object",
             "title": "Preferences"
+          },
+          "dislikes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dislikes",
+            "description": "尽量避开的软偏好，不作为忌口过滤"
           },
           "restrictions": {
             "items": {

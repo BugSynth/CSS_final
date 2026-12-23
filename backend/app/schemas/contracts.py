@@ -18,6 +18,7 @@ class Contract(BaseModel):
 class Member(Contract):
     member_id: str = Field(min_length=1)
     preferences: dict[str, float] = Field(default_factory=dict)
+    dislikes: list[str] = Field(default_factory=list, description="尽量避开的软偏好，不作为忌口过滤")
     restrictions: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -37,7 +38,9 @@ class GroupRequest(Contract):
     original_text: str = Field(min_length=1)
     city: City | None = None
     members: list[Member] = Field(default_factory=list)
-    max_avg_cost_cny: float | None = Field(default=None, gt=0)
+    target_avg_cost_cny: float | None = Field(default=None, gt=0, description="期望人均，例如人均80元，不用于淘汰")
+    max_avg_cost_cny: float | None = Field(default=None, gt=0, description="人均硬上限，例如人均最多80元")
+    preference_conflicts: list[str] = Field(default_factory=list, description="可供推荐解释的偏好分歧")
     max_distance_m: float | None = Field(default=None, gt=0)
     origin: Origin | None = None
     required_cuisines: list[str] = Field(default_factory=list)
