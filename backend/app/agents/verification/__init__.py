@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from math import fsum, isclose
 
 from backend.app.agents.verification.evidence import FIELDS, audit_evidence, distance
+from backend.app.orchestration.allergy import allergies, warning
+from backend.app.agents.verification.allergy import audit_notice
 from backend.app.orchestration.routing import after_verification
 from backend.app.schemas.contracts import (
     AgentResult, GroupRequest, Issue, RecommendationSet, RestaurantInsights, TaskContext, VerificationReport,
@@ -58,7 +60,10 @@ def member_scores(req, key, matches, refs):
     return values, explanations
 
 
-def check_decisions(req, data, rec, matches, issue):
+def check_decisions(req, data, rec, matches, issue, provider):
+    pairs = allergies(req)
+    other_restrictions = any(not r.endswith("过敏") for m in req.members for r in m.restrictions)
+    pending_scores = {}
     if rec.scoring_config_version != VERSION:
         issue("scoring_config_version", None, VERSION, rec.scoring_config_version)
     decisions = {}
@@ -76,9 +81,11 @@ def check_decisions(req, data, rec, matches, issue):
     for key in sorted(set(data.pending_ids) | set(shops)):
         scores, labels, group = {}, [], None
         checks = constraints(req, shops[key]) if key in shops else {"eligibility": "UNKNOWN"}
+        score_pending = bool(pairs and key in shops and not other_restrictions and
+                             all(v == "PASS" for k, v in checks.items() if k != "restrictions"))
         if "FAIL" in checks.values():
             expected = "rejected"
-        elif "UNKNOWN" in checks.values():
+        elif "UNKNOWN" in checks.values() and not score_pending:
             expected = "pending"
         else:
             scores, labels = member_scores(req, key, matches, refs[key])
@@ -88,6 +95,11 @@ def check_decisions(req, data, rec, matches, issue):
                     lowers = [v[0] for v in scores.values()]
                     group = 0.5 * min(lowers) + 0.5 * (fsum(lowers) / len(lowers))
                 ranking[key] = group or 0
+        if pairs and expected != "rejected":
+            ranking.pop(key, None)
+            expected = "pending"
+            checks["restrictions"] = "UNKNOWN"
+            pending_scores[key] = group
         if key not in decisions:
             issue("decision", key, expected, "missing", sorted(refs[key]))
             continue
@@ -108,16 +120,29 @@ def check_decisions(req, data, rec, matches, issue):
                 for field, value in zip(("lower", "upper", "coverage"), scores[s.member_id]):
                     compare(f"scores.{s.member_id}.{field}", value, getattr(s, field))
         compare("group_score", group, d.group_score)
-        if expected == "ranking":
-            compare("reason", "。".join(labels) or "硬约束通过，全员未设置软偏好", d.reason)
-        elif key not in shops:
-            compare("reason", "检索阶段缺少硬约束依据", d.reason)
-        elif scores:
+        info = None
+        if key in pending_scores:
+            version = data.sampling_manifest.snapshot_id
+            info = audit_notice(pairs, provider.get_business(version, key), version, key)
+        compare("allergy", info, d.allergy)
+        if key not in shops:
+            reason = "检索阶段缺少硬约束依据"
+        elif expected == "ranking" or score_pending or scores:
             uncovered = [name for name, values in scores.items() if not values[2]]
-            compare("reason", "缺少偏好证据的成员为 " + "、".join(uncovered), d.reason)
+            if uncovered:
+                reason = "缺少偏好证据的成员为 " + "、".join(uncovered)
+            else:
+                reason = "。".join(labels) or ("全员未设置软偏好" if info else "硬约束通过，全员未设置软偏好")
         else:
             status, prefix = ("FAIL", "未满足硬约束 ") if expected == "rejected" else ("UNKNOWN", "硬约束待核实 ")
-            compare("reason", prefix + "、".join(k for k, v in checks.items() if v == status), d.reason)
+            reason = prefix + "、".join(k for k, v in checks.items() if v == status and
+                                     not (info and k == "restrictions" and not other_restrictions))
+        compare("reason", (warning(info) + " " if info else "") + reason, d.reason)
+    if pairs:
+        ordered = sorted(pending_scores, key=lambda k: (pending_scores[k] is None, -(pending_scores[k] or 0), k))
+        actual = [d.business_id for d in rec.pending]
+        if actual != ordered:
+            issue("pending.order", None, ordered, actual)
     for key in decisions:
         issue("decision", key, "in sample", "unexpected")
     wanted = sorted(ranking, key=lambda k: (-ranking[k], k))
@@ -177,7 +202,7 @@ def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: 
     # Do not attribute cascading scoring differences to Agent 3 when inputs are untrustworthy.
     if not issues:
         role = "recommendation"
-        check_decisions(request, insights, recommendation, matches, issue)
+        check_decisions(request, insights, recommendation, matches, issue, provider)
     return VerificationReport(verdict="FAIL" if issues else "PASS", issues=issues)
 
 

@@ -145,7 +145,25 @@ class MemberScore(Contract):
     coverage: float = Field(ge=0, le=1)
 
 
+class DishAlert(Contract):
+    member_id: str
+    allergen: str
+    status: Literal["explicit", "possible", "no_match", "no_data"]
+    explicit: list[str]
+    possible: list[str]
+
+
+class AllergyNotice(Contract):
+    version: str
+    source_ref: str
+    dish_count: int = Field(ge=0)
+    explicit_count: int = Field(ge=0)
+    possible_count: int = Field(ge=0)
+    alerts: list[DishAlert]
+
+
 class Decision(Contract):
+    allergy: AllergyNotice | None = None
     business_id: str
     constraints: dict[str, Verdict]
     scores: list[MemberScore] = Field(default_factory=list)

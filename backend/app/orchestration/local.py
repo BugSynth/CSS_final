@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from backend.app.agents import recommendation, restaurant, verification
 from backend.app.agents.requirement.parser import parse
+from backend.app.orchestration.allergy import mark_pending, preference_request
 from backend.app.orchestration.routing import after_tool_failure
 from backend.app.schemas.api import AgentInput, AgentOutput, SessionView
 from backend.app.schemas.contracts import RunEvent, TaskContext
@@ -20,9 +21,15 @@ def dispatch(role, body, path=DB):
     if role == "requirement":
         return parse(body)
     if role == "restaurant":
-        result = restaurant.run(ctx, body.request, path=path)
+        result = restaurant.run(ctx, preference_request(body.request), path=path)
     elif role == "recommendation":
-        result = recommendation.run(ctx, body.request, body.insights)
+        result = recommendation.run(ctx, preference_request(body.request), body.insights)
+        try:
+            mark_pending(result, body.request, path, ctx.snapshot_id)
+        except (sqlite3.Error, ValueError, OSError):
+            return AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
+                               success=False, errors=["allergy_snapshot_unavailable"],
+                               next_actions=["unresolved"])
     else:
         result = verification.run(ctx, body.request, body.insights, body.recommendation,
                                   provider=DianpingSnapshotProvider(path))

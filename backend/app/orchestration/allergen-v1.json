@@ -1,0 +1,6 @@
+{
+  "version": "allergen-v1",
+  "possible": {
+    "花生": ["宫保鸡丁", "担担面"]
+  }
+}

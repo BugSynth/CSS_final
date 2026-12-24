@@ -482,6 +482,51 @@
         ],
         "title": "AgentOutput"
       },
+      "AllergyNotice": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "dish_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Dish Count"
+          },
+          "explicit_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Explicit Count"
+          },
+          "possible_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Possible Count"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/DishAlert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "source_ref",
+          "dish_count",
+          "explicit_count",
+          "possible_count",
+          "alerts"
+        ],
+        "title": "AllergyNotice"
+      },
       "AspectEvidence": {
         "properties": {
           "business_id": {
@@ -656,8 +701,18 @@
         ],
         "title": "CreateSession"
       },
-      "Decision": {
+      "Decision-Input": {
         "properties": {
+          "allergy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllergyNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "business_id": {
             "type": "string",
             "title": "Business Id"
@@ -714,6 +769,121 @@
           "reason"
         ],
         "title": "Decision"
+      },
+      "Decision-Output": {
+        "properties": {
+          "allergy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllergyNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "business_id": {
+            "type": "string",
+            "title": "Business Id"
+          },
+          "constraints": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "FAIL",
+                "UNKNOWN"
+              ]
+            },
+            "type": "object",
+            "title": "Constraints"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/MemberScore"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "group_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "business_id",
+          "constraints",
+          "reason"
+        ],
+        "title": "Decision"
+      },
+      "DishAlert": {
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "title": "Member Id"
+          },
+          "allergen": {
+            "type": "string",
+            "title": "Allergen"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "possible",
+              "no_match",
+              "no_data"
+            ],
+            "title": "Status"
+          },
+          "explicit": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Explicit"
+          },
+          "possible": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Possible"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "member_id",
+          "allergen",
+          "status",
+          "explicit",
+          "possible"
+        ],
+        "title": "DishAlert"
       },
       "EventPage": {
         "properties": {
@@ -1198,21 +1368,21 @@
           },
           "ranking": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Input"
             },
             "type": "array",
             "title": "Ranking"
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Input"
             },
             "type": "array",
             "title": "Pending"
           },
           "rejected": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Input"
             },
             "type": "array",
             "title": "Rejected"
@@ -1236,21 +1406,21 @@
           },
           "ranking": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Output"
             },
             "type": "array",
             "title": "Ranking"
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Output"
             },
             "type": "array",
             "title": "Pending"
           },
           "rejected": {
             "items": {
-              "$ref": "#/components/schemas/Decision"
+              "$ref": "#/components/schemas/Decision-Output"
             },
             "type": "array",
             "title": "Rejected"

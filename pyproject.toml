@@ -17,3 +17,6 @@ testpaths = ["backend/tests"]
 
 [tool.setuptools.packages.find]
 include = ["backend", "backend.app*"]
+
+[tool.setuptools.package-data]
+"backend.app.orchestration" = ["allergen-v1.json"]
