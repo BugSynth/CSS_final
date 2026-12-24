@@ -23,7 +23,15 @@ class CreateSession(Contract):
     snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
 
 
+class LocalSession(Contract):
+    mode: Literal["local"]
+    snapshot_id: Literal["dianping-cn-v1"] = "dianping-cn-v1"
+    message: str = Field(min_length=1)
+    origin: Origin | None = None
+
+
 class UserMessage(Contract):
+    origin: Origin | None = None
     message: str = Field(min_length=1, examples=["从人民广场出发", "人均改为120元"])
     request_version: int = Field(ge=1)
 

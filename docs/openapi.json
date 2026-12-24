@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "多人聚餐联调 API",
-    "description": "会话使用合成样例。单角色 requirement 可选 local 或 dsh。重启后清空。",
-    "version": "0.3.0"
+    "description": "Default: in-memory fixtures. mode=local: persistent SQLite snapshot sessions.",
+    "version": "0.5.0"
   },
   "paths": {
     "/api/health": {
@@ -32,7 +32,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSession"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateSession"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LocalSession"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },
@@ -1002,6 +1010,43 @@
         ],
         "title": "Issue"
       },
+      "LocalSession": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "local",
+            "title": "Mode"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "const": "dianping-cn-v1",
+            "title": "Snapshot Id",
+            "default": "dianping-cn-v1"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "message"
+        ],
+        "title": "LocalSession"
+      },
       "Member": {
         "properties": {
           "member_id": {
@@ -1601,6 +1646,16 @@
       },
       "UserMessage": {
         "properties": {
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "message": {
             "type": "string",
             "minLength": 1,

@@ -1,4 +1,4 @@
-"""In-memory demo sessions and standalone requirement parsing."""
+"""Demo sessions and persistent offline snapshot runs."""
 
 import os
 from typing import Literal
@@ -11,8 +11,12 @@ from fastapi.responses import JSONResponse
 
 from backend.app.agents.requirement.parser import parse
 from backend.app.harness.llm import ModelError
-from backend.app.orchestration.synthetic import CASES, SCORING, SNAPSHOT, run_role
+from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
+from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session
+from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
+from backend.app.services.dianping import DB
 from backend.app.schemas.api import (
+    LocalSession,
     AgentInput, AgentOutput, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
 )
 from backend.app.schemas.contracts import Role, RunEvent, TaskContext
@@ -70,9 +74,10 @@ def build_session(message: str, previous: SessionView | None = None) -> SessionV
                        invalidated_tasks=previous.completed_tasks if previous else [])
 
 
-def create_app() -> FastAPI:
-    api = FastAPI(title="多人聚餐联调 API", version="0.3.0",
-                  description="会话使用合成样例。单角色 requirement 可选 local 或 dsh。重启后清空。")
+def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
+    api = FastAPI(title="多人聚餐联调 API", version="0.5.0",
+                  description="Default: in-memory fixtures. mode=local: persistent SQLite snapshot sessions.")
+    store = SessionStore(session_path)
     api.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
                        expose_headers=["X-Snapshot-Id"])
@@ -90,33 +95,57 @@ def create_app() -> FastAPI:
         runs[view.run_id] = list(view.events)
         return view
 
+    def lookup(session_id):
+        return sessions.get(session_id) or store.current(session_id)
+
     def current(session_id: str) -> SessionView:
-        if session_id not in sessions:
+        view = lookup(session_id)
+        if not view:
             raise HTTPException(404, "session_not_found")
-        return sessions[session_id]
+        return view
 
     def conflict(view: SessionView) -> JSONResponse:
         error = Conflict(detail="stale_context", request_version=view.request_version, run_id=view.run_id)
         return JSONResponse(status_code=409, content=error.model_dump())
+
+    @api.exception_handler(StaleRun)
+    async def stale_run(request: Request, error: StaleRun):
+        request.state.snapshot_id = error.current.snapshot_id
+        return conflict(error.current)
+
+    async def local_run(body, previous=None):
+        try:
+            return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, "invalid_local_input") from None
 
     @api.get("/api/health")
     async def health() -> Health:
         return Health()
 
     @api.post("/api/sessions", status_code=201)
-    async def create_session(body: CreateSession) -> SessionView:
+    async def create_session(body: CreateSession | LocalSession, request: Request) -> SessionView:
+        if isinstance(body, LocalSession):
+            request.state.snapshot_id = SNAPSHOT_ID
+            return await local_run(body)
         return save(build_session(body.message))
 
     @api.get("/api/sessions/{session_id}")
-    async def get_session(session_id: str) -> SessionView:
-        return current(session_id)
+    async def get_session(session_id: str, request: Request) -> SessionView:
+        view = current(session_id)
+        request.state.snapshot_id = view.snapshot_id
+        return view
 
-    # These local read/check/write sections never yield to another request.
     @api.post("/api/sessions/{session_id}/messages", response_model=SessionView, responses=CONFLICT)
-    async def send_message(session_id: str, body: UserMessage):
+    async def send_message(session_id: str, body: UserMessage, request: Request):
         previous = current(session_id)
+        request.state.snapshot_id = previous.snapshot_id
         if body.request_version != previous.request_version:
             return conflict(previous)
+        if previous.snapshot_id == SNAPSHOT_ID:
+            return await local_run(body, previous)
+        if body.origin:
+            raise HTTPException(422, "origin_requires_local_session")
         return save(build_session(body.message, previous))
 
     @api.post("/api/agents/{role}/runs", response_model=AgentOutput, responses=CONFLICT)
@@ -124,15 +153,18 @@ def create_app() -> FastAPI:
                            mode: Literal["fixture", "local", "dsh"] = "fixture"):
         """需求解析使用 mode=local 或 dsh。将上次 data 传到 request 字段可继续追问。"""
         ctx = body.context
-        if mode != "fixture" and role != "requirement":
+        if mode == "dsh" and role != "requirement":
             raise HTTPException(422, "仅 requirement 支持解析模式")
-        if body.origin and mode == "fixture":
+        if body.origin and (mode == "fixture" or role != "requirement"):
             raise HTTPException(422, "提供起点时请选择解析模式")
         if ctx.snapshot_id not in (SNAPSHOT, "dianping-cn-v1"):
             raise HTTPException(422, "unsupported_snapshot")
         request.state.snapshot_id = ctx.snapshot_id
-        view = sessions.get(ctx.session_id)
-        history = runs.get(ctx.run_id, [])
+        view = lookup(ctx.session_id)
+        stored = store.run(ctx.run_id)
+        history = stored.events if stored else runs.get(ctx.run_id, [])
+        if stored and (stored.session_id != ctx.session_id or mode == "fixture"):
+            raise HTTPException(422, "local_run_context_mismatch")
         if history and history[0].snapshot_id != ctx.snapshot_id:
             raise HTTPException(422, "run_snapshot_mismatch")
         if view:
@@ -159,6 +191,13 @@ def create_app() -> FastAPI:
 
         if mode == "fixture":
             result = run_role(role, body)
+        elif role != "requirement":
+            if ctx.snapshot_id != SNAPSHOT_ID:
+                raise HTTPException(422, "local_snapshot_required")
+            missing = [k for k in REQUIRED[role] if getattr(body, k) is None]
+            if missing:
+                raise HTTPException(422, {"role": role, "missing_fields": missing})
+            result = await run_in_threadpool(dispatch, role, body, snapshot_path)
         else:
             if not body.message:
                 raise HTTPException(422, {"role": role, "missing_fields": ["message"]})
@@ -173,17 +212,22 @@ def create_app() -> FastAPI:
                 raise HTTPException(504 if str(exc) == "model_timeout" else 502, str(exc)) from None
             except (ValueError, ArithmeticError):
                 raise HTTPException(422, "请检查人数、成员、金额和距离") from None
-            # A DSH call may have yielded while the user edited the session.
-            view = sessions.get(ctx.session_id)
-            if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
-                return conflict(view)
-            history = runs.get(ctx.run_id, [])
-            if history and (history[0].session_id, history[0].request_version, history[0].snapshot_id) != (
-                ctx.session_id, ctx.request_version, ctx.snapshot_id
-            ):
-                raise HTTPException(422, "run_context_mismatch")
+        # A tool call may have yielded while the user edited the session.
+        view = lookup(ctx.session_id)
+        if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
+            return conflict(view)
+        history = view.events if view else runs.get(ctx.run_id, [])
+        if history and (history[0].session_id, history[0].request_version, history[0].snapshot_id) != (
+            ctx.session_id, ctx.request_version, ctx.snapshot_id
+        ):
+            raise HTTPException(422, "run_context_mismatch")
         event = event_for(ctx, result, len(history) + 1, "single_agent")
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
+        if not result.success:
+            event.status, event.disposition = "failed", "rejected"
+        if stored:
+            store.append(view, event, probe=True)
+            return result
         runs[ctx.run_id] = [*history, event]
         # Single-role probes append to the log without overwriting group results.
         if view:
@@ -192,10 +236,12 @@ def create_app() -> FastAPI:
 
     @api.get("/api/runs/{run_id}/events")
     async def get_events(run_id: str, request: Request, after_seq: int = Query(default=0, ge=0)) -> EventPage:
-        if run_id not in runs:
+        stored = store.run(run_id)
+        history = stored.events if stored else runs.get(run_id)
+        if not history:
             raise HTTPException(404, "run_not_found")
-        request.state.snapshot_id = runs[run_id][0].snapshot_id
-        page = runs[run_id][after_seq:]
+        request.state.snapshot_id = history[0].snapshot_id
+        page = history[after_seq:]
         return EventPage(run_id=run_id, events=page, next_seq=page[-1].seq if page else after_seq)
 
     return api
