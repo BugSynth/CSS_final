@@ -1,22 +1,25 @@
 """Demo sessions and persistent offline snapshot runs."""
 
 import os
+import sqlite3
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.agents.requirement.parser import parse
+from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
-from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session
+from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
-from backend.app.services.dianping import DB
+from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
-    LocalSession,
+    LocalSession, EvidenceDetail, ReviewExcerpt,
     AgentInput, AgentOutput, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
 )
 from backend.app.schemas.contracts import Role, RunEvent, TaskContext
@@ -75,8 +78,8 @@ def build_session(message: str, previous: SessionView | None = None) -> SessionV
 
 
 def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
-    api = FastAPI(title="多人聚餐联调 API", version="0.5.0",
-                  description="Default: in-memory fixtures. mode=local: persistent SQLite snapshot sessions.")
+    api = FastAPI(title="多人聚餐联调 API", version="0.6.0",
+                  description="Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.")
     store = SessionStore(session_path)
     api.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
@@ -113,7 +116,17 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         request.state.snapshot_id = error.current.snapshot_id
         return conflict(error.current)
 
+    def check_mode(mode):
+        if mode == "dsh" and os.getenv("ENABLE_DSH") != "1":
+            raise HTTPException(503, "dsh_disabled")
+
+    @api.exception_handler(ModelError)
+    async def model_error(request: Request, exc: ModelError):
+        return JSONResponse(status_code=504 if str(exc) == "model_timeout" else 502,
+                            content={"detail": str(exc)})
+
     async def local_run(body, previous=None):
+        check_mode(previous.mode if previous else body.mode)
         try:
             return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
         except (ValueError, ArithmeticError):
@@ -151,10 +164,10 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     @api.post("/api/agents/{role}/runs", response_model=AgentOutput, responses=CONFLICT)
     async def single_agent(role: Role, body: AgentInput, request: Request, from_session: bool = False,
                            mode: Literal["fixture", "local", "dsh"] = "fixture"):
-        """需求解析使用 mode=local 或 dsh。将上次 data 传到 request 字段可继续追问。"""
+        """四个角色均支持 local 和 dsh。模型模式调用外部服务，需显式启用。"""
         ctx = body.context
-        if mode == "dsh" and role != "requirement":
-            raise HTTPException(422, "仅 requirement 支持解析模式")
+        check_mode(mode)
+        trace = []
         if body.origin and (mode == "fixture" or role != "requirement"):
             raise HTTPException(422, "提供起点时请选择解析模式")
         if ctx.snapshot_id not in (SNAPSHOT, "dianping-cn-v1"):
@@ -197,15 +210,16 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             missing = [k for k in REQUIRED[role] if getattr(body, k) is None]
             if missing:
                 raise HTTPException(422, {"role": role, "missing_fields": missing})
-            result = await run_in_threadpool(dispatch, role, body, snapshot_path)
+            if mode == "dsh":
+                result = await run_in_threadpool(run_business, role, body, snapshot_path, dispatch, trace)
+            else:
+                result = await run_in_threadpool(dispatch, role, body, snapshot_path)
         else:
             if not body.message:
                 raise HTTPException(422, {"role": role, "missing_fields": ["message"]})
-            if mode == "dsh" and os.getenv("ENABLE_DSH") != "1":
-                raise HTTPException(503, "dsh_disabled")
             try:
                 if mode == "dsh":
-                    result = await run_in_threadpool(parse, body, use_model=True)
+                    result = await run_in_threadpool(parse, body, use_model=True, trace=trace)
                 else:
                     result = parse(body)
             except ModelError as exc:
@@ -221,6 +235,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             ctx.session_id, ctx.request_version, ctx.snapshot_id
         ):
             raise HTTPException(422, "run_context_mismatch")
+        for item in trace_events(ctx, role, trace):
+            item.seq = len(history) + 1
+            if stored:
+                store.append(view, item, probe=True)
+            history = [*history, item]
         event = event_for(ctx, result, len(history) + 1, "single_agent")
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
         if not result.success:
@@ -243,6 +262,45 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         request.state.snapshot_id = history[0].snapshot_id
         page = history[after_seq:]
         return EventPage(run_id=run_id, events=page, next_seq=page[-1].seq if page else after_seq)
+
+    @api.get("/inspect", include_in_schema=False)
+    def inspect_page():
+        return FileResponse(Path(__file__).with_name("inspect.html"), media_type="text/html")
+
+    @api.get("/api/runs/{run_id}/evidence/{business_id}")
+    def evidence_detail(run_id: str, business_id: str, request: Request) -> EvidenceDetail:
+        """仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。"""
+        view = store.run(run_id)
+        if not view or not view.insights or not view.recommendation or not view.verification or (
+                view.status != "completed" or view.verification.verdict != "PASS"):
+            raise HTTPException(404, "verified_run_not_found")
+        request.state.snapshot_id = view.snapshot_id
+        shop = next((c for c in view.insights.candidates if c.business_id == business_id), None)
+        if not shop:
+            raise HTTPException(404, "not_in_sample")
+        src = DianpingSnapshotProvider(snapshot_path)
+        rec = view.recommendation
+        cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
+                 for d in group if d.business_id == business_id for ref in d.evidence_refs}
+        excerpts = []
+        try:
+            row = src.get_business(view.snapshot_id, business_id)
+            if not row or row["name"].strip() != shop.name:
+                raise HTTPException(409, "snapshot_changed")
+            for e in view.insights.evidence:
+                if e.business_id != business_id or e.field != "content" or e.review_id is None:
+                    continue
+                review = src.get_review(view.snapshot_id, e.review_id)
+                if not review or review["business_id"] != business_id:
+                    raise HTTPException(409, "review_owner_mismatch")
+                excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
+                              time_ms=review["time_ms"], excerpt=review["content"][:240],
+                              cited=e.evidence_id in cited))
+        except (ValueError, sqlite3.Error, OSError):
+            raise HTTPException(503, "snapshot_unavailable") from None
+        excerpts.sort(key=lambda item: (not item.cited, item.review_id))
+        return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
+                              reviews=excerpts, task_ids=view.completed_tasks)
 
     return api
 

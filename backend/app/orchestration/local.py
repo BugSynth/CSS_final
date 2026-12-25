@@ -1,9 +1,12 @@
-"""Offline group run and read-only standalone dispatch. No model or network required."""
+"""Local and opt-in DSH sessions share the same state machine and business results."""
 import sqlite3
 from uuid import uuid4
 
 from backend.app.agents import recommendation, restaurant, verification
 from backend.app.agents.requirement.parser import parse
+from backend.app.harness.business import run_business
+from backend.app.harness.dsh import TOOLS
+from backend.app.harness.llm import ModelError
 from backend.app.orchestration.allergy import mark_pending, preference_request
 from backend.app.orchestration.routing import after_tool_failure
 from backend.app.schemas.api import AgentInput, AgentOutput, SessionView
@@ -43,6 +46,22 @@ def event(ctx, sender, recipient, trigger, action, status, disposition, result=N
                     evidence_refs=result.evidence_refs if result else [])
 
 
+def trace_events(ctx, role, trace):
+    """Keep only event kinds and registered tool names. Never log raw model frames."""
+    tool = None
+    for item in trace:
+        kind = item["type"]
+        if kind not in ("request/header", "tool/call", "tool/result", "turn/end"):
+            continue
+        if kind == "tool/call":
+            name = item["data"]["name"]
+            tool = name if name in TOOLS[role] else "unexpected_tool"
+        failed = kind == "tool/result" and item["data"]["message"].get("isError")
+        action = tool if kind.startswith("tool/") and tool else kind
+        yield event(ctx, role, "scheduler", "dsh/" + kind, action,
+                    "failed" if failed else "completed", "rejected" if failed else "accepted")
+
+
 def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
     """Reserve a version after parsing. Store task boundaries, never hold a lock during a tool call."""
     if max_tasks < 1:
@@ -51,18 +70,23 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
     ctx = TaskContext(session_id=previous.session_id if previous else uuid4().hex,
                       request_version=previous.request_version + 1 if previous else 1,
                       run_id=run_id, task_id=f"{run_id}:1", snapshot_id=SNAPSHOT_ID)
+    mode = previous.mode if previous else body.mode
+    trace = []
     parsed = parse(AgentInput(context=ctx, message=body.message, origin=body.origin,
-                              request=previous.request if previous else None))
+                              request=previous.request if previous else None), use_model=mode == "dsh", trace=trace)
     role = parsed.next_actions[0]
     waiting = role == "ask_user"
-    view = SessionView(**ctx.model_dump(exclude={"task_id", "attempt"}),
+    events = list(trace_events(ctx, "requirement", trace))
+    events.append(event(ctx, "requirement", "user" if waiting else role,
+                        "user_reply" if previous else "user_request", role, "completed", "accepted", parsed))
+    for seq, item in enumerate(events, 1):
+        item.seq = seq
+    view = SessionView(mode=mode, **ctx.model_dump(exclude={"task_id", "attempt"}),
                        parent_run_id=previous.run_id if previous else None,
                        scoring_config_version=SCORING, request=parsed.data,
                        completed_tasks=[ctx.task_id], status="waiting" if waiting else "running",
                        stop_reason="ask_user" if waiting else None,
-                       events=[event(ctx, "requirement", "user" if waiting else role,
-                                     "user_reply" if previous else "user_request", role,
-                                     "completed", "accepted", parsed)])
+                       events=events)
     store.start(view)
     if waiting:
         return view
@@ -81,17 +105,29 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
         ctx.attempt = attempt
         store.append(view, event(ctx, "scheduler", role, trigger, "dispatch", "running", "accepted"))
         try:
-            result = dispatch(role, AgentInput(context=ctx, request=view.request, insights=view.insights,
-                                               recommendation=view.recommendation), path)
+            inputs = AgentInput(context=ctx, request=view.request, insights=view.insights,
+                                recommendation=view.recommendation)
+            if mode == "dsh":
+                trace = []
+                try:
+                    result = run_business(role, inputs, path, dispatch, trace)
+                finally:
+                    for item in trace_events(ctx, role, trace):
+                        store.append(view, item)
+            else:
+                result = dispatch(role, inputs, path)
             if (result.run_id, result.task_id, result.attempt, result.request_version,
                 result.snapshot_id, result.agent_name) != (
                     run_id, ctx.task_id, attempt, view.request_version, view.snapshot_id, role):
                 raise ValueError("Mismatched result context")
+        except ModelError as exc:
+            result = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
+                                 success=False, errors=[str(exc)])
         except (ValueError, ArithmeticError, sqlite3.Error, OSError):
             result = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
                                  success=False, errors=["invalid_tool_result"])
         if not result.success:
-            action = after_tool_failure(attempt)
+            action = "unresolved" if mode == "dsh" else after_tool_failure(attempt)
             if action != "retry":
                 view.status, view.stop_reason = "failed", "tool_failure"
             store.append(view, event(ctx, role, "scheduler", result.errors[0], action, "failed", "rejected"))

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
-    AgentResult, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
+    AgentResult, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
     SharedState, TaskContext, VerificationReport, validate_events,
 )
 
@@ -24,7 +24,7 @@ class CreateSession(Contract):
 
 
 class LocalSession(Contract):
-    mode: Literal["local"]
+    mode: Literal["local", "dsh"]
     snapshot_id: Literal["dianping-cn-v1"] = "dianping-cn-v1"
     message: str = Field(min_length=1)
     origin: Origin | None = None
@@ -43,6 +43,7 @@ class Conflict(Contract):
 
 
 class SessionView(SharedState):
+    mode: Literal["fixture", "local", "dsh"] = "fixture"
     status: Literal["running", "waiting", "completed", "failed", "cancelled"]
     stop_reason: str | None = None
 
@@ -77,3 +78,19 @@ class EventPage(Contract):
         if self.events and self.next_seq != self.events[-1].seq:
             raise ValueError("Cursor must match the last event sequence")
         return self
+
+
+class ReviewExcerpt(Contract):
+    evidence_id: str
+    review_id: int
+    time_ms: int | None
+    excerpt: str
+    cited: bool
+
+
+class EvidenceDetail(Contract):
+    run_id: str
+    snapshot_id: str
+    business: CandidateRestaurant
+    reviews: list[ReviewExcerpt]
+    task_ids: list[str]

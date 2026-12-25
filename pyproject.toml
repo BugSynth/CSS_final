@@ -19,4 +19,6 @@ testpaths = ["backend/tests"]
 include = ["backend", "backend.app*"]
 
 [tool.setuptools.package-data]
+"backend.app.harness" = ["business-tools.mjs"]
+"backend.app" = ["inspect.html"]
 "backend.app.orchestration" = ["allergen-v1.json"]

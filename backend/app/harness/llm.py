@@ -14,11 +14,13 @@ class ModelError(Exception):
     """A short error code safe to return without prompts or credentials."""
 
 
-def call_model(role: Role, prompt: str, schema: type[T], *, timeout: int = 55) -> T:
+def call_model(role: Role, prompt: str, schema: type[T], *, timeout: int = 55, trace=None) -> T:
     if not 0 < timeout <= 120:
         raise ValueError("Model timeout must be in (0, 120]")
     try:
-        answer, _ = dsh.run_agent(role, prompt, timeout=timeout)
+        answer, events = dsh.run_agent(role, prompt, timeout=timeout)
+        if trace is not None:
+            trace.extend(events)
     except TimeoutError:
         raise ModelError("model_timeout") from None
     except (OSError, RuntimeError, ValueError):

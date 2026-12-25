@@ -33,17 +33,21 @@ class LocalModel(BaseHTTPRequestHandler):
         send("message_start", message=dict(id=f"msg_{index}", type="message", role="assistant",
              content=[], model="deepseek-flash", stop_reason=None, stop_sequence=None,
              usage={"input_tokens": 7, "output_tokens": 0}))
-        if index == 3:  # Ask the scoring role to use a tool it does not own.
-            block = dict(type="tool_use", id="forbidden", name="verify_recommendation", input={})
+        if hasattr(self.server, "steps"):
+            tool, reply = self.server.steps[index - 1]
+        else:
+            tool = "verify_recommendation" if index == 3 else None
+            reply = getattr(self.server, "reply", f"fixture-reply-{index}")
+        if tool:
+            block = dict(type="tool_use", id=f"call-{index}", name=tool, input={})
             delta = dict(type="input_json_delta", partial_json="{}")
         else:
             block = dict(type="text", text="")
-            reply = getattr(self.server, "reply", f"fixture-reply-{index}")
             delta = dict(type="text_delta", text=reply)
         send("content_block_start", index=0, content_block=block)
         send("content_block_delta", index=0, delta=delta)
         send("content_block_stop", index=0)
-        send("message_delta", delta={"stop_reason": "tool_use" if index == 3 else "end_turn",
+        send("message_delta", delta={"stop_reason": "tool_use" if tool else "end_turn",
                                     "stop_sequence": None}, usage={"output_tokens": 4})
         send("message_stop")
 

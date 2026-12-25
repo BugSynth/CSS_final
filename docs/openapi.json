@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "多人聚餐联调 API",
-    "description": "Default: in-memory fixtures. mode=local: persistent SQLite snapshot sessions.",
-    "version": "0.5.0"
+    "description": "Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.",
+    "version": "0.6.0"
   },
   "paths": {
     "/api/health": {
@@ -171,7 +171,7 @@
     "/api/agents/{role}/runs": {
       "post": {
         "summary": "Single Agent",
-        "description": "需求解析使用 mode=local 或 dsh。将上次 data 传到 request 字段可继续追问。",
+        "description": "四个角色均支持 local 和 dsh。模型模式调用外部服务，需显式启用。",
         "operationId": "single_agent_api_agents__role__runs_post",
         "parameters": [
           {
@@ -292,6 +292,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/evidence/{business_id}": {
+      "get": {
+        "summary": "Evidence Detail",
+        "description": "仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。",
+        "operationId": "evidence_detail_api_runs__run_id__evidence__business_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceDetail"
                 }
               }
             }
@@ -914,6 +963,45 @@
         ],
         "title": "EventPage"
       },
+      "EvidenceDetail": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "business": {
+            "$ref": "#/components/schemas/CandidateRestaurant"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewExcerpt"
+            },
+            "type": "array",
+            "title": "Reviews"
+          },
+          "task_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Task Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "snapshot_id",
+          "business",
+          "reviews",
+          "task_ids"
+        ],
+        "title": "EvidenceDetail"
+      },
       "EvidenceRecord": {
         "properties": {
           "evidence_id": {
@@ -1184,7 +1272,10 @@
         "properties": {
           "mode": {
             "type": "string",
-            "const": "local",
+            "enum": [
+              "local",
+              "dsh"
+            ],
             "title": "Mode"
           },
           "snapshot_id": {
@@ -1485,6 +1576,47 @@
         ],
         "title": "RestaurantInsights"
       },
+      "ReviewExcerpt": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "review_id": {
+            "type": "integer",
+            "title": "Review Id"
+          },
+          "time_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Ms"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "cited": {
+            "type": "boolean",
+            "title": "Cited"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "review_id",
+          "time_ms",
+          "excerpt",
+          "cited"
+        ],
+        "title": "ReviewExcerpt"
+      },
       "RunEvent": {
         "properties": {
           "session_id": {
@@ -1732,6 +1864,16 @@
             },
             "type": "array",
             "title": "Events"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fixture",
+              "local",
+              "dsh"
+            ],
+            "title": "Mode",
+            "default": "fixture"
           },
           "status": {
             "type": "string",

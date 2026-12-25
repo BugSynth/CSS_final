@@ -284,14 +284,14 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
     return target, cap
 
 
-def parse(inputs: AgentInput, *, use_model: bool = False) -> AgentOutput:
+def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOutput:
     ctx, text, prior = inputs.context, inputs.message, inputs.request
     history = f"{prior.original_text}\n{text}" if prior else text
     local = local_details(text, prior)
     details = local
     if use_model:
         payload = {"previous": prior.model_dump() if prior else None, "message": text}
-        details = call_model("requirement", PROMPT + json.dumps(payload, ensure_ascii=False), Details)
+        details = call_model("requirement", PROMPT + json.dumps(payload, ensure_ascii=False), Details, trace=trace)
     questions = {}
     members = details.members
     if use_model:

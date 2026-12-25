@@ -106,7 +106,7 @@ def resume_run(run_id: str, user_message: str, *, role: Role = "requirement", **
 
 
 def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
-              tool_outputs: dict | None = None, fault: str = "",
+              tool_outputs: dict | None = None, fault: str = "", business_env: dict | None = None,
               run_id: str | None = None, resume: bool = False,
               timeout: int = 55) -> tuple[str, list[dict]]:
     """Omit run_id for an isolated turn. A supplied ID starts a resumable session."""
@@ -121,7 +121,9 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
         patch.write_text(json.dumps(profile_patch(plugin)), encoding="utf8")
         env.update(DSH_HOME=str(root / "home"), DSH_SYSTEM_PROMPT=PROMPTS[role],
                    DEEPSEEK_API_KEY=api_key())
-        if plugin:
+        if business_env:
+            env.update(business_env)
+        elif plugin:
             env.update(PROBE_TOOLS=json.dumps(TOOLS[role]), PROBE_FAULT=fault,
                        PROBE_OUTPUTS=json.dumps(tool_outputs or {}))
         node = os.getenv("DSH_NODE") or (str(LOCAL_NODE) if LOCAL_NODE.is_file() else "node")
