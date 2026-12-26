@@ -9,7 +9,7 @@ from threading import Thread
 
 from backend.app.harness import dsh
 from backend.app.harness.llm import ModelError
-from backend.app.orchestration.sampling import SessionSearch
+from backend.app.orchestration.sampling import search_for
 from backend.app.schemas.api import AgentOutput
 
 PLUGIN = Path(__file__).with_name("business-tools.mjs")
@@ -29,7 +29,7 @@ class BusinessTurn:
         self.called.append(name)
         ctx = self.body.context
         if name == "search_restaurants":
-            self.search = SessionSearch(self.body.request, ctx.snapshot_id, self.path)
+            self.search = search_for(self.body, self.path)
             self.sample = self.search.first()
             return {"sample_size": len(self.sample.candidates), "pending": len(self.sample.pending_ids)}
         if name == "analyze_reviews":

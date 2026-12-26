@@ -23,7 +23,11 @@ class CreateSession(Contract):
     snapshot_id: SyntheticSnapshot = "synthetic-cn-v1"
 
 
+Strategy = Literal["dynamic", "fixed"]
+
+
 class LocalSession(Contract):
+    strategy: Strategy = "dynamic"
     mode: Literal["local", "dsh"]
     snapshot_id: Literal["dianping-cn-v1"] = "dianping-cn-v1"
     message: str = Field(min_length=1)
@@ -42,7 +46,19 @@ class Conflict(Contract):
     run_id: str
 
 
+class AnalysisReuse(Contract):
+    scope: Literal["insights", "resample"]
+    source_run_id: str
+    retained_task_ids: list[str] = Field(default_factory=list)
+    reused_ids: list[str] = Field(default_factory=list)
+    analyzed_ids: list[str] = Field(default_factory=list)
+
+
 class SessionView(SharedState):
+    strategy: Strategy | None = None
+    snapshot_revision: str | None = None
+    reuse: AnalysisReuse | None = None
+    repair_history: list[VerificationReport] = Field(default_factory=list)
     mode: Literal["fixture", "local", "dsh"] = "fixture"
     status: Literal["running", "waiting", "completed", "failed", "cancelled"]
     stop_reason: str | None = None

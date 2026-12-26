@@ -78,7 +78,7 @@ def build_session(message: str, previous: SessionView | None = None) -> SessionV
 
 
 def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
-    api = FastAPI(title="多人聚餐联调 API", version="0.6.0",
+    api = FastAPI(title="多人聚餐联调 API", version="0.7.0",
                   description="Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.")
     store = SessionStore(session_path)
     api.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -301,8 +301,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         except (ValueError, sqlite3.Error, OSError):
             raise HTTPException(503, "snapshot_unavailable") from None
         excerpts.sort(key=lambda item: (not item.cited, item.review_id))
+        tasks = [key for key in view.completed_tasks if key not in view.invalidated_tasks]
+        if view.reuse and business_id in view.reuse.reused_ids:
+            tasks.extend(view.reuse.retained_task_ids)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
-                              reviews=excerpts, task_ids=view.completed_tasks)
+                              reviews=excerpts, task_ids=tasks)
 
     return api
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "多人聚餐联调 API",
     "description": "Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/api/health": {
@@ -575,6 +575,50 @@
           "alerts"
         ],
         "title": "AllergyNotice"
+      },
+      "AnalysisReuse": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "insights",
+              "resample"
+            ],
+            "title": "Scope"
+          },
+          "source_run_id": {
+            "type": "string",
+            "title": "Source Run Id"
+          },
+          "retained_task_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Retained Task Ids"
+          },
+          "reused_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reused Ids"
+          },
+          "analyzed_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Analyzed Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "source_run_id"
+        ],
+        "title": "AnalysisReuse"
       },
       "AspectEvidence": {
         "properties": {
@@ -1270,6 +1314,15 @@
       },
       "LocalSession": {
         "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "dynamic",
+              "fixed"
+            ],
+            "title": "Strategy",
+            "default": "dynamic"
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -1864,6 +1917,49 @@
             },
             "type": "array",
             "title": "Events"
+          },
+          "strategy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dynamic",
+                  "fixed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strategy"
+          },
+          "snapshot_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Revision"
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisReuse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repair_history": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationReport"
+            },
+            "type": "array",
+            "title": "Repair History"
           },
           "mode": {
             "type": "string",

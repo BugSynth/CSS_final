@@ -13,7 +13,7 @@ header,form,.line,nav{display:flex;gap:12px;align-items:center;justify-content:s
 h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:1px}h2{font-size:21px}
 header span,small,summary,#status{color:#506668;font-size:14px}
 form{margin:20px 0 10px}
-input,button{font:inherit;color:inherit;padding:11px 16px;border:1px solid #bacdc7;border-radius:6px;background:white}
+input,button,select{font:inherit;color:inherit;padding:11px 16px;border:1px solid #bacdc7;border-radius:6px;background:white}
 input{flex:1;min-width:0}button,summary{cursor:pointer}
 button:hover,button[aria-pressed=true]{background:#e2f3ec;color:#075943}
 button:disabled{opacity:.6;cursor:wait}
@@ -43,8 +43,8 @@ details{padding:12px 0}details div{overflow-wrap:anywhere}
 </style>
 <main>
 <header><h1>聚餐推荐 · 证据回查</h1><span>大众点评历史快照　北京 / 上海 / 成都</span></header>
-<form><input id="msg" aria-label="用餐需求" required value="上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。"><button id="submit">运行本地推荐</button></form>
-<form id="reply" hidden><input id="answer" aria-label="补充回答" required placeholder="补充这次聚餐的要求"><button>提交回答</button></form>
+<form><input id="msg" aria-label="用餐需求" required value="上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。"><select id="strategy" aria-label="新会话调度策略"><option value="dynamic">动态调度</option><option value="fixed">固定轮询</option></select><button id="submit">新建本地会话</button></form>
+<form id="reply" hidden><input id="answer" aria-label="补充回答" required placeholder="补充这次聚餐的要求"><button>提交本轮修改</button></form>
 <p id="status" role="status">提交需求后，选择餐厅查看引用评论和任务记录。</p>
 <section class="grid" hidden>
 <aside><nav aria-label="结果分组"></nav><div id="shops"></div></aside>
@@ -68,7 +68,7 @@ async function api(path,body){
   if(!response.ok) throw Error('请求失败（'+response.status+'），请检查会话编号和本地快照。')
   return response.json()
 }
-let selection=0, waiting=null
+let selection=0, current=null
 function review(parent,r){
   const quote=add(parent,'blockquote','')
   add(quote,'small',(r.cited?'已引用':'抽样评论')+'　#'+r.review_id)
@@ -104,8 +104,11 @@ async function choose(view,d,button,shop){
 }
 function render(view){
   const rec=view.recommendation
-  waiting=view.status==='waiting'?view:null
-  el('#reply').hidden=!waiting
+  current=['waiting','completed'].includes(view.status)?view:null
+  el('#strategy').value=view.strategy||'dynamic'
+  el('#reply').hidden=!current
+  el('#reply button').textContent=view.mode==='dsh'?'提交修改并调用线上模型':'提交本轮修改'
+  el('#answer').placeholder=view.status==='waiting'?'补充这次聚餐的要求':'例如：人均上限调整到120元，或甲把安静权重改为4'
   el('#answer').value=''
   el('#msg').value=view.request.original_text.replaceAll('\n',' ')
   history.replaceState(null,'','#'+view.session_id)
@@ -113,7 +116,13 @@ function render(view){
   trace.replaceChildren()
   el('#trace').hidden=false
   el('#trace summary').textContent='执行记录（'+view.events.length+' 条）'
-  add(trace,'p','运行 '+view.run_id+'　版本 '+view.request_version)
+  const strategy=view.strategy==='fixed'?'固定轮询':'动态调度'
+  add(trace,'p',strategy+'　运行 '+view.run_id+'　版本 '+view.request_version)
+  if(view.reuse)add(trace,'p','沿用运行 '+view.reuse.source_run_id+'　复用分析 '+view.reuse.reused_ids.length+' 家　重新分析 '+view.reuse.analyzed_ids.length+' 家')
+  if(view.invalidated_tasks.length)add(trace,'p','失效任务 '+view.invalidated_tasks.join('、'))
+  for(const report of view.repair_history||[]){
+    for(const i of report.issues)add(trace,'p','核验未通过　'+(i.business_id||'')+'　'+i.field+'　退回'+(roles[i.repair_role]||'调度器')+'　'+i.action)
+  }
   for(const e of view.events)add(trace,'p',e.seq+'　'+(roles[e.sender]||e.sender)+'　'+e.trigger+'　'+e.action+'　'+e.status+'　任务 '+e.task_id)
   if(!rec||!['completed','waiting'].includes(view.status)||view.verification?.verdict!=='PASS'){
     statusLine.textContent=view.request.pending_questions.join(' ')||'运行未通过，请展开执行记录。'
@@ -121,7 +130,10 @@ function render(view){
   }
   statusLine.textContent=(view.mode==='dsh'?'DSH 已保存会话':'本地运行')+'　核验通过　'+view.snapshot_id+'　偏好分不代表食品安全'
   statusLine.textContent+='　已查看 '+view.insights.candidates.length+' 家　'+view.scoring_config_version
-  if(waiting) statusLine.textContent+='　'+view.request.pending_questions.join(' ')
+  statusLine.textContent+='　'+strategy
+  if(view.reuse)statusLine.textContent+='　复用 '+view.reuse.reused_ids.length+' 家'
+  if(view.repair_history?.length)statusLine.textContent+='　已纠错 '+view.repair_history.length+' 次'
+  if(view.status==='waiting')statusLine.textContent+='　'+view.request.pending_questions.join(' ')
   el('.grid').hidden=false
   const nav=el('nav')
   nav.replaceChildren()
@@ -152,19 +164,19 @@ async function load(id){
   ++selection
   el('#reply').hidden=el('.grid').hidden=el('#trace').hidden=el('#submit').disabled=true
   statusLine.textContent='正在读取快照与任务记录…'
-  try{render(await api(id?'sessions/'+encodeURIComponent(id):'sessions',id?null:{mode:'local',message:el('#msg').value}))}
+  try{render(await api(id?'sessions/'+encodeURIComponent(id):'sessions',id?null:{mode:'local',strategy:el('#strategy').value,message:el('#msg').value}))}
   catch(e){statusLine.textContent=e.message}
   finally{el('#submit').disabled=false}
 }
 el('form').onsubmit=e=>{e.preventDefault();load()}
 el('#reply').onsubmit=async e=>{
   e.preventDefault()
-  if(!waiting||el('#submit').disabled)return
+  if(!current||el('#submit').disabled)return
   const button=el('#reply button')
   button.disabled=el('#submit').disabled=true
   try{
-    const view=await api('sessions/'+encodeURIComponent(waiting.session_id)+'/messages',
-      {request_version:waiting.request_version,message:el('#answer').value})
+    const view=await api('sessions/'+encodeURIComponent(current.session_id)+'/messages',
+      {request_version:current.request_version,message:el('#answer').value})
     ++selection
     el('.grid').hidden=true
     render(view)

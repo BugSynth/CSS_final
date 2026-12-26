@@ -55,7 +55,9 @@ class SessionStore:
             if old:
                 if old.run_id != view.parent_run_id or old.request_version + 1 != view.request_version:
                     raise StaleRun(old)
-                view.invalidated_tasks = list(old.completed_tasks)
+                retained = set(view.reuse.retained_task_ids) if view.reuse else set()
+                prior = old.completed_tasks + (old.reuse.retained_task_ids if old.reuse else [])
+                view.invalidated_tasks = [key for key in dict.fromkeys(prior) if key not in retained]
                 if old.status == "running":
                     old.status, old.stop_reason = "cancelled", "superseded"
                     # Append the cancellation so clients past the dispatch cursor see it too.

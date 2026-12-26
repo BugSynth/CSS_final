@@ -11,8 +11,9 @@ from backend.app.orchestration.allergy import mark_pending, preference_request
 from backend.app.orchestration.criteria import VERSION as SCORING
 from backend.app.orchestration.followup import question
 from backend.app.orchestration.hybrid import rank
-from backend.app.orchestration.sampling import SessionSearch
-from backend.app.orchestration.routing import after_tool_failure
+from backend.app.orchestration.reuse import ShopCache, plan_reuse, snapshot_revision
+from backend.app.orchestration.sampling import ScheduledInput, SessionSearch, search_for
+from backend.app.orchestration.routing import after_tool_failure, after_verification
 from backend.app.schemas.api import AgentInput, AgentOutput, SessionView
 from backend.app.schemas.contracts import RunEvent, TaskContext
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
@@ -32,7 +33,7 @@ def dispatch(role, body, path=DB):
         else:
             meta = ctx.model_dump(exclude={"session_id"})
             try:
-                search = SessionSearch(body.request, ctx.snapshot_id, path)
+                search = search_for(body, path)
                 data = search.finish(search.first())
             except (sqlite3.Error, ValueError, OSError):
                 return AgentOutput(**meta, agent_name=role, success=False,
@@ -81,8 +82,70 @@ def trace_events(ctx, role, trace):
                     "failed" if failed else "completed", "rejected" if failed else "accepted")
 
 
+def _failure(ctx, role, message):
+    return AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
+                       success=False, errors=[message])
+
+
+def _execute(store, view, ctx, role, inputs, path):
+    trace = []
+    try:
+        if role == "requirement":
+            result = parse(inputs, use_model=view.mode == "dsh", trace=trace)
+        elif view.mode == "dsh":
+            result = run_business(role, inputs, path, dispatch, trace)
+        else:
+            result = dispatch(role, inputs, path)
+        if (result.run_id, result.task_id, result.attempt, result.request_version,
+            result.snapshot_id, result.agent_name) != (
+                ctx.run_id, ctx.task_id, ctx.attempt, ctx.request_version, ctx.snapshot_id, role):
+            raise ValueError("Mismatched result context")
+        return result
+    except ModelError as exc:
+        return _failure(ctx, role, str(exc))
+    except (ValueError, ArithmeticError, sqlite3.Error, OSError):
+        return _failure(ctx, role, "invalid_tool_result")
+    finally:
+        for item in trace_events(ctx, role, trace):
+            store.append(view, item)
+
+
+def _invalidate(view, roles):
+    for e in view.events:
+        if (e.sender in roles and e.result_ref == OUTPUTS[e.sender]
+                and e.task_id not in view.invalidated_tasks):
+            view.invalidated_tasks.append(e.task_id)
+    if "restaurant" in roles and view.reuse:
+        view.invalidated_tasks.extend(view.reuse.retained_task_ids)
+        view.reuse = None
+
+
+def _repair(view, report, attempted):
+    """Withdraw a failed draft. Fixed scheduling restarts the cycle on the same version."""
+    target = after_verification(report)
+    view.repair_history.append(report)
+    view.recommendation = None
+    cache = None
+    if target not in ("restaurant", "recommendation"):
+        target = "unresolved"
+    if target == "restaurant" or view.strategy == "fixed":
+        bad = {issue.business_id for issue in report.issues if issue.repair_role == "restaurant"}
+        if None not in bad and view.insights and target != "unresolved":
+            cache = ShopCache(view.insights, exclude=bad, unchanged=target == "recommendation")
+        _invalidate(view, ("restaurant", "recommendation"))
+        view.insights = None
+    else:
+        _invalidate(view, ("recommendation",))
+    if target == "unresolved" or target in attempted:
+        view.status = "failed"
+        view.stop_reason = "unresolved" if target == "unresolved" else "repair_limit"
+        return view.stop_reason, None
+    attempted.add(target)
+    return ("requirement" if view.strategy == "fixed" else target), cache
+
+
 def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
-    """Reserve a version after parsing. Store task boundaries, never hold a lock during a tool call."""
+    """All roles, including retries and fixed-cycle re-entry, share one task budget."""
     if max_tasks < 1:
         raise ValueError("A run needs at least one task")
     run_id = uuid4().hex
@@ -90,32 +153,51 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
                       request_version=previous.request_version + 1 if previous else 1,
                       run_id=run_id, task_id=f"{run_id}:1", snapshot_id=SNAPSHOT_ID)
     mode = previous.mode if previous else body.mode
+    strategy = (previous.strategy or "dynamic") if previous else body.strategy
     trace = []
-    parsed = parse(AgentInput(context=ctx, message=body.message, origin=body.origin,
-                              request=previous.request if previous else None), use_model=mode == "dsh", trace=trace)
+
+    def requirement_input():
+        return AgentInput(context=ctx, message=body.message, origin=body.origin,
+                          request=previous.request if previous else None)
+
+    parsed = parse(requirement_input(), use_model=mode == "dsh", trace=trace)
     role = parsed.next_actions[0]
     waiting = role == "ask_user"
-    events = list(trace_events(ctx, "requirement", trace))
-    events.append(event(ctx, "requirement", "user" if waiting else role,
-                        "user_reply" if previous else "user_request", role, "completed", "accepted", parsed))
-    for seq, item in enumerate(events, 1):
-        item.seq = seq
-    view = SessionView(mode=mode, **ctx.model_dump(exclude={"task_id", "attempt"}),
+    view = SessionView(mode=mode, strategy=strategy, snapshot_revision=snapshot_revision(path),
+                       **ctx.model_dump(exclude={"task_id", "attempt"}),
                        parent_run_id=previous.run_id if previous else None,
                        scoring_config_version=SCORING, request=parsed.data,
                        completed_tasks=[ctx.task_id], status="waiting" if waiting else "running",
-                       stop_reason="ask_user" if waiting else None,
-                       events=events)
-    store.start(view)
-    if waiting:
-        return view
+                       stop_reason="ask_user" if waiting else None)
+    cache = None
+    if not waiting:
+        view.reuse = plan_reuse(previous, view)
+        if view.reuse and view.reuse.scope == "insights":
+            view.insights = previous.insights.model_copy(deep=True)
+            role = "recommendation"
+        elif view.reuse:
+            cache = ShopCache(previous.insights, unchanged=(
+                previous.request.max_avg_cost_cny == view.request.max_avg_cost_cny))
 
-    count = 1
-    attempt = 1
-    trigger = "request_ready"
+    events = list(trace_events(ctx, "requirement", trace))
+    events.append(event(ctx, "requirement", "user" if waiting else role,
+                        "user_reply" if previous else "user_request", role, "completed", "accepted", parsed))
+    if view.reuse:
+        entry = event(ctx, "scheduler", role, "prior_verified", "reuse_" + view.reuse.scope,
+                      "completed", "accepted")
+        entry.result_ref = "reuse"
+        events.append(entry)
+    for seq, item in enumerate(events, 1):
+        item.seq = seq
+    view.events = events
+    store.start(view)
+    count, attempt = 1, 1
+    trigger = "insights_reused" if view.insights else "request_ready"
+    attempted = set()
     while view.status == "running":
         if count >= max_tasks:
             view.status, view.stop_reason = "failed", "task_limit"
+            view.recommendation = None
             store.append(view, event(ctx, "scheduler", "user", trigger, "stop", "task_limit", "rejected"))
             break
         count += 1
@@ -123,57 +205,52 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
             ctx.task_id = f"{run_id}:{count}"
         ctx.attempt = attempt
         store.append(view, event(ctx, "scheduler", role, trigger, "dispatch", "running", "accepted"))
-        try:
-            inputs = AgentInput(context=ctx, request=view.request, insights=view.insights,
-                                recommendation=view.recommendation)
-            if mode == "dsh":
-                trace = []
-                try:
-                    result = run_business(role, inputs, path, dispatch, trace)
-                finally:
-                    for item in trace_events(ctx, role, trace):
-                        store.append(view, item)
-            else:
-                result = dispatch(role, inputs, path)
-            if (result.run_id, result.task_id, result.attempt, result.request_version,
-                result.snapshot_id, result.agent_name) != (
-                    run_id, ctx.task_id, attempt, view.request_version, view.snapshot_id, role):
-                raise ValueError("Mismatched result context")
-        except ModelError as exc:
-            result = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
-                                 success=False, errors=[str(exc)])
-        except (ValueError, ArithmeticError, sqlite3.Error, OSError):
-            result = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
-                                 success=False, errors=["invalid_tool_result"])
+        inputs = (requirement_input() if role == "requirement" else ScheduledInput(
+            context=ctx, request=view.request, insights=view.insights, recommendation=view.recommendation))
+        if role == "restaurant":
+            inputs._search = SessionSearch(view.request, ctx.snapshot_id, path, cache=cache)
+        result = _execute(store, view, ctx, role, inputs, path)
         if not result.success:
             action = "unresolved" if mode == "dsh" else after_tool_failure(attempt)
             if action != "retry":
                 view.status, view.stop_reason = "failed", "tool_failure"
+                view.recommendation = None
             store.append(view, event(ctx, role, "scheduler", result.errors[0], action, "failed", "rejected"))
             attempt += 1
             trigger = "retry"
             continue
 
+        if role == "requirement" and result.data != view.request:
+            view.status, view.stop_reason = "failed", "requirement_drift"
+            store.append(view, event(ctx, role, "user", trigger, "stop", "failed", "rejected"))
+            break
         setattr(view, OUTPUTS[role], result.data)
         view.completed_tasks.append(ctx.task_id)
-        # Pending-only and empty samples still need a decision set and an audit.
+        rejected = False
         if role == "verification":
-            action = result.next_actions[0]
-            view.stop_reason = action
-            view.status = "completed" if action == "complete" else "failed"
-            if view.status == "failed":
-                view.recommendation = None
+            if result.data.verdict != "PASS":
+                rejected = True
+                action, cache = _repair(view, result.data, attempted)
             else:
                 followup = question(view.request, view.insights, view.recommendation)
                 if followup:
                     view.request.pending_questions = [followup]
-                    action = view.stop_reason = "ask_user"
-                    view.status = "waiting"
+                view.status = "waiting" if followup else "completed"
+                action = view.stop_reason = "ask_user" if followup else "complete"
+        elif role == "restaurant":
+            search = inputs._search
+            if view.reuse:
+                view.reuse.reused_ids = sorted(search.reused - search.analyzed)
+                view.reuse.analyzed_ids = sorted(search.analyzed)
+            cache = None
+            action = "recommendation"
         else:
-            action = "recommendation" if role == "restaurant" else "verification"
-        store.append(view, event(ctx, role, action if action in OUTPUTS else "user",
-                                 trigger, action, "completed",
-                                 "rejected" if view.status == "failed" else "accepted", result))
-        trigger = OUTPUTS[role] + "_ready"
+            action = "restaurant" if role == "requirement" else "verification"
+        entry = event(ctx, role, action if action in OUTPUTS else "user", trigger, action, "completed",
+                      "rejected" if rejected else "accepted", result)
+        if rejected:
+            entry.result_ref = f"repair_history/{len(view.repair_history)-1}"
+        store.append(view, entry)
+        trigger = "verification_failed" if rejected else OUTPUTS[role] + "_ready"
         role, attempt = action, 1
     return view

@@ -4,6 +4,10 @@ from collections import defaultdict
 from contextlib import closing
 from itertools import zip_longest
 
+from pydantic import PrivateAttr
+
+from backend.app.schemas.api import AgentInput
+
 from backend.app.orchestration.allergy import allergies, preference_request
 from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, exclusive, matches_cuisine
 from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
@@ -71,7 +75,9 @@ def fit(request, matches):
 
 
 class SessionSearch:
-    def __init__(self, request, snapshot, path, seed=0):
+    def __init__(self, request, snapshot, path, seed=0, *, cache=None):
+        self.cache = cache
+        self.reused, self.analyzed = set(), set()
         if request.required_inputs() or request.pending_questions:
             raise ValueError("Unresolved requirement")
         self.request = preference_request(request)
@@ -108,18 +114,37 @@ class SessionSearch:
             return sample
 
     def finish(self, sample):
+        # Fixed cycles still recheck the ordered eligible pool before using a full hit.
+        if self.cache and self.cache.same_pool(sample, self.pool):
+            self.reused.update(self.cache.shops)
+            return self.cache.whole.model_copy(deep=True)
         # Keep exactly one evidence set per shop. A refresh replaces the 10-review pass.
         selected, rows, support = {}, {}, {}
         def accept(batch, db, initial=False):
-            data = analyze_reviews(self.request, batch, path=self.path, expand_to=50 if initial else None)
-            guard_quiet(data, db)
-            for shop in data.candidates:
-                selected[shop.business_id] = shop
-                rows[shop.business_id] = defaultdict(list)
-            for field in ("matches", "review_features", "evidence"):
-                for item in getattr(data, field):
-                    rows[item.business_id][field].append(item)
-            for shop in data.candidates:
+            hits = self.cache.select(batch) if self.cache else {}
+            missing = [s for s in batch.candidates if s.business_id not in hits]
+            for shop in batch.candidates:
+                key = shop.business_id
+                selected[key] = shop
+                rows[key] = hits[key] if key in hits else defaultdict(list)
+            self.reused.update(hits)
+            if missing:
+                self.analyzed.update(s.business_id for s in missing)
+                if hits:
+                    ids = [s.business_id for s in missing]
+                    manifest = batch.sampling_manifest.model_copy(update={
+                        "selected_ids": ids, "limit": len(ids),
+                        "truncated": batch.sampling_manifest.eligible_count > len(ids)})
+                    subset = RestaurantInsights(sampling_manifest=manifest, candidates=missing,
+                                                evidence=[e for e in batch.evidence if e.business_id not in hits])
+                else:
+                    subset = batch
+                data = analyze_reviews(self.request, subset, path=self.path, expand_to=50 if initial else None)
+                guard_quiet(data, db)
+                for field in ("matches", "review_features", "evidence"):
+                    for item in getattr(data, field):
+                        rows[item.business_id][field].append(item)
+            for shop in batch.candidates:
                 key = shop.business_id
                 support[key] = fit(self.request, rows[key]["matches"])
 
@@ -160,3 +185,14 @@ class SessionSearch:
                     for field in ("matches", "review_features", "evidence")}
         return RestaurantInsights(sampling_manifest=manifest, candidates=list(selected.values()),
                                   pending_ids=sample.pending_ids, **combined)
+
+
+class ScheduledInput(AgentInput):
+    # Internal only. HTTP callers cannot supply or select cached results.
+    _search: SessionSearch | None = PrivateAttr(default=None)
+
+
+def search_for(body, path):
+    if isinstance(body, ScheduledInput) and body._search is not None:
+        return body._search
+    return SessionSearch(body.request, body.context.snapshot_id, path)
