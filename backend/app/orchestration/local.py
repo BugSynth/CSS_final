@@ -8,13 +8,16 @@ from backend.app.harness.business import run_business
 from backend.app.harness.dsh import TOOLS
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.allergy import mark_pending, preference_request
+from backend.app.orchestration.criteria import VERSION as SCORING
+from backend.app.orchestration.followup import question
+from backend.app.orchestration.hybrid import rank
+from backend.app.orchestration.sampling import SessionSearch
 from backend.app.orchestration.routing import after_tool_failure
 from backend.app.schemas.api import AgentInput, AgentOutput, SessionView
 from backend.app.schemas.contracts import RunEvent, TaskContext
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 
 SNAPSHOT_ID = "dianping-cn-v1"
-SCORING = "equal-mean-min-v1"
 OUTPUTS = {"requirement": "request", "restaurant": "insights",
            "recommendation": "recommendation", "verification": "verification"}
 
@@ -24,14 +27,30 @@ def dispatch(role, body, path=DB):
     if role == "requirement":
         return parse(body)
     if role == "restaurant":
-        result = restaurant.run(ctx, preference_request(body.request), path=path)
+        if body.request.required_inputs() or body.request.pending_questions:
+            result = restaurant.run(ctx, preference_request(body.request), path=path)
+        else:
+            meta = ctx.model_dump(exclude={"session_id"})
+            try:
+                search = SessionSearch(body.request, ctx.snapshot_id, path)
+                data = search.finish(search.first())
+            except (sqlite3.Error, ValueError, OSError):
+                return AgentOutput(**meta, agent_name=role, success=False,
+                                   errors=["search_unavailable"], next_actions=["unresolved"])
+            return AgentOutput(**meta, agent_name=role, success=True, data=data,
+                               evidence_refs=[e.evidence_id for e in data.evidence],
+                               next_actions=["recommendation"] if data.candidates else ["unresolved"])
     elif role == "recommendation":
         result = recommendation.run(ctx, preference_request(body.request), body.insights)
         try:
             mark_pending(result, body.request, path, ctx.snapshot_id)
+            if result.success:
+                rank(body.request, body.insights, result.data, path)
+                result.evidence_refs = sorted({ref for bucket in (result.data.ranking, result.data.pending,
+                                               result.data.rejected) for d in bucket for ref in d.evidence_refs})
         except (sqlite3.Error, ValueError, OSError):
             return AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=role,
-                               success=False, errors=["allergy_snapshot_unavailable"],
+                               success=False, errors=["scoring_snapshot_unavailable"],
                                next_actions=["unresolved"])
     else:
         result = verification.run(ctx, body.request, body.insights, body.recommendation,
@@ -144,6 +163,12 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
             view.status = "completed" if action == "complete" else "failed"
             if view.status == "failed":
                 view.recommendation = None
+            else:
+                followup = question(view.request, view.insights, view.recommendation)
+                if followup:
+                    view.request.pending_questions = [followup]
+                    action = view.stop_reason = "ask_user"
+                    view.status = "waiting"
         else:
             action = "recommendation" if role == "restaurant" else "verification"
         store.append(view, event(ctx, role, action if action in OUTPUTS else "user",

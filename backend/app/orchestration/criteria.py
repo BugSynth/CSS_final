@@ -1,0 +1,64 @@
+"""Versioned vocabulary and weights. Shared by the scorer and independent audit."""
+import re
+from backend.app.services.reviews import _ALIASES, _CUISINES
+
+VERSION = "hybrid-explicit-first-v1"
+QUALITY = ("flavor", "service", "environment")
+SIGNAL = re.compile("安静|清静|不吵(?:闹)?|不嘈杂")
+LIMITED = re.compile(
+    "心想|希望|想要|要是|如果|但愿|以为|想找|为了|打算|想必|期望|应该会|"
+    "包[厢房间]|小房间|门一关|关门|楼梯|楼上|二楼|楼下|雅间|隔间|"
+    "工作日|周末|中午|午间|午后|晚间|人.{0,4}(?:少|不多)|客人.{0,3}少|生意不是|非高峰|错峰|过了饭点|"
+    "周围|周边|附近很|外面很|门口很"
+)
+
+
+def direct_quiet(text):
+    return any(not LIMITED.search(text[max(0, hit.start()-20):hit.end()+8])
+               for hit in SIGNAL.finditer(text))
+
+
+def matches_cuisine(actual, wanted):
+    return actual == wanted or (wanted == "火锅" and actual.endswith(wanted))
+
+
+def cuisines(request):
+    return sorted({p for m in request.members for p, w in m.preferences.items() if w > 0 and p in _CUISINES})
+
+
+def exclusive(request):
+    """Only sole, disjoint cuisine wishes with no other soft criteria."""
+    wishes = [[p for p, w in m.preferences.items() if w] for m in request.members if m.preferences]
+    if len(wishes) == 2 and all(len(w) == 1 and w[0] in _CUISINES for w in wishes):
+        a, b = (w[0] for w in wishes)
+        if not matches_cuisine(a, b) and not matches_cuisine(b, a):
+            return a, b
+    return ()
+
+
+def dimensions(req):
+    """Yield member id and normalized inputs for the secondary score, never the primary."""
+    for member in [m for m in req.members if m.preferences] or [None]:
+        weights = {"flavor": 20, "service": 10, "environment": 10}
+        if req.target_avg_cost_cny:
+            weights["price"] = 10
+        if member:
+            clauses = [c for c in re.split(r"[，,。；;\n]", req.original_text)
+                       if c.startswith(member.member_id)]
+            for pref, number in member.preferences.items():
+                if not number:
+                    continue
+                clause = next((c for c in reversed(clauses) if pref in c), "")
+                strength = number
+                if number == 1 and "喜欢" in clause and pref + "权重" not in clause:
+                    strength = 1.5
+                aspect = _ALIASES.get(pref, pref)
+                quality = {"口味": "flavor", "服务": "service", "环境": "environment"}.get(aspect)
+                if quality:
+                    weights[quality] = (20 if quality == "flavor" else 10) * strength
+                else:
+                    if aspect == "安静":
+                        weights.pop("environment", None)
+                    base = 10 if aspect in ("安静", "性价比", "少排队", "清蒸", "少油", "清淡") else 20
+                    weights[("preference", pref)] = base * strength
+        yield member.member_id if member else None, weights

@@ -5,6 +5,8 @@ from contextlib import closing
 from types import SimpleNamespace
 from math import fsum, isclose
 
+from backend.app.agents.verification.hybrid import TieAudit
+from backend.app.orchestration.criteria import QUALITY, VERSION as HYBRID
 from backend.app.agents.verification.evidence import FIELDS, audit_evidence, distance
 from backend.app.orchestration.allergy import allergies, warning
 from backend.app.agents.verification.allergy import audit_notice
@@ -64,7 +66,8 @@ def check_decisions(req, data, rec, matches, issue, provider):
     pairs = allergies(req)
     other_restrictions = any(not r.endswith("过敏") for m in req.members for r in m.restrictions)
     pending_scores = {}
-    if rec.scoring_config_version != VERSION:
+    audit = TieAudit(req, data, matches, provider) if rec.scoring_config_version == HYBRID else None
+    if not audit and rec.scoring_config_version != VERSION:
         issue("scoring_config_version", None, VERSION, rec.scoring_config_version)
     decisions = {}
     for bucket in ("ranking", "pending", "rejected"):
@@ -73,7 +76,10 @@ def check_decisions(req, data, rec, matches, issue, provider):
                 issue("decision", d.business_id, "one decision", "duplicate", d.evidence_refs)
             decisions[d.business_id] = bucket, d
     refs = defaultdict(set)
+    secondary_refs = defaultdict(set)
     for e in data.evidence:
+        if audit and e.field in QUALITY:
+            secondary_refs[e.business_id].add(e.evidence_id)
         if e.field in FIELDS:
             refs[e.business_id].add(e.evidence_id)
     ranking = {}
@@ -113,6 +119,8 @@ def check_decisions(req, data, rec, matches, issue, provider):
 
         compare("bucket", expected, actual)
         compare("constraints", checks, d.constraints)
+        if audit and (expected == "ranking" or (score_pending and group is not None)):
+            refs[key].update(secondary_refs[key])
         compare("evidence_refs", sorted(refs[key]), sorted(d.evidence_refs))
         compare("scores", sorted(scores), sorted(s.member_id for s in d.scores))
         for s in d.scores:
@@ -137,15 +145,20 @@ def check_decisions(req, data, rec, matches, issue, provider):
             status, prefix = ("FAIL", "未满足硬约束 ") if expected == "rejected" else ("UNKNOWN", "硬约束待核实 ")
             reason = prefix + "、".join(k for k, v in checks.items() if v == status and
                                      not (info and k == "restrictions" and not other_restrictions))
+        if audit and expected != "rejected":
+            reason += audit.check(key, group, expected == "ranking")
         compare("reason", (warning(info) + " " if info else "") + reason, d.reason)
-    if pairs:
-        ordered = sorted(pending_scores, key=lambda k: (pending_scores[k] is None, -(pending_scores[k] or 0), k))
+    if pairs or audit:
+        if audit:
+            ordered = sorted((key for key in audit.keys if key not in ranking), key=audit.keys.get)
+        else:
+            ordered = sorted(pending_scores, key=lambda k: (pending_scores[k] is None, -(pending_scores[k] or 0), k))
         actual = [d.business_id for d in rec.pending]
         if actual != ordered:
             issue("pending.order", None, ordered, actual)
     for key in decisions:
         issue("decision", key, "in sample", "unexpected")
-    wanted = sorted(ranking, key=lambda k: (-ranking[k], k))
+    wanted = sorted(ranking, key=audit.keys.get if audit else lambda k: (-ranking[k], k))
     actual = [d.business_id for d in rec.ranking]
     if actual != wanted:
         issue("ranking", next((a for a, b in zip(actual, wanted) if a != b), None), wanted, actual)
@@ -198,7 +211,7 @@ def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: 
         checks = constraints(request, shop)
         if "FAIL" in checks.values() or "UNKNOWN" not in checks.values():
             issue("pending_ids", key, "unknown eligibility", checks)
-    matches = audit_evidence(request, insights, provider, issue)
+    matches = audit_evidence(request, insights, provider, issue, hybrid=recommendation.scoring_config_version == HYBRID)
     # Do not attribute cascading scoring differences to Agent 3 when inputs are untrustworthy.
     if not issues:
         role = "recommendation"

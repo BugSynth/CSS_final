@@ -1,0 +1,162 @@
+"""Deterministic, foreground search for both local and DSH sessions."""
+import sqlite3
+from collections import defaultdict
+from contextlib import closing
+from itertools import zip_longest
+
+from backend.app.orchestration.allergy import allergies, preference_request
+from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, exclusive, matches_cuisine
+from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
+from backend.app.services.reviews import analyze_reviews
+from backend.app.services.search import eligible_pool, sample_pool
+
+SOFT_LIMIT = 300
+
+
+def stratify(ordered, pool, wanted):
+    if not wanted:
+        return ordered[:20], [], ordered[20:], []
+    groups = [[k for k in ordered if matches_cuisine(pool[k].cuisine, c)] for c in wanted]
+    focused = list(dict.fromkeys(k for row in zip_longest(*groups) for k in row if k is not None))
+    selected = set(focused)
+    others = [k for k in ordered if k not in selected]
+    count = min(len(focused), max(10, 20 - len(others)))
+    rest = 20 - count
+    return focused[:count] + others[:rest], focused[count:], others[rest:], focused[:count]
+
+
+def guard_quiet(data, db):
+    for feature in data.review_features:
+        if feature.aspect != "安静" or feature.verdict != "PASS":
+            continue
+        direct = 0
+        for ref in feature.evidence_refs:
+            row = db.execute("SELECT content FROM review WHERE business_id=? AND review_id=?",
+                             (feature.business_id, int(ref.rsplit(":", 1)[1]))).fetchone()
+            if row and direct_quiet(row[0]):
+                direct += 1
+        if direct < 2:
+            feature.verdict = "UNKNOWN"
+            for match in data.matches:
+                if match.business_id == feature.business_id and match.preference == "安静":
+                    match.verdict = "UNKNOWN"
+
+
+def quality_refs(db, snapshot, source, rows):
+    columns = {r[1] for r in db.execute("PRAGMA table_info(business)")}
+    fields = [f for f in QUALITY if f in columns]
+    if not fields:
+        return
+    query = f"SELECT {','.join(fields)} FROM business WHERE business_id=?"
+    for key, row in rows.items():
+        values = db.execute(query, (key,)).fetchone()
+        for field in fields:
+            if values[field] and values[field] > 0:
+                row["evidence"].append(EvidenceRecord(evidence_id=f"{snapshot}:{key}:{field}:0",
+                    source_type=source, snapshot_id=snapshot, business_id=key, field=field))
+
+
+def fit(request, matches):
+    """Calculate support from evidence alone, without using the quality tie-breaker."""
+    verdicts = {(m.member_id, m.preference): m.verdict for m in matches if m.evidence_refs}
+    complete = True
+    for m in request.members:
+        if not m.preferences:
+            continue
+        votes = {verdicts.get((m.member_id, p), "UNKNOWN") for p, w in m.preferences.items() if w}
+        if "FAIL" in votes or "PASS" not in votes:
+            return "insufficient"
+        complete &= "UNKNOWN" not in votes
+    return "full" if complete else "partial"
+
+
+class SessionSearch:
+    def __init__(self, request, snapshot, path, seed=0):
+        if request.required_inputs() or request.pending_questions:
+            raise ValueError("Unresolved requirement")
+        self.request = preference_request(request)
+        self.snapshot, self.path, self.seed = snapshot, path, seed
+        self.allergy = bool(allergies(request))
+        self.wanted = cuisines(request)
+        self.conflict = exclusive(request)
+
+    def connect(self):
+        db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute("BEGIN")
+            version, self.source = db.execute("SELECT snapshot_id,source_type FROM metadata").fetchone()
+            if version != self.snapshot:
+                raise ValueError("Snapshot version mismatch")
+            return db
+        except Exception:
+            db.close()
+            raise
+
+    def sample(self, db, keys, reviews):
+        return sample_pool(db, self.snapshot, self.source, self.seed, self.pool, [], keys,
+                           max(1, len(keys)), reviews)
+
+    def first(self):
+        with closing(self.connect()) as db:
+            self.pool, self.pending, ordered = eligible_pool(db, self.request, self.snapshot, self.seed)
+            first, self.focus, self.general, self.refresh = stratify(ordered, self.pool, self.wanted)
+            if not self.wanted:
+                self.refresh = first
+            sample = self.sample(db, first, 10)
+            sample.pending_ids = sorted(self.pending)
+            return sample
+
+    def finish(self, sample):
+        # Keep exactly one evidence set per shop. A refresh replaces the 10-review pass.
+        selected, rows, support = {}, {}, {}
+        def accept(batch, db, initial=False):
+            data = analyze_reviews(self.request, batch, path=self.path, expand_to=50 if initial else None)
+            guard_quiet(data, db)
+            for shop in data.candidates:
+                selected[shop.business_id] = shop
+                rows[shop.business_id] = defaultdict(list)
+            for field in ("matches", "review_features", "evidence"):
+                for item in getattr(data, field):
+                    rows[item.business_id][field].append(item)
+            for shop in data.candidates:
+                key = shop.business_id
+                support[key] = fit(self.request, rows[key]["matches"])
+
+        def enough():
+            if self.allergy or not self.pool:
+                return True
+            if self.conflict:
+                return all(any(matches_cuisine(shop.cuisine, c) for shop in selected.values())
+                           for c in self.conflict)
+            return "full" in support.values() or (len(selected) >= SOFT_LIMIT and "partial" in support.values())
+
+        with closing(self.connect()) as db:
+            accept(sample, db, True)
+            if not enough() and self.refresh:
+                accept(self.sample(db, self.refresh, 50), db)
+            for focused, keys in ((True, self.focus), (False, self.general)):
+                # A non-target cuisine cannot improve a conflict-free partial result
+                # once all target cuisines have been examined.
+                if not focused and self.wanted:
+                    if "partial" in support.values():
+                        break
+                    # No remaining restaurant could satisfy even one preference of this member.
+                    if any(m.preferences and all(p in self.wanted for p, w in m.preferences.items() if w)
+                           for m in self.request.members):
+                        break
+                offset = 0
+                while offset < len(keys) and not enough():
+                    # The target cuisine may run out mid-batch. Evaluate at exactly 300.
+                    gap = SOFT_LIMIT - len(selected)
+                    step = min(20, gap) if gap > 0 else 20
+                    accept(self.sample(db, keys[offset:offset+step], 50), db)
+                    offset += step
+            quality_refs(db, self.snapshot, self.source, rows)
+        size = max(20, len(selected))
+        manifest = sample.sampling_manifest.model_copy(update={
+            "limit": size, "selected_ids": list(selected), "truncated": len(self.pool) > size})
+        combined = {field: [item for key in selected for item in rows[key][field]]
+                    for field in ("matches", "review_features", "evidence")}
+        return RestaurantInsights(sampling_manifest=manifest, candidates=list(selected.values()),
+                                  pending_ids=sample.pending_ids, **combined)

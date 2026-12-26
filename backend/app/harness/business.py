@@ -9,10 +9,8 @@ from threading import Thread
 
 from backend.app.harness import dsh
 from backend.app.harness.llm import ModelError
-from backend.app.orchestration.allergy import preference_request
+from backend.app.orchestration.sampling import SessionSearch
 from backend.app.schemas.api import AgentOutput
-from backend.app.services.reviews import analyze_reviews
-from backend.app.services.search import search_restaurants
 
 PLUGIN = Path(__file__).with_name("business-tools.mjs")
 
@@ -31,13 +29,13 @@ class BusinessTurn:
         self.called.append(name)
         ctx = self.body.context
         if name == "search_restaurants":
-            self.sample = search_restaurants(preference_request(self.body.request), ctx.snapshot_id,
-                                             path=self.path, seed=0, limit=20, review_limit=10)
+            self.search = SessionSearch(self.body.request, ctx.snapshot_id, self.path)
+            self.sample = self.search.first()
             return {"sample_size": len(self.sample.candidates), "pending": len(self.sample.pending_ids)}
         if name == "analyze_reviews":
             if self.sample is None:
                 raise ValueError("missing sample")
-            data = analyze_reviews(preference_request(self.body.request), self.sample, path=self.path, expand_to=50)
+            data = self.search.finish(self.sample)
             self.output = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=self.role,
                                       success=True, data=data, evidence_refs=[e.evidence_id for e in data.evidence],
                                       next_actions=["recommendation"])

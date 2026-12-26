@@ -97,4 +97,24 @@ def test_real_snapshot_replay(tmp_path):
     rec = results[0]
     assert not rec["ranking"] and len(rec["pending"]) == 20
     payload = json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    assert rec["scoring_config_version"] == "hybrid-explicit-first-v1"
+    assert hashlib.sha256(payload).hexdigest() == "375c4edc34e7e405700ff559b8bd0bdfcbfe9045c4f05d5cf054232b324a2c05"
+
+
+@pytest.mark.skipif(not DB.is_file(), reason="Requires dianping-cn-v1")
+def test_original_allergy_baseline():
+    from backend.app.agents import restaurant, recommendation
+    from backend.app.agents.requirement.parser import parse
+    from backend.app.orchestration.allergy import mark_pending, preference_request
+    from backend.app.schemas.api import AgentInput
+    from backend.app.schemas.contracts import TaskContext
+
+    ctx = TaskContext(session_id="baseline", run_id="replay", task_id="1",
+                      request_version=1, snapshot_id=SNAPSHOT_ID)
+    req = parse(AgentInput(context=ctx, message=MESSAGE)).data
+    sample_req = preference_request(req)
+    data = restaurant.run(ctx, sample_req).data
+    result = recommendation.run(ctx, sample_req, data)
+    mark_pending(result, req, DB, SNAPSHOT_ID)
+    payload = json.dumps(result.data.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(payload).hexdigest() == "97ad4ab9309be0f1ce5b1a0cb492fb1f8bce3dc2527591132bad85463f030a97"

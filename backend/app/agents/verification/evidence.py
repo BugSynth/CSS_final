@@ -2,6 +2,7 @@
 from collections import defaultdict
 from math import asin, cos, isclose, radians, sin, sqrt
 
+from backend.app.orchestration.criteria import QUALITY, direct_quiet
 from backend.app.services.reviews import _ALIASES, _CUISINES, _signals
 
 FIELDS = {"city", "cuisine", "avg_cost_cny", "latitude", "longitude"}
@@ -19,11 +20,12 @@ def distance(origin, version, row):
     return 2 * 6371000 * asin(sqrt(min(1, arc)))
 
 
-def audit_evidence(request, data, provider, issue):
+def audit_evidence(request, data, provider, issue, *, hybrid=False):
     version = data.sampling_manifest.snapshot_id
     shops = {c.business_id: c for c in data.candidates}
     rows, records = {}, {}
     samples = defaultdict(dict)
+    quality = set(QUALITY) if hybrid else set()
     fields = defaultdict(set)
     for key, shop in shops.items():
         row = provider.get_business(version, key)
@@ -56,9 +58,9 @@ def audit_evidence(request, data, provider, issue):
                 issue("review.content", key, "nonempty", "empty", [ref])
             else:
                 samples[key][ref] = review
-        elif e.review_id is not None or e.field not in FIELDS | TAGS or rows.get(key, {}).get(e.field) is None:
+        elif e.review_id is not None or e.field not in FIELDS | TAGS | quality or rows.get(key, {}).get(e.field) is None:
             issue("evidence.field", key, "existing snapshot field", e.field, [ref])
-        elif e.field in FIELDS:
+        elif e.field in FIELDS | quality:
             fields[key].add(e.field)
     features = {}
     for f in data.review_features:
@@ -69,6 +71,7 @@ def audit_evidence(request, data, provider, issue):
     expected = {}
     for key, shop in shops.items():
         needed = {"city", "cuisine"}
+        needed.update(f for f in quality if (rows.get(key, {}).get(f) or 0) > 0)
         if shop.avg_cost_cny is not None:
             needed.add("avg_cost_cny")
         if shop.distance_m is not None:
@@ -89,6 +92,9 @@ def audit_evidence(request, data, provider, issue):
             verdict = "UNKNOWN"
             if len(hits) >= 2 and len(signs) == 1:
                 verdict = "PASS" if True in signs else "FAIL"
+            if hybrid and aspect == "安静" and verdict == "PASS":
+                if sum(direct_quiet(samples[key][r]["content"]) for r in hits) < 2:
+                    verdict = "UNKNOWN"
             times = [samples[key][r]["time_ms"] for r in hits if (samples[key][r]["time_ms"] or 0) > 0]
             expected[key, aspect] = (verdict, set(hits))
             f = features.pop((key, aspect), None)

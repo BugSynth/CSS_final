@@ -196,6 +196,8 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             elif role == "requirement" and mode != "fixture":
                 body.request = body.request or view.request
             elif role != "requirement":
+                if body.request is None and view.status == "waiting" and view.verification and view.verification.verdict == "PASS":
+                    body.request = view.request.model_copy(update={"pending_questions": []})
                 body.request = body.request or view.request
                 if role in ("recommendation", "verification"):
                     body.insights = body.insights or view.insights
@@ -272,7 +274,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         """仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。"""
         view = store.run(run_id)
         if not view or not view.insights or not view.recommendation or not view.verification or (
-                view.status != "completed" or view.verification.verdict != "PASS"):
+                view.status not in ("completed", "waiting") or view.verification.verdict != "PASS"):
             raise HTTPException(404, "verified_run_not_found")
         request.state.snapshot_id = view.snapshot_id
         shop = next((c for c in view.insights.candidates if c.business_id == business_id), None)

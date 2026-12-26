@@ -44,6 +44,7 @@ details{padding:12px 0}details div{overflow-wrap:anywhere}
 <main>
 <header><h1>聚餐推荐 · 证据回查</h1><span>大众点评历史快照　北京 / 上海 / 成都</span></header>
 <form><input id="msg" aria-label="用餐需求" required value="上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。"><button id="submit">运行本地推荐</button></form>
+<form id="reply" hidden><input id="answer" aria-label="补充回答" required placeholder="补充这次聚餐的要求"><button>提交回答</button></form>
 <p id="status" role="status">提交需求后，选择餐厅查看引用评论和任务记录。</p>
 <section class="grid" hidden>
 <aside><nav aria-label="结果分组"></nav><div id="shops"></div></aside>
@@ -67,7 +68,7 @@ async function api(path,body){
   if(!response.ok) throw Error('请求失败（'+response.status+'），请检查会话编号和本地快照。')
   return response.json()
 }
-let selection=0
+let selection=0, waiting=null
 function review(parent,r){
   const quote=add(parent,'blockquote','')
   add(quote,'small',(r.cited?'已引用':'抽样评论')+'　#'+r.review_id)
@@ -103,6 +104,9 @@ async function choose(view,d,button,shop){
 }
 function render(view){
   const rec=view.recommendation
+  waiting=view.status==='waiting'?view:null
+  el('#reply').hidden=!waiting
+  el('#answer').value=''
   el('#msg').value=view.request.original_text.replaceAll('\n',' ')
   history.replaceState(null,'','#'+view.session_id)
   const trace=el('#trace div')
@@ -111,11 +115,13 @@ function render(view){
   el('#trace summary').textContent='执行记录（'+view.events.length+' 条）'
   add(trace,'p','运行 '+view.run_id+'　版本 '+view.request_version)
   for(const e of view.events)add(trace,'p',e.seq+'　'+(roles[e.sender]||e.sender)+'　'+e.trigger+'　'+e.action+'　'+e.status+'　任务 '+e.task_id)
-  if(view.status!=='completed'||view.verification?.verdict!=='PASS'){
+  if(!rec||!['completed','waiting'].includes(view.status)||view.verification?.verdict!=='PASS'){
     statusLine.textContent=view.request.pending_questions.join(' ')||'运行未通过，请展开执行记录。'
     return
   }
   statusLine.textContent=(view.mode==='dsh'?'DSH 已保存会话':'本地运行')+'　核验通过　'+view.snapshot_id+'　偏好分不代表食品安全'
+  statusLine.textContent+='　已查看 '+view.insights.candidates.length+' 家　'+view.scoring_config_version
+  if(waiting) statusLine.textContent+='　'+view.request.pending_questions.join(' ')
   el('.grid').hidden=false
   const nav=el('nav')
   nav.replaceChildren()
@@ -144,13 +150,27 @@ function render(view){
 }
 async function load(id){
   ++selection
-  el('.grid').hidden=el('#trace').hidden=el('#submit').disabled=true
+  el('#reply').hidden=el('.grid').hidden=el('#trace').hidden=el('#submit').disabled=true
   statusLine.textContent='正在读取快照与任务记录…'
   try{render(await api(id?'sessions/'+encodeURIComponent(id):'sessions',id?null:{mode:'local',message:el('#msg').value}))}
   catch(e){statusLine.textContent=e.message}
   finally{el('#submit').disabled=false}
 }
 el('form').onsubmit=e=>{e.preventDefault();load()}
+el('#reply').onsubmit=async e=>{
+  e.preventDefault()
+  if(!waiting||el('#submit').disabled)return
+  const button=el('#reply button')
+  button.disabled=el('#submit').disabled=true
+  try{
+    const view=await api('sessions/'+encodeURIComponent(waiting.session_id)+'/messages',
+      {request_version:waiting.request_version,message:el('#answer').value})
+    ++selection
+    el('.grid').hidden=true
+    render(view)
+  }catch(err){statusLine.textContent=err.message}
+  finally{button.disabled=el('#submit').disabled=false}
+}
 if(location.hash.length>1)load(location.hash.slice(1))
 </script>
 </html>

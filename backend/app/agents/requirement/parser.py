@@ -7,6 +7,7 @@ from decimal import Decimal, ROUND_DOWN
 from pydantic import Field, model_validator
 
 from backend.app.harness.llm import call_model
+from backend.app.orchestration.followup import resolution
 from backend.app.orchestration.routing import after_request
 from backend.app.schemas.api import AgentInput, AgentOutput
 from backend.app.schemas.contracts import City, Contract, GroupRequest, Member
@@ -356,9 +357,12 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
                            max_distance_m=distance, max_avg_cost_cny=amount,
                            required_cuisines=cuisines, target_avg_cost_cny=target, preference_conflicts=notes,
                            pending_questions=list(questions.values()))
+    resolution(request, prior, text)
     if prior:
         request.changed_fields = [field for field in ("city", "members", "origin", "target_avg_cost_cny", "max_avg_cost_cny",
                                   "max_distance_m", "required_cuisines") if getattr(prior, field) != getattr(request, field)]
+        if not request.changed_fields and prior.preference_conflicts != request.preference_conflicts:
+            request.changed_fields.append("preference_conflicts")
     return AgentOutput(run_id=ctx.run_id, task_id=ctx.task_id, request_version=ctx.request_version,
                        agent_name="requirement", attempt=ctx.attempt, snapshot_id=ctx.snapshot_id,
                        success=True, data=request, missing_fields=list(questions),
