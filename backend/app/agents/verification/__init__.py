@@ -14,57 +14,79 @@ from backend.app.orchestration.routing import after_verification
 from backend.app.schemas.contracts import (
     AgentResult, GroupRequest, Issue, RecommendationSet, RestaurantInsights, TaskContext, VerificationReport,
 )
+from backend.app.services.constraints import CUISINES
 from backend.app.services.dianping import DianpingSnapshotProvider
 
 VERSION = "equal-mean-min-v1"
 
 
-def constraints(req, shop):
+def constraints(req, shop, *, projected=True):
     checks = {"city": "PASS" if req.city == shop.city else "FAIL"}
     if req.required_cuisines:
         ok = (shop.cuisine in req.required_cuisines or
               "火锅" in req.required_cuisines and shop.cuisine.endswith("火锅"))
-        checks["required_cuisines"] = "PASS" if ok else "FAIL"
+        checks["required_cuisines"] = "UNKNOWN" if shop.cuisine in {"", "未知", "其他", "其它"} else ("PASS" if ok else "FAIL")
     for field, value in (("max_avg_cost_cny", shop.avg_cost_cny), ("max_distance_m", shop.distance_m)):
         limit = getattr(req, field)
         if limit is not None:
             checks[field] = "UNKNOWN" if value is None else "FAIL" if value > limit else "PASS"
-    if any(m.restrictions for m in req.members):
-        checks["restrictions"] = "UNKNOWN"
+    for member in req.members:
+        for text in member.restrictions:
+            if projected and text.endswith("过敏"):
+                continue
+            category = text.removeprefix("不吃").strip()
+            state = "UNKNOWN"
+            if category in CUISINES and shop.cuisine not in ("", "未知", "其他", "其它"):
+                if category == shop.cuisine or (category == "火锅" and shop.cuisine.endswith(category)):
+                    state = "FAIL"
+                elif category != "海鲜":
+                    state = "PASS"
+            checks[f"restrictions/{member.member_id}/{text}"] = state
     return checks
 
 
-def member_scores(req, key, matches, refs):
+def member_scores(req, key, matches, refs, target, cost):
     values, explanations = {}, []
     for m in req.members:
-        if not m.preferences:
+        weights = {**m.preferences, **dict.fromkeys(m.dislikes, 1)}
+        if not weights and not target:
             continue
         votes, labels = [], []
-        highest = max(m.preferences.values())
-        for pref, weight in m.preferences.items():
+        highest = max([*weights.values(), 1] if target else weights.values())
+        for pref, weight in weights.items():
             if weight <= 0:
                 continue
             match = matches[key, m.member_id, pref]
             refs.update(match.evidence_refs)
-            votes.append((weight / highest, match.verdict))
-            label = {"PASS": "支持", "FAIL": "冲突", "UNKNOWN": "未知"}[match.verdict]
+            verdict = match.verdict
+            if pref in m.dislikes:
+                verdict = {"FAIL": "PASS", "PASS": "FAIL", "UNKNOWN": "UNKNOWN"}[verdict]
+                pref = "不喜欢" + pref
+            votes.append((weight / highest, verdict))
+            label = {"PASS": "支持", "FAIL": "冲突", "UNKNOWN": "未知"}[verdict]
             labels.append(f"{pref}（{label}）")
+        if target:
+            if cost:
+                fraction = min(1, target / cost)
+                labels.append(f"期望预算（{fraction:.1%}）")
+                votes.append((1 / highest, fraction))
+            else:
+                labels.append("人均消费（未知）")
+                votes.append((1 / highest, "UNKNOWN"))
         total = fsum(w for w, _ in votes)
-
-        def share(exclude):
-            return fsum(w for w, v in votes if v not in exclude) / total
-
-        lower = 100 * share({"FAIL", "UNKNOWN"})
-        upper = 100 * share({"FAIL"})
-        coverage = share({"UNKNOWN"})
+        known = [w * (v if isinstance(v, (int, float)) else int(v == "PASS")) for w, v in votes]
+        lower = 100 * (fsum(known) / total)
+        upper = 100 * (fsum(known + [w for w, v in votes if v == "UNKNOWN"]) / total)
+        coverage = fsum(w for w, v in votes if v != "UNKNOWN") / total
         values[m.member_id] = (lower, upper, coverage)
         explanations.append(f"{m.member_id} {'、'.join(labels)}，匹配区间 {lower:.2f}–{upper:.2f}，覆盖率 {coverage:.1%}")
     return values, explanations
 
 
 def check_decisions(req, data, rec, matches, issue, provider):
-    pairs = allergies(req)
-    other_restrictions = any(not r.endswith("过敏") for m in req.members for r in m.restrictions)
+    projected = rec.scoring_config_version == HYBRID or bool(data.candidates)
+    pairs = allergies(req) if projected else []
+    sampled = {c.business_id for c in data.candidates}
     pending_scores = {}
     audit = TieAudit(req, data, matches, provider) if rec.scoring_config_version == HYBRID else None
     if not audit and rec.scoring_config_version != VERSION:
@@ -83,18 +105,20 @@ def check_decisions(req, data, rec, matches, issue, provider):
         if e.field in FIELDS:
             refs[e.business_id].add(e.evidence_id)
     ranking = {}
-    shops = {c.business_id: c for c in data.candidates}
+    shops = {c.business_id: c for c in data.candidates + data.filtered}
     for key in sorted(set(data.pending_ids) | set(shops)):
         scores, labels, group = {}, [], None
-        checks = constraints(req, shops[key]) if key in shops else {"eligibility": "UNKNOWN"}
-        score_pending = bool(pairs and key in shops and not other_restrictions and
+        checks = constraints(req, shops[key], projected=projected) if key in shops else {"eligibility": "UNKNOWN"}
+        score_pending = bool(pairs and key in sampled and
                              all(v == "PASS" for k, v in checks.items() if k != "restrictions"))
         if "FAIL" in checks.values():
             expected = "rejected"
         elif "UNKNOWN" in checks.values() and not score_pending:
             expected = "pending"
         else:
-            scores, labels = member_scores(req, key, matches, refs[key])
+            scores, labels = member_scores(
+                req, key, matches, refs[key], None if audit else req.target_avg_cost_cny, shops[key].avg_cost_cny
+            )
             expected = "pending" if any(v[2] == 0 for v in scores.values()) else "ranking"
             if expected == "ranking":
                 if scores:
@@ -138,13 +162,15 @@ def check_decisions(req, data, rec, matches, issue, provider):
         elif expected == "ranking" or score_pending or scores:
             uncovered = [name for name, values in scores.items() if not values[2]]
             if uncovered:
-                reason = "缺少偏好证据的成员为 " + "、".join(uncovered)
+                reason = "缺少偏好证据的成员为 " + "、".join(uncovered) + "。" + "。".join(labels)
             else:
                 reason = "。".join(labels) or ("全员未设置软偏好" if info else "硬约束通过，全员未设置软偏好")
         else:
             status, prefix = ("FAIL", "未满足硬约束 ") if expected == "rejected" else ("UNKNOWN", "硬约束待核实 ")
-            reason = prefix + "、".join(k for k, v in checks.items() if v == status and
-                                     not (info and k == "restrictions" and not other_restrictions))
+            names = {"city": "所在城市", "max_avg_cost_cny": "人均消费上限",
+                     "max_distance_m": "距离上限", "required_cuisines": "必选菜系"}
+            reason = prefix + "、".join(names.get(k, k.removeprefix("restrictions/").replace("/", " "))
+                                     for k, v in checks.items() if v == status and k != "restrictions")
         if audit and expected != "rejected":
             reason += audit.check(key, group, expected == "ranking")
         compare("reason", (warning(info) + " " if info else "") + reason, d.reason)
@@ -199,16 +225,28 @@ def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: 
     keys = [c.business_id for c in insights.candidates] + insights.pending_ids
     if len(keys) != len(set(keys)):
         issue("pending_ids", None, "unique, disjoint", "overlap or duplicates")
-    for key in insights.pending_ids:
+    filtered = {s.business_id: s for s in insights.filtered}
+    if len(filtered) != len(insights.filtered) or set(filtered).intersection(s.business_id for s in insights.candidates):
+        issue("filtered", None, "unique disjoint shops", "invalid IDs")
+    pending = set(insights.pending_ids)
+    for key in sorted(pending | set(filtered)):
         row = provider.get_business(version, key)
         if not row or row["business_id"] != key:
             issue("pending_ids", key, "existing shop", "missing")
             continue
         price = row["avg_cost_cny"]
-        shop = SimpleNamespace(city=row["city"], cuisine=row["cuisine"],
+        shop = SimpleNamespace(city=row["city"].strip(), cuisine=row["cuisine"].strip(),
                                avg_cost_cny=price if price and price > 0 else None,
                                distance_m=distance(request.origin, version, row))
-        checks = constraints(request, shop)
+        checks = constraints(request, shop, projected=recommendation.scoring_config_version == HYBRID or bool(insights.candidates))
+        if key in filtered:
+            item = filtered[key]
+            if item.name != row["name"].strip() or any(getattr(item, k) != v for k, v in vars(shop).items()):
+                issue("filtered", key, "snapshot fields", "mismatch")
+            if key not in pending:
+                if "FAIL" not in checks.values():
+                    issue("filtered", key, "hard failure", checks)
+                continue
         if "FAIL" in checks.values() or "UNKNOWN" not in checks.values():
             issue("pending_ids", key, "unknown eligibility", checks)
     matches = audit_evidence(request, insights, provider, issue, hybrid=recommendation.scoring_config_version == HYBRID)

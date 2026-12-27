@@ -1,0 +1,67 @@
+export type Strategy = "dynamic" | "fixed";
+export type Shop = {
+  business_id: string; name: string; cuisine: string;
+  avg_cost_cny: number | null; distance_m: number | null;
+};
+export type Decision = {
+  business_id: string; reason: string; group_score: number | null;
+  constraints: Record<string, string>;
+  scores: { member_id: string; lower: number; upper: number; coverage: number }[];
+  evidence_refs: string[];
+  allergy?: { alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[] } | null;
+};
+export const buckets = ["ranking", "pending", "rejected"] as const;
+export type Bucket = typeof buckets[number];
+export type Recommendation = Record<Bucket, Decision[]>;
+export type RunEvent = {
+  event_id: string; run_id: string; request_version: number; seq: number;
+  action: string; sender: string; recipient: string; trigger: string;
+  status: string; disposition: string; task_id: string; result_ref: string | null;
+};
+type ReviewReport = { verdict: string; issues: {field: string; action: string; business_id?: string}[] };
+export type Session = {
+  session_id: string; run_id: string; request_version: number; snapshot_id: string;
+  mode: string; strategy: Strategy; status: "running" | "waiting" | "completed" | "failed" | "cancelled";
+  stop_reason: string | null; events: RunEvent[]; completed_tasks: string[]; invalidated_tasks: string[];
+  request: {
+    city: string | null; original_text: string; target_avg_cost_cny: number | null;
+    max_avg_cost_cny: number | null; required_cuisines: string[];
+    members: {member_id: string; preferences: Record<string, number>; dislikes: string[]; restrictions: string[]}[];
+    preference_conflicts: string[]; pending_questions: string[];
+  };
+  insights: {candidates: Shop[]; filtered?: Shop[]; evidence: unknown[]} | null;
+  verification: ReviewReport | null; recommendation: Recommendation | null; repair_history: ReviewReport[];
+  reuse: {reused_ids: string[]; analyzed_ids: string[]} | null;
+};
+export type Detail = {
+  business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
+  reviews: { review_id: number; excerpt: string; cited: boolean }[];
+};
+
+export function verified(view: Session) {
+  return ["completed", "waiting"].includes(view.status) && view.verification?.verdict === "PASS"
+    ? view.recommendation : null;
+}
+
+export function firstBucket(rec: Recommendation | null): Bucket {
+  return buckets.find(key => rec?.[key].length) ?? "ranking";
+}
+
+export function appendEvents(view: Session, page: {run_id: string; next_seq: number; events: RunEvent[]}) {
+  if (page.run_id !== view.run_id) return view;
+  const events = [...view.events];
+  const seen = new Set(events.map(e => e.event_id));
+  for (const e of page.events) {
+    if (e.run_id !== view.run_id || e.request_version !== view.request_version || seen.has(e.event_id)) continue;
+    if (e.seq !== (events.at(-1)?.seq ?? 0) + 1) throw Error("执行记录不连续，请刷新会话");
+    seen.add(e.event_id);
+    events.push(e);
+  }
+  if (page.next_seq !== (events.at(-1)?.seq ?? 0)) throw Error("事件游标异常，请刷新会话");
+  return { ...view, events };
+}
+
+export function context(view: Session) {
+  const {session_id, run_id, request_version, snapshot_id} = view;
+  return { session_id, run_id, request_version, snapshot_id, task_id: "probe-" + crypto.randomUUID() };
+}

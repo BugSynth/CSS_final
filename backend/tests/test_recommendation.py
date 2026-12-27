@@ -71,7 +71,7 @@ def test_hard_only_distance_and_restrictions(case):
     req.members[0].restrictions = ["花生过敏"]
     assert not score_restaurants(req, data).ranking
     req.required_cuisines = ["粤菜"]
-    assert len(score_restaurants(req, data).rejected) == 2
+    assert {d.business_id for d in score_restaurants(req, data).rejected} == {"s80", "s100"}
 
 
 def test_version_and_reference_integrity(case):
@@ -87,3 +87,67 @@ def test_version_and_reference_integrity(case):
     data.matches.append(match)
     with pytest.raises(ValueError):
         score_restaurants(req, data)
+
+
+def test_soft_budget_and_reuse(case):
+    from backend.app.services.revision import plan_revision
+    _, req, data = case
+    req.members = [Member(member_id="甲", preferences={"本帮菜": 1})]
+    before = req.model_copy(deep=True)
+    req.target_avg_cost_cny = 60
+    assert plan_revision(before, req)["action"] == "recommendation"
+    assert score_restaurants(req, data).ranking[0].group_score == 87.5
+    req.target_avg_cost_cny = 90
+    assert score_restaurants(req, data).ranking[0].group_score == 100
+
+
+def test_dislikes_and_unknown_price(restaurant_sample, case):
+    from backend.app.services.revision import plan_revision
+    path, _, _ = restaurant_sample
+    ctx, req, _ = case
+    before = req.model_copy(deep=True)
+    req.members = [Member(member_id="甲", preferences={"安静": 1}),
+                   Member(member_id="乙", dislikes=["安静"])]
+    assert plan_revision(before, req)["action"] == "restaurant"
+    req.max_avg_cost_cny = None
+    data = restaurant.run(ctx, req, path=path).data
+    result = score_restaurants(req, data)
+    best, = result.ranking
+    assert [s.lower for s in best.scores] == [100, 0]
+    assert best.group_score == 25
+    assert all(d.scores[1].coverage == 0 for d in result.pending)
+    req.preference_conflicts = ["另外的冲突"]
+    assert score_restaurants(req, data).ranking == result.ranking
+    req.target_avg_cost_cny = 80
+    unknown, = score_restaurants(req, data).pending
+    assert unknown.business_id == "s0" and "人均消费（未知）" in unknown.reason
+
+
+def test_empty_ranking_and_allergy(restaurant_sample, case):
+    path, _, _ = restaurant_sample
+    ctx, req, _ = case
+    req.members = [Member(member_id="乙", restrictions=["不吃川菜", "花生过敏"])]
+    result = restaurant.run(ctx, req, path=path)
+    assert result.next_actions == ["recommendation"]
+    output = score_restaurants(req, result.data)
+    assert not output.ranking
+    assert [d.business_id for d in output.rejected] == ["s100"]
+    assert "不吃川菜" in output.rejected[0].reason
+    assert [d.business_id for d in output.pending] == ["s0", "s80"]
+    assert all("花生过敏" in d.reason for d in output.pending)
+    assert "人均消费" in output.pending[0].reason
+    req.max_avg_cost_cny = 70
+    assert len(score_restaurants(req, restaurant.run(ctx, req, path=path).data).rejected) == 2
+
+
+def test_hotpot_subcategory_and_uncertain_ingredient():
+    from backend.app.schemas.contracts import CandidateRestaurant
+    from backend.app.services.constraints import constraints
+    req = GroupRequest(original_text="不吃火锅和海鲜", city="上海",
+                       members=[Member(member_id="甲", restrictions=["不吃火锅", "不吃海鲜"])])
+    shop = CandidateRestaurant(business_id="p", name="样例", city="上海", cuisine="重庆火锅")
+    checks = constraints(req, shop)
+    assert checks["restrictions/甲/不吃火锅"] == "FAIL"
+    assert checks["restrictions/甲/不吃海鲜"] == "UNKNOWN"
+    shop.cuisine = "未知"
+    assert constraints(req, shop)["restrictions/甲/不吃火锅"] == "UNKNOWN"

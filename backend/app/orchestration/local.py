@@ -40,9 +40,11 @@ def dispatch(role, body, path=DB):
                                    errors=["search_unavailable"], next_actions=["unresolved"])
             return AgentOutput(**meta, agent_name=role, success=True, data=data,
                                evidence_refs=[e.evidence_id for e in data.evidence],
-                               next_actions=["recommendation"] if data.candidates else ["unresolved"])
+                               next_actions=["recommendation"] if data.candidates or data.filtered else ["unresolved"])
     elif role == "recommendation":
-        result = recommendation.run(ctx, preference_request(body.request), body.insights)
+        # Hybrid price belongs only to the secondary score.
+        primary = preference_request(body.request).model_copy(update={"target_avg_cost_cny": None})
+        result = recommendation.run(ctx, primary, body.insights)
         try:
             mark_pending(result, body.request, path, ctx.snapshot_id)
             if result.success:

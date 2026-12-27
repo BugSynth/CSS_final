@@ -1592,6 +1592,13 @@
             "type": "array",
             "title": "Candidates"
           },
+          "filtered": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateRestaurant"
+            },
+            "type": "array",
+            "title": "Filtered"
+          },
           "pending_ids": {
             "items": {
               "type": "string"

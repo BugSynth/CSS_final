@@ -106,7 +106,7 @@ def audit_evidence(request, data, provider, issue, *, hybrid=False):
         issue("review_features." + aspect, key, "supported aspect", "unsupported", f.evidence_refs)
 
     matches = {}
-    interests = {(m.member_id, pref) for m in request.members for pref in m.preferences}
+    interests = {(m.member_id, pref) for m in request.members for pref in set(m.preferences).union(m.dislikes)}
     for m in data.matches:
         key, pref = m.business_id, m.preference
         index = (key, m.member_id, pref)
@@ -118,7 +118,7 @@ def audit_evidence(request, data, provider, issue, *, hybrid=False):
         want = expected.get((key, _ALIASES.get(pref, pref)))
         if want is None:
             want = ("UNKNOWN", set())
-            if pref in _CUISINES or pref == cuisine:
+            if cuisine not in {"", "未知", "其他", "其它"} and (pref in _CUISINES or pref == cuisine):
                 hit = pref == cuisine or (pref == "火锅" and cuisine.endswith(pref))
                 want = ("PASS" if hit else "FAIL", {f"{version}:{key}:cuisine:0"})
             for field in ("atmosphere", "special", "dishes"):

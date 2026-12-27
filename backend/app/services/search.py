@@ -8,6 +8,7 @@ from contextlib import closing
 from backend.app.schemas.contracts import (
     CandidateRestaurant, EvidenceRecord, GroupRequest, RestaurantInsights, SamplingManifest,
 )
+from backend.app.services.constraints import constraints
 from backend.app.services.dianping import DB
 
 
@@ -46,39 +47,36 @@ def search_restaurants(request: GroupRequest, snapshot_id: str, *, seed: int = 0
         version, source = db.execute("SELECT snapshot_id,source_type FROM metadata").fetchone()
         if version != snapshot_id:
             raise ValueError("Snapshot version mismatch")
-        pool, pending, ordered = eligible_pool(db, request, version, seed)
-        return sample_pool(db, version, source, seed, pool, pending, ordered[:limit], limit, review_limit)
+        pool, pending, filtered, ordered = eligible_pool(db, request, version, seed)
+        sample = sample_pool(db, version, source, seed, pool, pending, ordered[:limit], limit, review_limit)
+        sample.filtered = filtered
+        return sample
 
 
 def eligible_pool(db, request, version, seed):
     """Filter once, before any sampling policy or review lookup."""
+    filtered = []
     pool, pending = {}, []
     rows = db.execute("""SELECT business_id,name,city,cuisine,avg_cost_cny,latitude,longitude
                          FROM business WHERE city=?""", (request.city,))
     for row in rows:
         key, cuisine = row["business_id"], row["cuisine"]
-        if request.required_cuisines and not any(
-            cuisine == option or (option == "火锅" and cuisine.endswith("火锅"))
-            for option in request.required_cuisines
-        ):
-            continue
         cost = row["avg_cost_cny"]
         cost = cost if cost and cost > 0 else None
         distance = _distance(request.origin, version, row)
-        bounds = ((cost, request.max_avg_cost_cny), (distance, request.max_distance_m))
-        if any(cap is not None and value is not None and value > cap for value, cap in bounds):
-            continue
-        # No verified structured restriction evidence in the current snapshot.
-        if (any(cap is not None and value is None for value, cap in bounds)
-                or any(member.restrictions for member in request.members)):
-            pending.append(key)
-            continue
-        pool[key] = CandidateRestaurant(
+        shop = CandidateRestaurant(
             business_id=key, city=row["city"], name=row["name"], cuisine=cuisine,
             avg_cost_cny=cost, distance_m=distance,
         )
+        statuses = constraints(request, shop).values()
+        if "FAIL" in statuses or "UNKNOWN" in statuses:
+            filtered.append(shop)
+            if "FAIL" not in statuses:
+                pending.append(key)
+            continue
+        pool[key] = shop
 
-    return pool, pending, sorted(pool, key=lambda k: (_digest(version, seed, k), k))
+    return pool, pending, filtered, sorted(pool, key=lambda k: (_digest(version, seed, k), k))
 
 
 def sample_pool(db, version, source, seed, pool, pending, selected, limit, review_limit):

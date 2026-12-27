@@ -23,6 +23,8 @@ class Member(Contract):
 
     @model_validator(mode="after")
     def valid_weights(self):
+        if any(self.preferences.get(p) for p in self.dislikes):
+            raise ValueError("Contradictory preferences for one member")
         if self.preferences and (min(self.preferences.values()) < 0 or sum(self.preferences.values()) <= 0):
             raise ValueError("Preference weights must be nonnegative with positive total")
         return self
@@ -123,6 +125,7 @@ class MemberMatch(Contract):
 class RestaurantInsights(Contract):
     sampling_manifest: SamplingManifest
     candidates: list[CandidateRestaurant]
+    filtered: list[CandidateRestaurant] = Field(default_factory=list)
     pending_ids: list[str] = Field(default_factory=list)
     review_features: list[AspectEvidence] = Field(default_factory=list)
     matches: list[MemberMatch] = Field(default_factory=list)

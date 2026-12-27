@@ -72,6 +72,7 @@ class ShopCache:
                 and old.pool_ref == new.pool_ref and old.eligible_count == new.eligible_count
                 and old.selected_ids[:len(new.selected_ids)] == new.selected_ids
                 and self.whole.pending_ids == first.pending_ids
+                and self.whole.filtered == first.filtered
                 and all(pool.get(k) == shop for k, shop in self.shops.items()))
 
     def select(self, batch):

@@ -2,6 +2,16 @@
 import re
 from backend.app.services.reviews import _ALIASES, _CUISINES
 
+
+def directed_votes(request, matches):
+    dislikes = {(m.member_id, p) for m in request.members for p in m.dislikes}
+    reverse = {"PASS": "FAIL", "FAIL": "PASS", "UNKNOWN": "UNKNOWN"}
+    for match in matches:
+        pair = match.member_id, match.preference
+        raw = match.verdict if match.evidence_refs else "UNKNOWN"
+        yield match, pair, reverse[raw] if pair in dislikes else raw
+
+
 VERSION = "hybrid-explicit-first-v1"
 QUALITY = ("flavor", "service", "environment")
 SIGNAL = re.compile("安静|清静|不吵(?:闹)?|不嘈杂")
@@ -28,6 +38,8 @@ def cuisines(request):
 
 def exclusive(request):
     """Only sole, disjoint cuisine wishes with no other soft criteria."""
+    if any(m.dislikes for m in request.members):
+        return ()
     wishes = [[p for p, w in m.preferences.items() if w] for m in request.members if m.preferences]
     if len(wishes) == 2 and all(len(w) == 1 and w[0] in _CUISINES for w in wishes):
         a, b = (w[0] for w in wishes)
@@ -38,13 +50,15 @@ def exclusive(request):
 
 def dimensions(req):
     """Yield member id and normalized inputs for the secondary score, never the primary."""
-    for member in [m for m in req.members if m.preferences] or [None]:
+    for member in [m for m in req.members if m.preferences or m.dislikes] or [None]:
         weights = {"flavor": 20, "service": 10, "environment": 10}
         if req.target_avg_cost_cny:
             weights["price"] = 10
         if member:
             clauses = [c for c in re.split(r"[，,。；;\n]", req.original_text)
                        if c.startswith(member.member_id)]
+            for p in member.dislikes:
+                weights[("preference", p)] = 20
             for pref, number in member.preferences.items():
                 if not number:
                     continue

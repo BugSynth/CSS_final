@@ -11,9 +11,14 @@ class TieAudit:
         self.specs = list(dimensions(req))
         self.target = req.target_avg_cost_cny
         self.choice = next((c for c in exclusive(req) if PRIORITY+c in req.preference_conflicts), None)
-        self.matches = matches
-        self.restricted = any(m.restrictions for m in req.members)
-        self.active = [(m.member_id, p) for m in req.members for p, w in m.preferences.items() if w]
+        negative = {(m.member_id, p) for m in req.members for p in m.dislikes}
+        self.matches = {}
+        for index, match in matches.items():
+            if index[1:] in negative and match.verdict != "UNKNOWN":
+                match = match.model_copy(update={"verdict": "FAIL" if match.verdict == "PASS" else "PASS"})
+            self.matches[index] = match
+        self.restricted = any(r.endswith("过敏") for m in req.members for r in m.restrictions)
+        self.active = [(m.member_id, p) for m in req.members for p, w in m.preferences.items() if w] + sorted(negative)
         self.keys = {}
         self.ratings = {}
         self.rows = {}
@@ -65,4 +70,5 @@ class TieAudit:
         self.keys[key] = (int(insufficient), -(group or 0), priority, failures,
                           -round(score, 10) if score is not None else 1, key)
         text = "证据不足" if score is None else f"{score:.4f}"
-        return f"。明确冲突 {failures} 项，同分参考分 {text}"
+        price = "。人均消费（未知）" if self.target and not self.rows[key].get("avg_cost_cny") else ""
+        return price + f"。明确冲突 {failures} 项，同分参考分 {text}"

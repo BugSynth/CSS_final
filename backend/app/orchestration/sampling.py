@@ -9,6 +9,8 @@ from pydantic import PrivateAttr
 from backend.app.schemas.api import AgentInput
 
 from backend.app.orchestration.allergy import allergies, preference_request
+from backend.app.services.reviews import preference_weights
+from backend.app.orchestration.criteria import directed_votes
 from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, exclusive, matches_cuisine
 from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
 from backend.app.services.reviews import analyze_reviews
@@ -62,12 +64,12 @@ def quality_refs(db, snapshot, source, rows):
 
 def fit(request, matches):
     """Calculate support from evidence alone, without using the quality tie-breaker."""
-    verdicts = {(m.member_id, m.preference): m.verdict for m in matches if m.evidence_refs}
+    verdicts = {pair: value for _, pair, value in directed_votes(request, matches)}
     complete = True
     for m in request.members:
-        if not m.preferences:
+        if not (m.preferences or m.dislikes):
             continue
-        votes = {verdicts.get((m.member_id, p), "UNKNOWN") for p, w in m.preferences.items() if w}
+        votes = {verdicts.get((m.member_id, p), "UNKNOWN") for p, w in preference_weights(m).items() if w}
         if "FAIL" in votes or "PASS" not in votes:
             return "insufficient"
         complete &= "UNKNOWN" not in votes
@@ -85,6 +87,11 @@ class SessionSearch:
         self.allergy = bool(allergies(request))
         self.wanted = cuisines(request)
         self.conflict = exclusive(request)
+        # With opposite sole cuisine wishes no larger sample can yield a full match.
+        likes = {p for m in request.members if not m.dislikes and len(m.preferences) == 1
+                 for p in m.preferences if p in self.wanted}
+        self.opposed = likes & {p for m in request.members if not m.preferences and len(m.dislikes) == 1
+                                for p in m.dislikes}
 
     def connect(self):
         db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)
@@ -105,12 +112,13 @@ class SessionSearch:
 
     def first(self):
         with closing(self.connect()) as db:
-            self.pool, self.pending, ordered = eligible_pool(db, self.request, self.snapshot, self.seed)
+            self.pool, self.pending, filtered, ordered = eligible_pool(db, self.request, self.snapshot, self.seed)
             first, self.focus, self.general, self.refresh = stratify(ordered, self.pool, self.wanted)
             if not self.wanted:
                 self.refresh = first
             sample = self.sample(db, first, 10)
             sample.pending_ids = sorted(self.pending)
+            sample.filtered = filtered
             return sample
 
     def finish(self, sample):
@@ -151,6 +159,9 @@ class SessionSearch:
         def enough():
             if self.allergy or not self.pool:
                 return True
+            if self.opposed:
+                return all({matches_cuisine(shop.cuisine, p) for shop in selected.values()} == {True, False}
+                           for p in self.opposed)
             if self.conflict:
                 return all(any(matches_cuisine(shop.cuisine, c) for shop in selected.values())
                            for c in self.conflict)
@@ -167,7 +178,7 @@ class SessionSearch:
                     if "partial" in support.values():
                         break
                     # No remaining restaurant could satisfy even one preference of this member.
-                    if any(m.preferences and all(p in self.wanted for p, w in m.preferences.items() if w)
+                    if any(m.preferences and all(p in self.wanted for p, w in preference_weights(m).items() if w)
                            for m in self.request.members):
                         break
                 offset = 0
@@ -184,7 +195,7 @@ class SessionSearch:
         combined = {field: [item for key in selected for item in rows[key][field]]
                     for field in ("matches", "review_features", "evidence")}
         return RestaurantInsights(sampling_manifest=manifest, candidates=list(selected.values()),
-                                  pending_ids=sample.pending_ids, **combined)
+                                  pending_ids=sample.pending_ids, filtered=sample.filtered, **combined)
 
 
 class ScheduledInput(AgentInput):

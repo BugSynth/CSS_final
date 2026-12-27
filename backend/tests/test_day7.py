@@ -207,3 +207,28 @@ def test_fixed_input_is_validated_and_immutable(paths):
         updated = reply(client, view, WEIGHT)
         assert updated["strategy"] == "fixed"
         assert client.post(url, json=dict(message=WEIGHT, request_version=1)).status_code == 409
+
+
+@pytest.mark.parametrize("strategy", ["dynamic", "fixed"])
+def test_dislike_and_cuisine_exclusion(paths, strategy):
+    with closing(sqlite3.connect(paths["snapshot_path"])) as db, db:
+        db.execute("UPDATE business SET cuisine='重庆火锅' WHERE business_id='s100'")
+    with TestClient(create_app(**paths)) as api:
+        view = post(api, "上海两人聚餐，甲喜欢火锅，乙不喜欢火锅，人均最多120元。", strategy)
+        assert view["verification"]["verdict"] == "PASS"
+        assert view["request"]["preference_conflicts"]
+        rows = {r["business_id"]: r for r in view["recommendation"]["ranking"]}
+        assert {k: [s["lower"] for s in d["scores"]] for k, d in rows.items()} == {
+            "s80": [0, 100], "s100": [100, 0]}
+        assert all(d["group_score"] == 25 for d in rows.values())
+        for extra in ("甲喜欢本帮菜", "甲花生过敏"):
+            view = post(api, f"上海两人聚餐，{extra}，乙不吃火锅，人均最多120元。", strategy)
+            assert view["verification"]["verdict"] == "PASS"
+            rec = view["recommendation"]
+            assert [d["business_id"] for d in rec["rejected"]] == ["s100"]
+            assert "不吃火锅" in rec["rejected"][0]["reason"]
+            assert any("人均消费" in d["reason"] for d in rec["pending"])
+            if "过敏" in extra:
+                assert not rec["ranking"] and all(d["allergy"] for d in rec["pending"])
+            else:
+                assert [d["business_id"] for d in rec["ranking"]] == ["s80"]

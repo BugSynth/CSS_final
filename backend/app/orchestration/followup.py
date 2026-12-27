@@ -2,6 +2,8 @@
 import re
 
 from backend.app.orchestration.allergy import allergies
+from backend.app.services.reviews import preference_weights
+from backend.app.orchestration.criteria import directed_votes
 from backend.app.orchestration.criteria import exclusive, matches_cuisine
 
 PRIORITY = "聚餐取舍优先"
@@ -58,11 +60,10 @@ def question(req, data, rec):
     if PARTIAL in req.preference_conflicts:
         return None
     top = rec.ranking[0]
-    active = {(m.member_id, p) for m in req.members for p, w in m.preferences.items() if w}
-    conflict = any(m.business_id == top.business_id and (m.member_id, m.preference) in active
-                   and m.verdict == "FAIL" for m in data.matches)
-    if not conflict and all(s.lower > 0 for s in top.scores):
+    active = {(m.member_id, p) for m in req.members for p, w in preference_weights(m).items() if w}
+    votes = [(m.preference, value) for m, pair, value in directed_votes(req, data.matches)
+             if m.business_id == top.business_id and pair in active]
+    if all(v != "FAIL" for _, v in votes) and all(s.lower > 0 for s in top.scores):
         return None
-    key = top.business_id
-    gap = next((m.preference for m in data.matches if m.business_id == key and (m.member_id, m.preference) in active and m.verdict != "PASS"), "偏好")
+    gap = next((pref for pref, v in votes if v != "PASS"), "偏好")
     return f"暂时找不到兼顾每个人的选择，首选未能确认「{gap}」。是否接受部分匹配，或调整这项偏好？"

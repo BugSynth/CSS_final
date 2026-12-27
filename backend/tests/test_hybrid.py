@@ -152,3 +152,11 @@ def test_partial_with_conflicting_alternative_and_reply(client, snapshot):
     assert resumed["status"] == "completed" and not resumed["request"]["pending_questions"]
     assert resumed["request"]["members"] == v["request"]["members"]
     assert "安静（冲突）" in resumed["recommendation"]["ranking"][0]["reason"]
+
+
+def test_target_only_changes_reference_score(client):
+    view = run(client, "上海两人聚餐，甲喜欢本帮菜，人均60元，最多120元。")
+    assert view["request"]["target_avg_cost_cny"] == 60
+    best = view["recommendation"]["ranking"][0]
+    assert best["business_id"] == "s80" and best["group_score"] == 100
+    assert "同分参考分" in best["reason"]

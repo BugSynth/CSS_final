@@ -1,27 +1,51 @@
-# 多智能体多人聚餐推荐系统
+# 合席 · 多智能体多人聚餐推荐系统
 
-## B 端开发入口
+四个角色依次解析多人需求、检索餐厅和评论、计算群体推荐、独立回查证据。用户可以继续修改条件，或指定角色单独执行。当前集成版使用北京、上海、成都的历史快照，价格和营业信息仅供课程研究。
 
-[第 6 天四角色业务工具与证据回查](docs/第6天业务工具与证据回查.md)已接通 DSH 和真实业务工具。启动 FastAPI 后打开 /inspect 查看商户、评论及任务。默认使用本地模式，线上模式需显式启用。
+| 想完成的事 | 入口 |
+|---|---|
+| 启动并试用 | [前端启动与演示](frontend/README.md) · [环境版本](docs/环境版本确认.md) |
+| 找代码和数据结构 | [技术框架与目录](docs/技术框架冻结.md) · [公共模型](backend/app/schemas/contracts.py) · [OpenAPI](docs/openapi.json) |
+| 追踪一轮请求 | [流程、分工和纠偏](docs/项目流程与双人分工.md) · [调度回放](docs/第7天纠错与增量重算.md) |
+| 理解门店去留与得分 | [检索](docs/餐厅检索与抽样.md) · [多人评分](docs/多人偏好评分.md) · [分阶段检索和排序](docs/折中排序与分阶段检索.md) |
+| 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
-[第 4、5 天会话调度与独立核验](docs/第4至5天会话与核验.md)已支持本地四角色流程。创建会话时在 JSON 中指定 `"mode": "local"`，使用三城快照和持久会话，无需模型密钥。省略 mode 仍使用第 2 天固定样例。
+## 从本地快照启动
 
-[第 3 天 Agent 1 联调](docs/第3天需求解析.md)支持独立解析多人需求、预算追问与起点校验。默认保留固定样例，离线解析使用 `mode=local`，启用模型后可选 `mode=dsh`。
-
-第 2 天的六个接口已提供固定响应。按[接口联调说明](docs/第2天接口联调.md)启动本地服务，或直接使用 [OpenAPI](docs/openapi.json)。联调无需密钥、Node 和真实数据库。
-
-查看[十天计划与明日任务](docs/十天开发计划.md)、[第 1 天验证记录](docs/第1天验证记录.md)、[公共数据结构](backend/app/schemas/contracts.py)和[合成样例](backend/tests/fixtures/day1.json)。仓库根目录使用 Python 3.12 和约定的 Node、pnpm 版本。
+在仓库根目录运行。已有依赖和数据库时，直接启动两个终端中的服务。两个 Node 项目各自使用锁文件，根目录依赖用于 DSH 和相关回环测试。
 
 ```powershell
+# 首次准备
 python -m pip install -e ".[test]"
-python -m pytest -q backend/tests
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm run dsh:version
+corepack pnpm@11.28.5 install --frozen-lockfile --ignore-scripts
+Push-Location frontend
+corepack pnpm@11.28.5 install --frozen-lockfile --ignore-scripts
+Pop-Location
+Test-Path data/processed/dianping.sqlite3
 ```
 
-联网验证需在环境变量或本地 `.env` 设置 `DEEPSEEK_API_KEY`。在根目录运行 `python -m backend.tests.harness.check_dsh` 将调用 DeepSeek 并产生模型费用。该验证通过 FastAPI TestClient 调用 DSH，业务工具使用合成返回值。日常 pytest 不调用模型。
+缺少数据库时先按下节构建。终端一运行后端。
 
-A、B 共用[原版大众点评 Dianping Review Dataset](https://yongfeng.me/dataset/)的三城历史快照。当前已实现 SQLite 导入、商户与评论只读回查。Agent、调度、API 和前端按[技术框架](docs/技术框架冻结.md)并行开发。高德 API 作为可选实时补充，尚未接入，快照构建和测试无需网络或密钥。
+```powershell
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8017
+```
+
+终端二从根目录进入前端并指定代理目标。
+
+```powershell
+Set-Location frontend
+$env:HEXI_API = "http://127.0.0.1:8017"
+corepack pnpm@11.28.5 dev --host 127.0.0.1 --port 5177 --strictPort
+```
+
+打开[合席首页](http://127.0.0.1:5177/)，选择“朋友聚餐”并发送。依次提交“人均上限调整到120元”和“甲把安静权重改为4”，在执行轨迹中查看任务变化。也可打开[后端联调页](http://127.0.0.1:8017/inspect)或[健康检查](http://127.0.0.1:8017/api/health)。
+
+| 入口 | 数据与调用方式 |
+|---|---|
+| React 首页 | 显式提交 `mode=local`，请求 FastAPI 和 SQLite，不需要模型密钥 |
+| [模拟演示](http://127.0.0.1:5177/?demo) | 仅前端合成样例，允许编辑条件和查看模拟版本 |
+| API 省略 mode | 使用后端合成样例，如 `{"message":"normal"}` |
+| API 指定 `mode=dsh` | 需显式启用并配置密钥，可能产生费用。见[业务工具与证据回查](docs/第6天业务工具与证据回查.md) |
 
 ## 构建数据
 
@@ -44,11 +68,9 @@ python -m backend.app.services.dianping
 
 运行 `python -m pytest -q backend/tests` 即可用合成样例测试，无需原包。原始物理行号作为 review_id，不能对原文件排序、转码或删除表头。商户 ID 为字符串。业务调用规则见[技术框架第 8 节](docs/技术框架冻结.md)。
 
-## 协作与来源
-
 ## 双方同步前检查
 
-双方可用同一份合成样例开发接口。第 1 天已提供 DSH 能力验证入口与外部路由规则。第 2 天的 FastAPI 服务支持会话、事件轮询和单角色调用，真实模型与评分工具按十天计划逐步接通。
+先核对 [API 定义](backend/app/schemas/api.py)、[合成样例](backend/tests/fixtures/day1.json)和[验收范围](docs/课程验收与A侧复现.md)。本地快照回放、模拟模型回环和线上模型运行分别记录。
 
 提交前双方分别确认以下内容。
 

@@ -53,7 +53,8 @@ def test_missing_inputs_and_version(restaurant_sample):
     assert not run(context("other"), req, path=path).success
     req.required_cuisines = ["火锅"]
     empty = run(context(version), req, path=path)
-    assert empty.success and not empty.data.candidates and empty.next_actions == ["unresolved"]
+    assert empty.success and not empty.data.candidates and empty.next_actions == ["recommendation"]
+    assert len(empty.data.filtered) == 3
 
 
 @pytest.mark.parametrize("aspect,a,b,expected", [

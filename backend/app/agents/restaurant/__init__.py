@@ -30,4 +30,4 @@ def run(context: TaskContext, request: GroupRequest, *, path=DB, seed=0, limit=2
     except (ValueError, sqlite3.Error) as exc:
         return result(**meta, success=False, errors=[str(exc)], next_actions=["unresolved"])
     return result(**meta, success=True, data=data, evidence_refs=[e.evidence_id for e in data.evidence],
-                  next_actions=["recommendation"] if data.candidates else ["unresolved"])
+                  next_actions=["recommendation"] if data.candidates or data.filtered else ["unresolved"])

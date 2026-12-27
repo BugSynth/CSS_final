@@ -5,9 +5,13 @@ from collections import defaultdict
 from contextlib import closing
 
 from backend.app.schemas.contracts import AspectEvidence, GroupRequest, MemberMatch, RestaurantInsights
+from backend.app.services.constraints import CUISINES, cuisine_matches
+
 from backend.app.services.dianping import DB
 from backend.app.services.search import review_ids
 from backend.app.schemas.contracts import EvidenceRecord
+
+_CUISINES = CUISINES
 
 # Positive and negative expressions are evaluated per clause. Overlapping
 # expressions consume the longest explicit negative phrase before its suffix.
@@ -26,7 +30,12 @@ _PATTERNS = {
 }
 _ALIASES = {"好吃": "口味", "味道好": "口味", "服务好": "服务", "环境好": "环境",
             "不用排队": "少排队", "性价比高": "性价比"}
-_CUISINES = set("本帮菜 川菜 粤菜 湘菜 火锅 江浙菜 东北菜 日本料理 韩国料理 自助餐 烧烤 西餐 海鲜 家常菜".split())
+
+
+
+def review_aspect(preference):
+    name = _ALIASES.get(preference, preference)
+    return name if name in _RULES else None
 
 
 def _signals(text):
@@ -77,10 +86,14 @@ def _tags(raw):
             yield name
 
 
+def preference_weights(member):
+    return member.preferences | dict.fromkeys(member.dislikes, 1.0)
+
+
 def _needs_more(member, initial, key, shop, tag_refs, cuisine_refs):
     """Expand only for a member with zero coverage and a resolvable gap."""
     gap = False
-    for pref, weight in member.preferences.items():
+    for pref, weight in preference_weights(member).items():
         if not weight:
             continue
         aspect = _ALIASES.get(pref, pref)
@@ -91,7 +104,8 @@ def _needs_more(member, initial, key, shop, tag_refs, cuisine_refs):
             if not feature or feature.sample_size < 2:
                 gap = True
         elif (key, pref) in tag_refs or (
-            key in cuisine_refs and (pref == shop.cuisine or pref in _CUISINES)
+            key in cuisine_refs and shop.cuisine not in {"", "未知", "其他", "其它"}
+            and (pref == shop.cuisine or pref in CUISINES)
         ):
             return False
     return gap
@@ -105,7 +119,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
     evidence = list(insights.evidence)
     samples = defaultdict(list)
     tag_refs = {}
-    wanted = {_ALIASES.get(p, p) for m in request.members for p, w in m.preferences.items() if w}
+    wanted = {_ALIASES.get(p, p) for m in request.members for p, w in preference_weights(m).items() if w}
     aspects_needed = wanted.intersection(_RULES)
     cuisine_refs = {}
     seen = set()
@@ -155,12 +169,12 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
 
         columns = {col[1] for col in db.execute("PRAGMA table_info(business)")}
         for key in candidates:
-            if wanted - aspects_needed - _CUISINES:
+            if wanted - aspects_needed - CUISINES:
                 row = db.execute("SELECT * FROM business WHERE business_id=?", (key,)).fetchone()
                 for field in ("atmosphere", "special", "dishes"):
                     if row and field in columns:
                         for label in sorted(_tags(row[field])):
-                            if label in wanted and label not in _RULES and label not in _CUISINES:
+                            if label in wanted and label not in _RULES and label not in CUISINES:
                                 tag_refs[key, label] = cite(key, field)
             if not aspects_needed or not expand_to or len(samples[key]) >= expand_to:
                 continue
@@ -184,15 +198,15 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
         aspects = {f.aspect: f for f in _features(key, samples[key])}
         features.extend(aspects.values())
         for member in request.members:
-            for preference in member.preferences:
+            for preference in preference_weights(member):
                 feature = aspects.get(_ALIASES.get(preference, preference))
                 verdict, refs = "UNKNOWN", []
                 if feature:
                     verdict, refs = feature.verdict, feature.evidence_refs
                 elif (key, preference) in tag_refs:
                     verdict, refs = "PASS", [tag_refs[key, preference]]
-                elif key in cuisine_refs and (preference == shop.cuisine or preference in _CUISINES):
-                    hit = preference == shop.cuisine or (preference == "火锅" and shop.cuisine.endswith("火锅"))
+                elif key in cuisine_refs and shop.cuisine not in {"", "未知", "其他", "其它"} and (preference == shop.cuisine or preference in CUISINES):
+                    hit = cuisine_matches(shop.cuisine, preference)
                     verdict = "PASS" if hit else "FAIL"
                     refs = [cuisine_refs[key]]
                 matches.append(MemberMatch(member_id=member.member_id, business_id=key,

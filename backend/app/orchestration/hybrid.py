@@ -4,6 +4,8 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from math import fsum
 
+from backend.app.services.reviews import preference_weights
+from backend.app.orchestration.criteria import directed_votes
 from backend.app.orchestration.criteria import QUALITY, VERSION, dimensions, exclusive, matches_cuisine
 from backend.app.orchestration.followup import PRIORITY
 
@@ -35,10 +37,9 @@ def rank(request, data, rec, path):
     quality = city_quality(path, data.sampling_manifest.snapshot_id, request.city, shops)
     specs = list(dimensions(request))
     votes = defaultdict(dict)
-    for match in data.matches:
-        if match.evidence_refs:
-            votes[match.business_id][match.member_id, match.preference] = match.verdict
-    active = {(m.member_id, p) for m in request.members for p, w in m.preferences.items() if w}
+    for match, pair, value in directed_votes(request, data.matches):
+        votes[match.business_id][pair] = value
+    active = {(m.member_id, p) for m in request.members for p, w in preference_weights(m).items() if w}
     choice = next((c for c in exclusive(request) if PRIORITY+c in request.preference_conflicts), None)
     sources = defaultdict(list)
     for ref in data.evidence:
@@ -77,6 +78,8 @@ def rank(request, data, rec, path):
                 secondary = (min(personal) + fsum(personal) / len(personal)) / 2
             failures = sum(votes[key].get(pair) == "FAIL" for pair in active)
             label = "证据不足" if secondary is None else f"{secondary:.4f}"
+            if request.target_avg_cost_cny and cost is None:
+                item.reason += "。人均消费（未知）"
             item.reason += f"。明确冲突 {failures} 项，同分参考分 {label}"
             priority = int(bool(choice and not matches_cuisine(shops[key].cuisine, choice)))
             # A usable alternative must precede an option that leaves a member out.

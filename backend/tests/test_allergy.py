@@ -96,7 +96,12 @@ def test_real_snapshot_replay(tmp_path):
     assert results[0] == results[1] == results[2]
     rec = results[0]
     assert not rec["ranking"] and len(rec["pending"]) == 20
-    payload = json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    # Day 7 omitted shops rejected before sampling. Keep its original digest
+    # for every other field, and check the new full payload separately.
+    assert rec["rejected"] and all(d["constraints"]["max_avg_cost_cny"] == "FAIL" for d in rec["rejected"])
+    full = json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(full).hexdigest() == "dc070796b6db511659c3e746aced730ae761d847ba1b25b8fd3c123ab4e0f39c"
+    payload = json.dumps(dict(rec, rejected=[]), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     assert rec["scoring_config_version"] == "hybrid-explicit-first-v1"
     assert hashlib.sha256(payload).hexdigest() == "375c4edc34e7e405700ff559b8bd0bdfcbfe9045c4f05d5cf054232b324a2c05"
 
@@ -116,5 +121,7 @@ def test_original_allergy_baseline():
     data = restaurant.run(ctx, sample_req).data
     result = recommendation.run(ctx, sample_req, data)
     mark_pending(result, req, DB, SNAPSHOT_ID)
-    payload = json.dumps(result.data.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    full = json.dumps(result.data.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(full).hexdigest() == "77ed60873af61c1a26650c37e1eccb3963ed3db88514c9e492d585f18e6e933d"
+    payload = json.dumps(dict(result.data.model_dump(), rejected=[]), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(payload).hexdigest() == "97ad4ab9309be0f1ce5b1a0cb492fb1f8bce3dc2527591132bad85463f030a97"

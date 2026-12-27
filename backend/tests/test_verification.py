@@ -86,3 +86,39 @@ def test_bad_recommendation_goes_to_agent_three(audit, field):
     assert result.next_actions == ["recommendation"]
     assert any(i.field == field and i.expected != i.actual for i in result.data.issues)
     assert all(i.repair_role == "recommendation" for i in result.data.issues)
+
+
+def test_filtered_tampering(audit):
+    req, data, rec, check = audit
+    data.filtered[0].avg_cost_cny = 50
+    report = check().data
+    assert report.verdict == "FAIL"
+    assert any(i.field == "filtered" and i.repair_role == "restaurant" for i in report.issues)
+
+
+def test_independent_budget_and_negative_review(restaurant_sample):
+    path, version, _ = restaurant_sample
+    ctx = TaskContext(session_id="s", run_id="r", task_id="a", request_version=1, snapshot_id=version)
+    req = GroupRequest(original_text="甲不喜欢安静", city="上海", target_avg_cost_cny=60,
+                       members=[dict(member_id="甲", dislikes=["安静"])])
+    data = restaurant.run(ctx, req, path=path).data
+    rec = recommendation.run(ctx, req, data).data
+    def report():
+        return verification.run(ctx, req, data, rec, provider=DianpingSnapshotProvider(path)).data
+    assert report().verdict == "PASS"
+    row = next(d for d in rec.ranking if d.business_id == "s80")
+    assert row.group_score == 37.5
+    row.scores[0].lower = 87.5
+    assert report().verdict == "FAIL"
+
+
+def test_direct_allergy_remains_unconfirmed(restaurant_sample):
+    path, version, cases = restaurant_sample
+    ctx = TaskContext(session_id="s", run_id="r", task_id="a", request_version=1, snapshot_id=version)
+    req = GroupRequest(**cases["normal"]["request"])
+    req.members[0].restrictions = ["花生过敏"]
+    data = restaurant.run(ctx, req, path=path).data
+    rec = recommendation.run(ctx, req, data).data
+    assert not rec.ranking and len(rec.pending) == 2 and len(rec.rejected) == 1
+    report = verification.run(ctx, req, data, rec, provider=DianpingSnapshotProvider(path)).data
+    assert report.verdict == "PASS"

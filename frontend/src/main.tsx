@@ -27,12 +27,14 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  conflicts,
   defaults,
   describe,
   events,
   groups,
   options,
   parse,
+  restrictionsFor,
   roles,
   simulate,
   titles,
@@ -40,6 +42,7 @@ import {
   type RequestData,
 } from "./api";
 import "./style.css";
+import { Workspace } from "./Workspace";
 
 const icons = [Users, ScanSearch, ChartNoAxesCombined, ShieldCheck];
 const chips = [MapPin, Users, Wallet, Utensils, Volume1];
@@ -89,12 +92,14 @@ function App() {
     setHistory([
       ...(fresh ? [] : history),
       {
-        q: { ...next, preferences: next.preferences.slice(0, next.count) },
+        q: { ...next, dislikes: next.dislikes.slice(0, next.count),
+          restrictions: next.restrictions.slice(0, next.count), preferences: next.preferences.slice(0, next.count) },
         message: msg,
       },
     ]);
     setModal("");
-    setTab(0);
+    const results = simulate(next);
+    setTab(results.some(r => !r.group) ? 0 : results.some(r => r.group === 1) ? 1 : 2);
     setStep(0);
     setText("");
     setError("");
@@ -120,9 +125,13 @@ function App() {
       {
         original_text: message,
         city: q.city,
-        max_avg_cost_cny: q.budget,
+        target_avg_cost_cny: q.target || null,
+        max_avg_cost_cny: q.budget || null,
+        preference_conflicts: conflicts(q),
         members: Array.from({ length: q.count }, (_, i) => ({
           member_id: String(i + 1),
+          dislikes: q.dislikes[i] ? [q.dislikes[i]] : [],
+          restrictions: restrictionsFor(q, i),
           preferences:
             q.preferences[i] && q.preferences[i] !== "默认"
               ? { [q.preferences[i]]: 1 }
@@ -144,6 +153,8 @@ function App() {
       },
       {
         scoring_config_version: "equal-mean-min-v1",
+        pending: list.filter(s => s.group === 1).map(s => ({ business_id: s.id, reason: s.reason })),
+        rejected: list.filter(s => s.group === 2).map(s => ({ business_id: s.id, reason: s.reason })),
         ranking: list
           .filter((s) => !s.group)
           .map((s) => ({ business_id: s.id, group_score: s.score })),
@@ -163,13 +174,17 @@ function App() {
       ),
     );
   }
+  const memberSummary = (v: RequestData, i: number) =>
+    [v.preferences[i] || "默认", v.dislikes[i] && "不喜欢" + v.dislikes[i], v.restrictions[i]]
+      .filter(Boolean).join("、");
   const changes = previous
     ? Array.from({ length: q.count }, (_, i) =>
-        previous.q.preferences[i] !== q.preferences[i]
-          ? "成员 " + (i + 1) + " 偏好 → " + (q.preferences[i] || "默认")
-          : "",
+        memberSummary(previous.q, i) !== memberSummary(q, i)
+          ? "成员 " + (i + 1) + " → " + memberSummary(q, i) : "",
       ).filter(Boolean)
     : [];
+  const tradeoffs = conflicts(q);
+  const best = list.find(s => !s.group);
   const editing = modal === "新建聚餐" || modal === "编辑条件";
   return (
     <>
@@ -181,7 +196,7 @@ function App() {
             </b>
             合席
           </div>
-          <span className="sub">多人聚餐助手</span>
+          <a className="faint" href="./">返回本地会话</a>
           <button className="link" onClick={() => open("版本记录")}>
             <History />
             版本记录
@@ -328,6 +343,15 @@ function App() {
                 {list.filter((s) => !s.group).length} 家
               </div>
             )}
+            {step === 4 && tradeoffs.length > 0 && (
+              <div className="diff">
+                <strong>偏好冲突</strong>　{tradeoffs.join("；")}
+                {best && <div>首选「{best.name}」 · {best.scores.map((score, i) =>
+                  "成员 " + (i+1) + " " + Math.round(score) + " 分").join("，")}。冲突不另扣分。</div>}
+              </div>
+            )}
+            {step === 4 && !best && list.some(s => s.group === 1) &&
+              <div className="diff">暂无正式推荐，请先核实下列事项。</div>}
             <div className="tabs">
               {groups.map((g, i) => (
                 <button
@@ -366,7 +390,7 @@ function App() {
                           <h3>{s.name}</h3>
                           {!tab && (
                             <div className="score">
-                              {s.score}
+                              {Math.round(s.score)}
                               <small>%</small>
                               <label>匹配度</label>
                             </div>
@@ -374,7 +398,7 @@ function App() {
                         </div>
                         <div className="meta">
                           {s.cuisine}
-                          <em />¥{s.cost} / 人
+                          <em />{s.cost === null ? "价格未知" : "¥" + s.cost + " / 人"}
                         </div>
                         <p>{s.reason || s.description}</p>
                         <div className="detail">
@@ -434,11 +458,12 @@ function App() {
                   </select>
                 </label>
               ))}
-              {(["count", "budget"] as const).map((key, i) => (
+              {(["count", "target", "budget"] as const).map((key, i) => (
                 <label key={key}>
-                  {i ? "人均上限（元）" : "人数"}
+                  {["人数", "期望人均（元）", "人均上限（元）"][i]}
                   <input
-                    required
+                    required={!i}
+                    placeholder="可留空"
                     type="number"
                     min="1"
                     max={i ? 9999 : 12}
@@ -459,28 +484,35 @@ function App() {
               </label>
               <h4 className="wide">成员偏好 · 模拟评分</h4>
               {Array.from({ length: Math.min(12, draft.count) }, (_, i) => (
-                <label key={i}>
-                  成员 {i + 1}
-                  <select
-                    value={draft.preferences[i] || "默认"}
-                    onChange={(e) => {
-                      const preferences = Array.from(
-                        { length: draft.count },
-                        (_, j) =>
-                          j === i
-                            ? e.target.value
-                            : draft.preferences[j] || "默认",
-                      );
-                      setDraft({ ...draft, preferences });
-                    }}
-                  >
-                    {["默认", "安静", "实惠", ...options.slice(1)].map(
-                      (pref) => (
-                        <option key={pref}>{pref}</option>
-                      ),
-                    )}
-                  </select>
-                </label>
+                <fieldset key={i} className="wide member">
+                  <legend>成员 {i + 1}</legend>
+                  {(["preferences", "dislikes"] as const).map((field, j) => (
+                    <label key={field}>
+                      {["喜欢", "不喜欢"][j]}
+                      <select value={draft[field][i] || ""}
+                        onChange={(e) => {
+                          const values = [...draft[field]];
+                          values[i] = e.target.value;
+                          setDraft({ ...draft, [field]: values });
+                        }}>
+                        <option value="">{j ? "无" : "默认"}</option>
+                        {["安静", "实惠", ...options.slice(1)].map(pref => (
+                          <option key={pref} disabled={pref === draft[j ? "preferences" : "dislikes"][i]}>{pref}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <label className="wide">
+                    饮食限制（多项用顿号分隔）
+                    <input type="text" placeholder="例：不吃火锅、花生过敏"
+                      value={draft.restrictions[i] || ""}
+                      onChange={(e) => {
+                        const restrictions = [...draft.restrictions];
+                        restrictions[i] = e.target.value;
+                        setDraft({ ...draft, restrictions });
+                      }} />
+                  </label>
+                </fieldset>
               ))}
               <button className="primary wide">开始推荐</button>
             </form>
@@ -513,22 +545,22 @@ function App() {
             <>
               <h3>{selected.name}</h3>
               <p>
-                {selected.cuisine} · ¥{selected.cost} / 人 ·{" "}
+                {selected.cuisine} · {selected.cost === null ? "价格未知" : "¥" + selected.cost + " / 人"} ·{" "}
                 {selected.reason || "符合本次条件"}
               </p>
               {!selected.group && (
                 <>
-                  <h4>成员匹配 · {selected.score}%</h4>
+                  <h4>成员匹配 · {Math.round(selected.score)}%</h4>
                   {selected.scores.map((v, i) => (
                     <div className="bar" key={i}>
-                      成员 {i + 1} · {q.preferences[i] || "默认"}
+                      成员 {i + 1} · {selected.summaries[i]}
                       <progress value={v} max="100" />
-                      {v}%
+                      {Math.round(v)}%
                     </div>
                   ))}
                   <p>
                     成员均分与最低分各占
-                    50%。默认使用预设分，指定菜系按匹配与否给分，实惠按预算占比折算。
+                    50%。未设置评分项时演示使用预设分。期望预算内得满分，超出按期望价与实际价的比值计分。未知项按下界展示。
                   </p>
                 </>
               )}
@@ -573,4 +605,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).has("demo") ? <App /> : <Workspace />);

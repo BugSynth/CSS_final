@@ -521,6 +521,7 @@ dialog::backdrop {
   grid-template-columns: 1fr 1fr;
   gap: 18px;
 }
+.fields input[type="text"],
 .fields input[type="number"],
 select {
   display: block;
@@ -749,4 +750,17 @@ progress {
 }
 .fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.member {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 10px;
+  border: 1px solid #e6d7cc;
+  border-radius: 10px;
+  min-width: 0;
+}
+.member legend {
+  color: var(--brand);
+  font-weight: 600;
 }
