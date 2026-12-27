@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
     AgentResult, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
-    SharedState, TaskContext, VerificationReport, validate_events,
+    Role, SharedState, TaskContext, VerificationReport, validate_events,
 )
 
 
@@ -54,7 +54,28 @@ class AnalysisReuse(Contract):
     analyzed_ids: list[str] = Field(default_factory=list)
 
 
+class AttemptUsage(Contract):
+    task_id: str
+    attempt: int = Field(ge=1)
+    role: Role
+    elapsed_ms: int = Field(ge=0)
+    model_calls: int | None = Field(ge=0)
+    tool_calls: int | None = Field(ge=0)
+    input_tokens: int | None = Field(ge=0)
+    output_tokens: int | None = Field(ge=0)
+
+
+class RunUsage(Contract):
+    attempts: list[AttemptUsage] = Field(default_factory=list)
+    elapsed_ms: int = Field(default=0, ge=0)
+    model_calls: int | None = Field(default=0, ge=0)
+    tool_calls: int | None = Field(default=0, ge=0)
+    input_tokens: int | None = Field(default=0, ge=0)
+    output_tokens: int | None = Field(default=0, ge=0)
+
+
 class SessionView(SharedState):
+    usage: RunUsage | None = None
     strategy: Strategy | None = None
     snapshot_revision: str | None = None
     reuse: AnalysisReuse | None = None

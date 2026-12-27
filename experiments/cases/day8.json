@@ -1,0 +1,49 @@
+{
+  "protocol": "day8-v1",
+  "snapshot_id": "synthetic-cn-v1",
+  "scoring": "hybrid-explicit-first-v1",
+  "strategies": ["dynamic", "fixed"],
+  "max_tasks_per_turn": 20,
+  "seed": 0,
+  "cache": "empty_per_case_and_strategy",
+  "dsh": {"provider": "deepseek-official", "model": "deepseek-flash", "maxTokens": 1200},
+  "tools": {
+    "requirement": [],
+    "restaurant": ["search_restaurants", "analyze_reviews"],
+    "recommendation": ["score_restaurants"],
+    "verification": ["verify_recommendation"]
+  },
+  "shops": [
+    ["s80", "合成小馆东店", "上海", "本帮菜", 80, 18, 15, 16],
+    ["s100", "合成小馆西店", "上海", "本帮菜", 100, 24, 22, 23],
+    ["s130", "合成小馆北店", "上海", "本帮菜", 130, 27, 26, 28]
+  ],
+  "reviews": [
+    [2, "s80", 1300000000000, "大厅很安静，服务周到。"],
+    [3, "s80", 1310000000000, "用餐环境非常安静，服务态度很好。"],
+    [4, "s100", 1320000000000, "环境安静，菜很好吃。"],
+    [5, "s100", 1330000000000, "店里很安静，服务热情。"]
+  ],
+  "cases": [
+    {
+      "id": "normal",
+      "initial": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+      "intervention": "none",
+      "expected": {"top": ["s80"], "caps": [80], "repairs": 0}
+    },
+    {
+      "id": "budget",
+      "initial": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+      "intervention": "after_first_verified_recommendation",
+      "reply": "人均上限调整到120元。",
+      "expected": {"top": ["s80", "s100"], "caps": [80, 120], "repairs": 0}
+    },
+    {
+      "id": "cross_store",
+      "initial": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多120元。",
+      "intervention": "before_first_verification",
+      "replace": {"shop": "s80", "original_review": 2, "foreign_review": 4, "foreign_owner": "s100"},
+      "expected": {"top": ["s100"], "caps": [120], "repairs": 1, "issue": "review.business_id", "repair_role": "restaurant"}
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 """Local and opt-in DSH sessions share the same state machine and business results."""
 import sqlite3
+from time import perf_counter_ns
 from uuid import uuid4
 
 from backend.app.agents import recommendation, restaurant, verification
@@ -14,7 +15,8 @@ from backend.app.orchestration.hybrid import rank
 from backend.app.orchestration.reuse import ShopCache, plan_reuse, snapshot_revision
 from backend.app.orchestration.sampling import ScheduledInput, SessionSearch, search_for
 from backend.app.orchestration.routing import after_tool_failure, after_verification
-from backend.app.schemas.api import AgentInput, AgentOutput, SessionView
+from backend.app.orchestration.usage import record
+from backend.app.schemas.api import AgentInput, AgentOutput, RunUsage, SessionView
 from backend.app.schemas.contracts import RunEvent, TaskContext
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 
@@ -89,6 +91,7 @@ def _failure(ctx, role, message):
 
 def _execute(store, view, ctx, role, inputs, path):
     trace = []
+    start_ns = perf_counter_ns()
     try:
         if role == "requirement":
             result = parse(inputs, use_model=view.mode == "dsh", trace=trace)
@@ -106,6 +109,7 @@ def _execute(store, view, ctx, role, inputs, path):
     except (ValueError, ArithmeticError, sqlite3.Error, OSError):
         return _failure(ctx, role, "invalid_tool_result")
     finally:
+        record(view.usage, ctx, role, view.mode, trace, start_ns)
         for item in trace_events(ctx, role, trace):
             store.append(view, item)
 
@@ -144,14 +148,15 @@ def _repair(view, report, attempted):
     return ("requirement" if view.strategy == "fixed" else target), cache
 
 
-def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
+def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_id=SNAPSHOT_ID,
+                before_first_verification=None):
     """All roles, including retries and fixed-cycle re-entry, share one task budget."""
     if max_tasks < 1:
         raise ValueError("A run needs at least one task")
     run_id = uuid4().hex
     ctx = TaskContext(session_id=previous.session_id if previous else uuid4().hex,
                       request_version=previous.request_version + 1 if previous else 1,
-                      run_id=run_id, task_id=f"{run_id}:1", snapshot_id=SNAPSHOT_ID)
+                      run_id=run_id, task_id=f"{run_id}:1", snapshot_id=previous.snapshot_id if previous else snapshot_id)
     mode = previous.mode if previous else body.mode
     strategy = (previous.strategy or "dynamic") if previous else body.strategy
     trace = []
@@ -160,10 +165,19 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
         return AgentInput(context=ctx, message=body.message, origin=body.origin,
                           request=previous.request if previous else None)
 
-    parsed = parse(requirement_input(), use_model=mode == "dsh", trace=trace)
+    usage = RunUsage()
+    start_ns = perf_counter_ns()
+    try:
+        parsed = parse(requirement_input(), use_model=mode == "dsh", trace=trace)
+    except ModelError as exc:
+        # Preserve the existing HTTP error contract while accounting for failed first turns.
+        exc.usage = usage
+        raise
+    finally:
+        record(usage, ctx, "requirement", mode, trace, start_ns)
     role = parsed.next_actions[0]
     waiting = role == "ask_user"
-    view = SessionView(mode=mode, strategy=strategy, snapshot_revision=snapshot_revision(path),
+    view = SessionView(mode=mode, strategy=strategy, usage=usage, snapshot_revision=snapshot_revision(path),
                        **ctx.model_dump(exclude={"task_id", "attempt"}),
                        parent_run_id=previous.run_id if previous else None,
                        scoring_config_version=SCORING, request=parsed.data,
@@ -209,6 +223,11 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20):
             context=ctx, request=view.request, insights=view.insights, recommendation=view.recommendation))
         if role == "restaurant":
             inputs._search = SessionSearch(view.request, ctx.snapshot_id, path, cache=cache)
+        if role == "verification" and before_first_verification is not None:
+            # The experiment runner alone supplies a callback. Never mutate the stored draft.
+            inputs = inputs.model_copy(deep=True)
+            before_first_verification(inputs)
+            before_first_verification = None
         result = _execute(store, view, ctx, role, inputs, path)
         if not result.success:
             action = "unresolved" if mode == "dsh" else after_tool_failure(attempt)

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SESSIONS = ROOT / "data/dsh-sessions"
 CLI = ROOT / "node_modules/@deepseek-ai/dsh/lib/bin.js"
 LOCAL_NODE = ROOT / "tools/node-v24.22.3-win-x64/node.exe"
+MODEL_SETTINGS = {"provider": "deepseek-official", "model": "deepseek-flash", "maxTokens": 1200}
 TOOLS = {
     "requirement": [],
     "restaurant": ["search_restaurants", "analyze_reviews"],
@@ -141,8 +142,7 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
             timer.start()
             try:
                 rpc(process, 1, "initialize", {
-                    "cwd": str(root), "provider": "deepseek-official",
-                    "model": "deepseek-flash", "maxTokens": 1200,
+                    "cwd": str(root), **MODEL_SETTINGS,
                 }, events)
                 session = {"sessionId": session_id}
                 if resume:
