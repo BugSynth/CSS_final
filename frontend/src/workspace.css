@@ -39,3 +39,7 @@
 .recent { width:100%; text-align:left; justify-content:space-between; padding:12px 0; border-top:1px solid var(--line); }
 .recent small { display:block; color:var(--muted); }
 @media(max-width:600px){.local-history span {display:none;} .nav {gap:9px;} }
+.local .usage { margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: #faf6f2; }
+.local .usage summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.local .usage div { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.local .usage p { font-size: 13px; margin-top: 4px; }

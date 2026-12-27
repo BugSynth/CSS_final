@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendEvents, firstBucket, verified } from "./src/session.ts";
+import { appendEvents, firstBucket, verified, usageText } from "./src/session.ts";
 import { httpClient } from "./src/api.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
@@ -39,4 +39,9 @@ test("本地请求显式带策略、版本和角色上下文，409 保留冲突�
   assert.equal(calls[1][0],"/api/agents/restaurant/runs?mode=local&from_session=true");
   assert.equal(calls[2][0],"/api/runs/a%2Fb/evidence/s%2080");
   assert.equal(calls[3][1].request_version,2);
+});
+
+test("用量区分离线零值、未知和已计量的回复", () => {
+  const text = usageText({model_calls: 0, tool_calls: null, input_tokens: 56, output_tokens: 32});
+  assert.equal(text, "模型回复 0 · DSH 工具 未知 · 输入 / 输出 Token 56 / 32");
 });

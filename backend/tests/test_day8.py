@@ -10,7 +10,7 @@ from backend.app.main import create_app
 from backend.app.orchestration import local
 from backend.app.orchestration.store import SessionStore
 from backend.app.orchestration.usage import record
-from backend.app.schemas.api import LocalSession, RunUsage
+from backend.app.schemas.api import LocalSession, RunUsage, UserMessage
 from backend.app.schemas.contracts import TaskContext
 from experiments import runner
 
@@ -106,3 +106,35 @@ def test_retry_persisted_and_intervention_private(tmp_path):
         waiting = client.post("/api/sessions", json={"mode": "local", "message": "上海"}).json()
         assert waiting["status"] == "waiting" and len(waiting["usage"]["attempts"]) == 1
         assert client.get("/api/sessions/" + view.session_id).json()["usage"] == view.usage.model_dump()
+
+
+@pytest.mark.parametrize("strategy", ["dynamic", "fixed"])
+def test_a_reviewed_outcomes(tmp_path, strategy):
+    """Independent expectations for Day 8's three shops, including pre-sample exclusions."""
+    path = tmp_path / "snapshot.db"
+    runner.snapshot(path, PLAN)
+    store = SessionStore(tmp_path / "runs.db")
+    cases = {case["id"]: case for case in PLAN["cases"]}
+    assert cases["normal"]["initial"] == cases["budget"]["initial"]
+    assert cases["cross_store"]["replace"] == {
+        "shop": "s80", "original_review": 2, "foreign_review": 4, "foreign_owner": "s100"}
+    previous = None
+    for cap, expected, excluded in [(80, ["s80"], {"s100", "s130"}), (120, ["s100", "s80"], {"s130"})]:
+        body = (LocalSession(mode="local", strategy=strategy, message=cases["normal"]["initial"])
+                if previous is None else UserMessage(request_version=previous.request_version,
+                                                     message=cases["budget"]["reply"]))
+        view = local.run_session(store, body, previous, path=path, snapshot_id=PLAN["snapshot_id"])
+        assert view.request.max_avg_cost_cny == cap and view.request.target_avg_cost_cny is None
+        assert view.verification.verdict == "PASS"
+        rec = view.recommendation
+        assert [d.business_id for d in rec.ranking] == expected
+        assert not rec.pending
+        assert {d.business_id for d in rec.rejected} == excluded
+        assert all(d.constraints["max_avg_cost_cny"] == "FAIL" for d in rec.rejected)
+        for row in rec.ranking:
+            assert row.group_score == 100
+            assert {s.member_id: s.lower for s in row.scores} == {"甲": 100, "乙": 100}
+            cited = {e.review_id for e in view.insights.evidence
+                     if e.evidence_id in row.evidence_refs and e.review_id is not None}
+            assert cited == ({"s80": {2, 3}, "s100": {4, 5}}[row.business_id])
+        previous = view

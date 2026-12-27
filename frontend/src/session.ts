@@ -19,7 +19,27 @@ export type RunEvent = {
   status: string; disposition: string; task_id: string; result_ref: string | null;
 };
 type ReviewReport = { verdict: string; issues: {field: string; action: string; business_id?: string}[] };
+type Usage = {
+  elapsed_ms: number;
+  model_calls: number | null;
+  tool_calls: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+};
+export type RunUsage = Usage & {
+  attempts: (Usage & {task_id: string; role: string; attempt: number})[];
+};
+
+export function usageText(usage: Usage) {
+  return [
+    "模型回复 " + (usage.model_calls ?? "未知"),
+    "DSH 工具 " + (usage.tool_calls ?? "未知"),
+    "输入 / 输出 Token " + (usage.input_tokens ?? "未知") + " / " + (usage.output_tokens ?? "未知"),
+  ].join(" · ");
+}
+
 export type Session = {
+  usage?: RunUsage | null;
   session_id: string; run_id: string; request_version: number; snapshot_id: string;
   mode: string; strategy: Strategy; status: "running" | "waiting" | "completed" | "failed" | "cancelled";
   stop_reason: string | null; events: RunEvent[]; completed_tasks: string[]; invalidated_tasks: string[];

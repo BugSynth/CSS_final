@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { groups, httpClient, roles, titles, type Role } from "./api";
-import { appendEvents, buckets, context, firstBucket, verified, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { appendEvents, buckets, context, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -117,6 +117,15 @@ function Log({view}: {view:Session}) {
     <div className="user">{q.original_text}</div>
     <div className="runline"><span>需求 V{view.request_version} · {view.completed_tasks.length} 个任务</span><i/>
       <button onClick={()=>toggle(!trace)}><Workflow/>{trace?"对话视图":"执行轨迹"}</button></div>
+    {view.usage && <details className="usage">
+      <summary>本轮执行 {view.usage.attempts.length} 次 · 角色累计 {view.usage.elapsed_ms} ms</summary>
+      <p>{usageText(view.usage)}</p>
+      <small>本地模式不调用外部模型。单独运行不计入本轮。</small>
+      {view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
+        <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
+        <p>{usageText(a)}</p>
+      </div>)}
+    </details>}
     {view.reuse && <div className="diff">沿用 {view.reuse.reused_ids.length} 家分析 · 重新分析 {view.reuse.analyzed_ids.length} 家</div>}
     {trace ? <div className="timeline">
       <small>运行 {view.run_id} · 失效任务 {view.invalidated_tasks.length}</small>
