@@ -3,7 +3,7 @@
   "info": {
     "title": "多人聚餐联调 API",
     "description": "Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/api/health": {
@@ -684,6 +684,95 @@
           "sample_size"
         ],
         "title": "AspectEvidence"
+      },
+      "AttemptUsage": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "requirement",
+              "restaurant",
+              "recommendation",
+              "verification"
+            ],
+            "title": "Role"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Elapsed Ms"
+          },
+          "model_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Calls"
+          },
+          "tool_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Calls"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_id",
+          "attempt",
+          "role",
+          "elapsed_ms",
+          "model_calls",
+          "tool_calls",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "AttemptUsage"
       },
       "CandidateRestaurant": {
         "properties": {
@@ -1787,6 +1876,78 @@
         ],
         "title": "RunEvent"
       },
+      "RunUsage": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptUsage"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Elapsed Ms",
+            "default": 0
+          },
+          "model_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Calls",
+            "default": 0
+          },
+          "tool_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Calls",
+            "default": 0
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens",
+            "default": 0
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RunUsage"
+      },
       "SamplingManifest": {
         "properties": {
           "snapshot_id": {
@@ -1924,6 +2085,16 @@
             },
             "type": "array",
             "title": "Events"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "strategy": {
             "anyOf": [

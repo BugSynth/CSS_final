@@ -118,6 +118,12 @@ function render(view){
   el('#trace summary').textContent='执行记录（'+view.events.length+' 条）'
   const strategy=view.strategy==='fixed'?'固定轮询':'动态调度'
   add(trace,'p',strategy+'　运行 '+view.run_id+'　版本 '+view.request_version)
+  if(view.usage){
+    const u=view.usage, count=n=>n??'未知'
+    add(trace,'p','本轮执行 '+u.attempts.length+' 次（含重试）　模型回复 '+count(u.model_calls)+
+      '　DSH 工具调用 '+count(u.tool_calls)+'　输入 / 输出 Token '+count(u.input_tokens)+' / '+
+      count(u.output_tokens)+'　角色耗时合计 '+u.elapsed_ms+' ms')
+  }
   if(view.reuse)add(trace,'p','沿用运行 '+view.reuse.source_run_id+'　复用分析 '+view.reuse.reused_ids.length+' 家　重新分析 '+view.reuse.analyzed_ids.length+' 家')
   if(view.invalidated_tasks.length)add(trace,'p','失效任务 '+view.invalidated_tasks.join('、'))
   for(const report of view.repair_history||[]){

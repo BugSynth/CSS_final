@@ -68,7 +68,11 @@ def test_business_dsh(sample, monkeypatch):
     assert view["status"] == "completed", view["events"][-1]
     assert len(view["completed_tasks"]) == 4 and view["verification"]["verdict"] == "PASS"
     assert view["recommendation"]["ranking"][0]["group_score"] == 100
-    assert len(server.requests) == 8
+    usage = view["usage"]
+    assert [a["model_calls"] for a in usage["attempts"]] == [1, 3, 2, 2]
+    assert usage["model_calls"] == len(server.requests) == 8
+    assert (usage["tool_calls"], usage["input_tokens"], usage["output_tokens"]) == (4, 56, 32)
+    assert client.get("/api/sessions/" + view["session_id"]).json()["usage"] == usage
     assert "包间很安静" not in json.dumps(server.requests, ensure_ascii=False)
     assert "fixture-local" not in response.text
     calls = [e["action"] for e in view["events"] if e["trigger"] == "dsh/tool/call"]

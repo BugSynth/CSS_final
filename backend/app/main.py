@@ -78,7 +78,7 @@ def build_session(message: str, previous: SessionView | None = None) -> SessionV
 
 
 def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
-    api = FastAPI(title="多人聚餐联调 API", version="0.7.0",
+    api = FastAPI(title="多人聚餐联调 API", version="0.8.0",
                   description="Default: in-memory fixtures. mode=local uses the offline snapshot. mode=dsh requires ENABLE_DSH=1 and calls the model.")
     store = SessionStore(session_path)
     api.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
