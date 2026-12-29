@@ -1,0 +1,344 @@
+{
+  "snapshot_id": "synthetic-cn-v1",
+  "mode": "local",
+  "roles_exercised": [
+    "recommendation",
+    "restaurant"
+  ],
+  "roles_passing": [
+    "recommendation",
+    "restaurant"
+  ],
+  "system_roles": 4,
+  "model_calls": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cases": [
+    {
+      "case": "restaurant-80",
+      "role": "restaurant",
+      "action": "独立检索",
+      "context": {
+        "session_id": "offline",
+        "run_id": "restaurant",
+        "task_id": "restaurant-1",
+        "request_version": 1,
+        "attempt": 1,
+        "snapshot_id": "synthetic-cn-v1"
+      },
+      "request": {
+        "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+        "city": "上海",
+        "members": [
+          {
+            "member_id": "甲",
+            "preferences": {
+              "本帮菜": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          },
+          {
+            "member_id": "乙",
+            "preferences": {
+              "安静": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          }
+        ],
+        "target_avg_cost_cny": null,
+        "max_avg_cost_cny": 80.0,
+        "preference_conflicts": [],
+        "max_distance_m": null,
+        "origin": null,
+        "required_cuisines": [],
+        "changed_fields": [],
+        "pending_questions": []
+      },
+      "roles_executed": [
+        "restaurant"
+      ],
+      "expected": {
+        "selected": [
+          "s80"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "review_refs": [
+          [
+            "s80",
+            2
+          ],
+          [
+            "s80",
+            3
+          ]
+        ]
+      },
+      "actual": {
+        "selected": [
+          "s80"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "review_refs": [
+          [
+            "s80",
+            2
+          ],
+          [
+            "s80",
+            3
+          ]
+        ]
+      },
+      "passed": true
+    },
+    {
+      "case": "restaurant-120",
+      "role": "restaurant",
+      "action": "独立检索",
+      "context": {
+        "session_id": "offline",
+        "run_id": "restaurant",
+        "task_id": "restaurant-1",
+        "request_version": 1,
+        "attempt": 1,
+        "snapshot_id": "synthetic-cn-v1"
+      },
+      "request": {
+        "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多120元。",
+        "city": "上海",
+        "members": [
+          {
+            "member_id": "甲",
+            "preferences": {
+              "本帮菜": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          },
+          {
+            "member_id": "乙",
+            "preferences": {
+              "安静": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          }
+        ],
+        "target_avg_cost_cny": null,
+        "max_avg_cost_cny": 120.0,
+        "preference_conflicts": [],
+        "max_distance_m": null,
+        "origin": null,
+        "required_cuisines": [],
+        "changed_fields": [],
+        "pending_questions": []
+      },
+      "roles_executed": [
+        "restaurant"
+      ],
+      "expected": {
+        "selected": [
+          "s80",
+          "s100"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "review_refs": [
+          [
+            "s100",
+            4
+          ],
+          [
+            "s80",
+            2
+          ],
+          [
+            "s80",
+            3
+          ]
+        ]
+      },
+      "actual": {
+        "selected": [
+          "s80",
+          "s100"
+        ],
+        "pending": [
+          "s0"
+        ],
+        "review_refs": [
+          [
+            "s100",
+            4
+          ],
+          [
+            "s80",
+            2
+          ],
+          [
+            "s80",
+            3
+          ]
+        ]
+      },
+      "passed": true
+    },
+    {
+      "case": "recommendation-80",
+      "role": "recommendation",
+      "action": "依据当前洞察评分",
+      "context": {
+        "session_id": "offline",
+        "run_id": "recommendation",
+        "task_id": "recommendation-1",
+        "request_version": 1,
+        "attempt": 1,
+        "snapshot_id": "synthetic-cn-v1"
+      },
+      "request": {
+        "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+        "city": "上海",
+        "members": [
+          {
+            "member_id": "甲",
+            "preferences": {
+              "本帮菜": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          },
+          {
+            "member_id": "乙",
+            "preferences": {
+              "安静": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          }
+        ],
+        "target_avg_cost_cny": null,
+        "max_avg_cost_cny": 80.0,
+        "preference_conflicts": [],
+        "max_distance_m": null,
+        "origin": null,
+        "required_cuisines": [],
+        "changed_fields": [],
+        "pending_questions": []
+      },
+      "roles_executed": [
+        "recommendation"
+      ],
+      "expected": {
+        "ranking": [
+          [
+            "s80",
+            100,
+            [
+              "cuisine",
+              "price",
+              "r2",
+              "r3"
+            ]
+          ]
+        ],
+        "pending": [
+          "s0"
+        ],
+        "rejected": []
+      },
+      "actual": {
+        "ranking": [
+          [
+            "s80",
+            100.0,
+            [
+              "cuisine",
+              "price",
+              "r2",
+              "r3"
+            ]
+          ]
+        ],
+        "pending": [
+          "s0"
+        ],
+        "rejected": []
+      },
+      "passed": true,
+      "input_artifact": "backend/tests/fixtures/day1.json#/outputs/restaurant"
+    },
+    {
+      "case": "recommendation-70",
+      "role": "recommendation",
+      "action": "依据当前洞察评分",
+      "context": {
+        "session_id": "offline",
+        "run_id": "recommendation",
+        "task_id": "recommendation-1",
+        "request_version": 1,
+        "attempt": 1,
+        "snapshot_id": "synthetic-cn-v1"
+      },
+      "request": {
+        "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多70元。",
+        "city": "上海",
+        "members": [
+          {
+            "member_id": "甲",
+            "preferences": {
+              "本帮菜": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          },
+          {
+            "member_id": "乙",
+            "preferences": {
+              "安静": 1.0
+            },
+            "dislikes": [],
+            "restrictions": []
+          }
+        ],
+        "target_avg_cost_cny": null,
+        "max_avg_cost_cny": 70.0,
+        "preference_conflicts": [],
+        "max_distance_m": null,
+        "origin": null,
+        "required_cuisines": [],
+        "changed_fields": [],
+        "pending_questions": []
+      },
+      "roles_executed": [
+        "recommendation"
+      ],
+      "expected": {
+        "ranking": [],
+        "pending": [
+          "s0"
+        ],
+        "rejected": [
+          "s80"
+        ]
+      },
+      "actual": {
+        "ranking": [],
+        "pending": [
+          "s0"
+        ],
+        "rejected": [
+          "s80"
+        ]
+      },
+      "passed": true,
+      "input_artifact": "backend/tests/fixtures/day1.json#/outputs/restaurant"
+    }
+  ]
+}

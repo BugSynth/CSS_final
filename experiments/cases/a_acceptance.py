@@ -198,10 +198,77 @@ def run_case(name, path, data, budget=None):
     return report | {"passed": not report["failure"] if budget is None else None}
 
 
+# These expectations are derived from the fixture's prices and review ownership.
+# Keep the changed input for each role separate from the main strategy experiment.
+INDEPENDENT_EXPECTED = (
+    ("restaurant-80", "restaurant", None, {
+        "selected": ["s80"], "pending": ["s0"], "review_refs": [["s80", 2], ["s80", 3]],
+    }),
+    ("restaurant-120", "restaurant", 120, {
+        "selected": ["s80", "s100"], "pending": ["s0"],
+        "review_refs": [["s100", 4], ["s80", 2], ["s80", 3]],
+    }),
+    ("recommendation-80", "recommendation", None, {
+        "ranking": [["s80", 100, ["cuisine", "price", "r2", "r3"]]],
+        "pending": ["s0"], "rejected": [],
+    }),
+    ("recommendation-70", "recommendation", 70, {
+        "ranking": [], "pending": ["s0"], "rejected": ["s80"],
+    }),
+)
+
+
+def independent_report(path, data):
+    cases = []
+    for case_id, role, budget, expected in INDEPENDENT_EXPECTED:
+        result = run_case(role, path, data, budget)
+        events = result["events"]
+        event = events[0]
+        output = event["result"]
+        artifact = output["data"]
+        actual = None
+        if output["success"] and artifact is not None:
+            if role == "restaurant":
+                actual = {
+                    "selected": artifact["sampling_manifest"]["selected_ids"],
+                    "pending": artifact["pending_ids"],
+                    "review_refs": sorted([e["business_id"], e["review_id"]]
+                                          for e in artifact["evidence"] if e["review_id"] is not None),
+                }
+            else:
+                actual = {
+                    "ranking": [[r["business_id"], r["group_score"], sorted(r["evidence_refs"])]
+                                for r in artifact["ranking"]],
+                    "pending": [r["business_id"] for r in artifact["pending"]],
+                    "rejected": [r["business_id"] for r in artifact["rejected"]],
+                }
+        roles_executed = [e["action"] for e in events]
+        passed = roles_executed == [role] and actual == expected and result["passed"] is not False
+        case = {
+            "case": case_id, "role": role, "action": event["trigger"],
+            "context": event["context"], "request": event["request"], "roles_executed": roles_executed,
+            "expected": expected, "actual": actual, "passed": passed,
+        }
+        if role == "recommendation":
+            case["input_artifact"] = "backend/tests/fixtures/day1.json#/outputs/restaurant"
+        if not passed:
+            case["failure"] = result.get("failure") or output["errors"] or "产物或执行角色与预期不符"
+        cases.append(case)
+    exercised = {case["role"] for case in cases}
+    passing = {role for role in exercised if all(c["passed"] for c in cases if c["role"] == role)}
+    return {
+        "snapshot_id": data["snapshot_id"], "mode": "local",
+        "roles_exercised": sorted(exercised), "roles_passing": sorted(passing),
+        "system_roles": 4, "model_calls": 0, "input_tokens": 0, "output_tokens": 0,
+        "cases": cases,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("case", choices=["all", *CRITERIA], default="all", nargs="?")
+    parser.add_argument("case", choices=["all", "independent", *CRITERIA], default="all", nargs="?")
     parser.add_argument("--budget", type=float)
+    parser.add_argument("--output", type=Path, help="Write the JSON report to this path.")
     args = parser.parse_args()
     if args.budget is not None and args.case not in ("restaurant", "recommendation"):
         parser.error("--budget is for single-role checks only")
@@ -209,12 +276,17 @@ def main():
     with TemporaryDirectory() as folder:
         path = Path(folder) / "demo.sqlite3"
         snapshot(path, data)
-        results = [run_case(k, path, data, args.budget)
-                   for k in (CRITERIA if args.case == "all" else [args.case])]
-    out = ROOT / "experiments/results/raw"
-    out.mkdir(parents=True, exist_ok=True)
-    target = out / (args.case + (f"-{args.budget}" if args.budget else "") + ".json")
-    target.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf8")
+        if args.case == "independent":
+            report = independent_report(path, data)
+            results = report["cases"]
+        else:
+            results = [run_case(k, path, data, args.budget)
+                       for k in (CRITERIA if args.case == "all" else [args.case])]
+            report = results
+    target = args.output or ROOT / "experiments/results/raw" / (
+        args.case + (f"-{args.budget}" if args.budget is not None else "") + ".json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     print(target)
     for case in results:
         print(case["case"], {True: "PASS", False: "FAIL", None: "MANUAL"}[case["passed"]])
