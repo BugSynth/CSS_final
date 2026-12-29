@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
-import { groups, httpClient, roles, titles, type Role } from "./api";
+import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
+import { groups, httpClient, roles, titles, type Role } from "./client";
 import { appendEvents, buckets, context, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
@@ -26,102 +26,156 @@ function recentSessions(): Recent[] {
   catch { return []; }
 }
 const pageSize = 6;
+const bucketIcons = {ranking: CircleCheck, pending: CircleHelp, rejected: CircleMinus};
 
 function Dialog({title, close, children}: {title:string; close:()=>void; children:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog className="local-dialog" ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current) close()}}>
-    <div className="inside"><div className="heading"><h2>{title}</h2><button aria-label="关闭" onClick={close}><X/></button></div>
+  return <dialog className="local-dialog" ref={ref} aria-labelledby={titleId} onCancel={close} onClick={e=>{if(e.target===ref.current) close()}}>
+    <div className="inside"><div className="heading"><h2 id={titleId}>{title}</h2><button aria-label="关闭" onClick={close}><X/></button></div>
     {children}</div>
   </dialog>;
 }
 
-function Evidence({view, row, shop, close}: {view:Session; row:Decision; shop?:Shop; close:()=>void}) {
-  const [detail,setDetail] = useState<Detail>();
-  const [error,setError] = useState("");
-  const sampled = view.insights?.candidates.some(s=>s.business_id===row.business_id);
-  useEffect(()=>{
-    if (!sampled) return;
-    let active = true;
-    api.evidence(view.run_id, row.business_id).then((d:Detail)=>{
-      if(d.run_id!==view.run_id || d.business.business_id!==row.business_id || d.snapshot_id!==view.snapshot_id)
+function Evidence({view, row, shop, sampled, cache, close}: {
+  view: Session; row: Decision; shop?: Shop; sampled: boolean; cache: Map<string, Detail>; close: () => void;
+}) {
+  const [detail, setDetail] = useState(() => cache.get(row.business_id));
+  const [error, setError] = useState("");
+  const [expanded, expand] = useState(false);
+  const cited = detail?.reviews.filter(r => r.cited) ?? [];
+  const remaining = (detail?.reviews.length ?? 0) - cited.length;
+  const {run_id, snapshot_id} = view;
+  const {business_id} = row;
+
+  useEffect(() => {
+    if (!sampled || cache.has(business_id)) return;
+    const request = new AbortController();
+    api.evidence(run_id, business_id, request.signal).then((data: Detail) => {
+      if (request.signal.aborted) return;
+      if (data.run_id !== run_id || data.business.business_id !== business_id || data.snapshot_id !== snapshot_id)
         throw Error("证据与门店或快照不一致");
-      if(active) setDetail(d);
-    }).catch(e=>{if(active) setError(failure(e))});
-    return ()=>{active=false};
-  }, [view.run_id, view.snapshot_id, row.business_id, sampled]);
+      // The cache belongs to one run. Keep at most 24 evidence responses.
+      if (cache.size >= 24) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+      cache.set(business_id, data);
+      setDetail(data);
+    }).catch(e => { if (!request.signal.aborted) setError(failure(e)); });
+    return () => request.abort();
+  }, [run_id, snapshot_id, business_id, sampled, cache]);
+
+  function review(r: Detail["reviews"][number]) {
+    return <blockquote key={r.review_id}>{r.excerpt}<small>{r.cited ? "评分引用" : "抽样未引用"} · 评论 {r.review_id}</small></blockquote>;
+  }
+
   return <Dialog title={shop?.name || row.business_id} close={close}>
-    <p>{shop?.cuisine} · {price(shop)} · 门店 {row.business_id}</p>
-    <p>{row.reason}</p>
-    {row.scores.map(s=><div className="member-line" key={s.member_id}>
-      <strong>{s.member_id}</strong>　匹配 {score(s.lower)}–{score(s.upper)} 分　证据覆盖 {Math.round(s.coverage*100)}%
-      <progress value={s.lower} max={100}/>
-    </div>)}
-    {row.scores.length>0 && <p>群体分取成员下界均值与最低值各一半。待核实分数只表示偏好匹配。</p>}
+    <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
+      <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
+    <p className="decision-reason">{row.reason}</p>
+    {row.scores.length > 0 && <section className="member-scores">
+      <h3>成员匹配度</h3>
+      {row.scores.map(s => <div className="member-line" key={s.member_id}>
+        <strong>{s.member_id}</strong><span>{score(s.lower)}–{score(s.upper)} 分</span>
+        <progress aria-label={s.member_id + " 的匹配分下界"} value={s.lower} max={100}/>
+        <small>证据覆盖 {Math.round(s.coverage * 100)}%</small>
+      </div>)}
+      <p>群体分取成员下界均值与最低值各一半。待核实分数只表示偏好匹配。</p>
+    </section>}
     <h3>评论依据</h3>
     {!sampled ? <p>该店在硬约束检查阶段已分流，未抽取评论。</p> : error ? <p role="alert">{error}</p> :
-      !detail ? <p>正在回查原始快照…</p> : <>
-        <p>已引用 {detail.reviews.filter(r=>r.cited).length} 条，共抽样 {detail.reviews.length} 条</p>
-        {detail.reviews.map(r=><blockquote key={r.review_id}>{r.excerpt}<small>{r.cited?"评分引用":"抽样未引用"} · 评论 {r.review_id}</small></blockquote>)}
+      !detail ? <p role="status">正在回查原始快照…</p> : <>
+        <p>已引用 {cited.length} 条，共抽样 {detail.reviews.length} 条</p>
+        {cited.map(review)}
+        {remaining > 0 && <details onToggle={e => expand(e.currentTarget.open)}>
+          <summary>查看未引用的抽样评论（{remaining}）</summary>
+          {expanded && detail.reviews.filter(r => !r.cited).map(review)}
+        </details>}
       </>}
-    <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot:view.snapshot_id,run:view.run_id,
-      constraints:row.constraints, evidence:row.evidence_refs,tasks:detail?.task_ids},null,2)}</pre></details>
+    <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot: snapshot_id, run: run_id,
+      constraints: row.constraints, evidence: row.evidence_refs, tasks: detail?.task_ids}, null, 2)}</pre></details>
   </Dialog>;
 }
 
-function Results({view}: {view:Session}) {
+const Results = memo(function Results({view}: {view:Session}) {
   const rec = verified(view);
   const [tab,setTab] = useState<Bucket>(()=>firstBucket(rec));
   const [page,setPage] = useState(0);
   const [selected,select] = useState<Decision>();
+  const cache = useRef(new Map<string, Detail>());
+  const candidates = view.insights?.candidates;
+  const filtered = view.insights?.filtered;
+  const shops = useMemo(() => {
+    const index = new Map<string, {shop: Shop; sampled: boolean}>();
+    for (const shop of candidates ?? []) index.set(shop.business_id, {shop, sampled: true});
+    for (const shop of filtered ?? []) {
+      if (!index.has(shop.business_id)) index.set(shop.business_id, {shop, sampled: false});
+    }
+    return index;
+  }, [candidates, filtered]);
   if (!rec) return <div className="empty">{view.status==="waiting"?"补充信息后再检索餐厅。":"暂无通过核验的结果。"}</div>;
-  const shops = new Map([...(view.insights?.candidates ?? []), ...(view.insights?.filtered ?? [])].map(s=>[s.business_id,s]));
   const rows = rec[tab], pages = Math.ceil(rows.length/pageSize);
   return <>
     {view.request.preference_conflicts.length>0 && <div className="diff"><strong>偏好冲突</strong><p>{view.request.preference_conflicts.join("；")}</p>
       {rec.ranking[0] && <p>首选取舍 · {rec.ranking[0].scores.map(s=>s.member_id+" "+score(s.lower)+" 分").join("，")}</p>}</div>}
     {!rec.ranking.length && !!rec.pending.length && <div className="diff">暂无正式推荐。请逐店核实下列事项，待核实餐厅尚未确认符合全部要求。</div>}
-    <div className="tabs">{buckets.map((key,i)=><button key={key} className={tab===key?"active":""}
-      onClick={()=>{setTab(key);setPage(0)}}>{groups[i]}<span>{rec[key].length}</span></button>)}</div>
-    {rows.slice(page*pageSize,(page+1)*pageSize).map((d,i)=>{
-      const shop=shops.get(d.business_id);
-      return <button key={d.business_id} className="card" onClick={()=>select(d)}>
-        <span className="place">{String(page*pageSize+i+1).padStart(2,"0")}</span>
-        <div className="info"><div className="row"><h3>{shop?.name || d.business_id}</h3>
-          {d.group_score!=null && <div className="score">{score(d.group_score)}<label>偏好分</label></div>}</div>
-          <div className="meta">{shop?.cuisine}<em/>{price(shop)}<em/>#{d.business_id}</div>
-          <p className={tab==="ranking"?"clip":""}>{d.reason}</p>
-          <div className="detail"><BookOpen/>查看依据<ChevronRight/></div>
-        </div></button>;
-    })}
+    <div className="tabs" role="group" aria-label="结果分类">{buckets.map((key, i) => {
+      const Icon = bucketIcons[key];
+      return <button key={key} data-bucket={key} className={tab === key ? "active" : ""} aria-pressed={tab === key}
+        onClick={() => { setTab(key); setPage(0); }}>
+        <Icon/><span className="tab-label">{groups[i]}</span><span className="count">{rec[key].length}</span>
+      </button>;
+    })}</div>
+    <div className="result-list" data-bucket={tab}>
+      {rows.slice(page * pageSize, (page + 1) * pageSize).map((d, i) => {
+        const shop = shops.get(d.business_id)?.shop;
+        const Icon = bucketIcons[tab];
+        return <button key={d.business_id} type="button" className="card" onClick={() => select(d)}>
+          <span className="place" aria-hidden="true">{tab === "ranking" ? page * pageSize + i + 1 : <Icon/>}</span>
+          <span className="info">
+            <span className="row">
+              <strong className="shop-name">{shop?.name || d.business_id}</strong>
+              {d.group_score != null && <span className="score">{score(d.group_score)}<small>偏好分</small></span>}
+            </span>
+            <span className="meta">{shop?.cuisine && <span>{shop.cuisine}</span>}<span><Wallet/>{price(shop)}</span></span>
+            <span className="reason">{d.reason}</span>
+            <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : tab === "pending" ? "查看待确认事项" : "查看排除原因"}<ChevronRight/></span>
+          </span>
+        </button>;
+      })}
+    </div>
     {!rows.length && <div className="empty">本组暂无餐厅</div>}
     {pages>1 && <div className="pager"><button className="faint" disabled={!page} onClick={()=>setPage(page-1)}>上一页</button>
       <label>第 <input aria-label="结果页码" key={page} type="number" defaultValue={page+1} min={1} max={pages}
         onKeyDown={e=>{if(e.key==="Enter" && e.currentTarget.validity.valid && e.currentTarget.value) setPage(+e.currentTarget.value-1)}}/> / {pages} 页</label>
       <button className="faint" disabled={page+1>=pages} onClick={()=>setPage(page+1)}>下一页</button></div>}
-    {selected && <Evidence view={view} row={selected} shop={shops.get(selected.business_id)} close={()=>select(undefined)}/>}
+    {selected && <Evidence key={selected.business_id} view={view} row={selected} shop={shops.get(selected.business_id)?.shop}
+      sampled={shops.get(selected.business_id)?.sampled ?? false} cache={cache.current} close={()=>select(undefined)}/>}
   </>;
-}
+});
 
-function Log({view}: {view:Session}) {
+const Log = memo(function Log({view}: {view:Session}) {
   const [trace,toggle]=useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
   const q=view.request, rec=verified(view);
   const lines=[
     q.members.map(m=>m.member_id+" · "+[...Object.entries(m.preferences).filter(([,w])=>w>0).map(([p,w])=>p+" ×"+w),
       ...m.dislikes.map(d=>"不喜欢"+d), ...m.restrictions].join("、").trim().replace(/^$/, "无个人偏好")).join("；") || "尚需确认成员",
     "抽样 "+(view.insights?.candidates.length??0)+" 家，收集 "+(view.insights?.evidence.length??0)+" 条证据引用。",
     rec ? "正式推荐 "+rec.ranking.length+" 家，待核实 "+rec.pending.length+" 家，淘汰 "+rec.rejected.length+" 家。" : "暂无已核验的推荐。",
-    view.verification?.verdict==="PASS"?"已通过独立核验。":"核验未通过。",
+    view.verification?.verdict==="PASS" ? "已通过独立核验。" : view.verification ? "核验未通过。" : "本轮尚未核验。",
   ];
   return <>
     <div className="user">{q.original_text}</div>
     <div className="runline"><span>需求 V{view.request_version} · {view.completed_tasks.length} 个任务</span><i/>
-      <button onClick={()=>toggle(!trace)}><Workflow/>{trace?"对话视图":"执行轨迹"}</button></div>
-    {view.usage && <details className="usage">
+      <button type="button" className="faint" aria-pressed={trace} onClick={()=>toggle(!trace)}><Workflow/>{trace?"对话视图":"执行轨迹"}</button></div>
+    {view.usage && <details className="usage" onToggle={e => setUsageOpen(e.currentTarget.open)}>
       <summary>本轮执行 {view.usage.attempts.length} 次 · 角色累计 {view.usage.elapsed_ms} ms</summary>
       <p>{usageText(view.usage)}</p>
       <small>本地模式不调用外部模型。单独运行不计入本轮。</small>
-      {view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
+      {usageOpen && view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
         <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
         <p>{usageText(a)}</p>
       </div>)}
@@ -135,7 +189,7 @@ function Log({view}: {view:Session}) {
       const i=roles.indexOf(e.sender as Role), Icon=icons[i];
       if (i<0 || !e.result_ref || e.trigger==="single_agent") return null;
       return <article className={"event "+colors[i]} key={e.event_id}><div className="avatar"><Icon/></div>
-        <div><strong>{titles[i]}</strong><small>Agent 0{i+1}</small>
+        <div><strong>{titles[i]}</strong>
           <p>{e.disposition==="rejected"?"未通过，退回 "+label(e.action):view.invalidated_tasks.includes(e.task_id)?"该次结果已撤回。":lines[i]}</p></div>
       </article>;
     })}
@@ -144,7 +198,7 @@ function Log({view}: {view:Session}) {
     {q.pending_questions.map(question=><div className="diff" key={question}><b>请补充</b>　{question}</div>)}
     {view.status==="failed" && <p role="alert">执行失败 · {view.stop_reason}</p>}
   </>;
-}
+});
 
 export function Workspace() {
   const [view,setView]=useState<Session>();
@@ -157,6 +211,7 @@ export function Workspace() {
   const [recent,setRecent]=useState(recentSessions);
   const [output,show]=useState("");
   const ticket=useRef(0);
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   async function load(task:()=>Promise<Session>, clear=false) {
     const id=++ticket.current;
@@ -216,8 +271,17 @@ export function Workspace() {
     finally{if(id===ticket.current) setBusy(false)}
   }
   const q=view?.request;
+  const rec = view ? verified(view) : null;
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const msg = text.trim();
+    if (!busy && msg) {
+      void load(() => view ? api.update(view.session_id, msg, view.request_version) : api.create(msg, strategy), true);
+    }
+  }
+
   return <>
-    <header><div className="wrap nav">
+    <header className="workspace-header"><div className="wrap nav">
       <div className="brand"><b><Soup/></b>合席</div><span className="sub">多人聚餐助手</span>
       <a className="link" href="?demo">模拟演示</a>
       {recent.length>0 && <button className="local-history" aria-label="最近会话" disabled={busy}
@@ -225,51 +289,96 @@ export function Workspace() {
       <button className="primary" onClick={reset}><Plus/>新建聚餐</button>
     </div></header>
     <main className="wrap local">
-      <section className="hero"><div className="over"><span/>本地快照 <em>/</em> {names[strategy]}</div>
-        <h1>{q?.city || "朋友聚餐"}<span> · </span>{q?.members.length ? q.members.length+" 人同行":"一起选餐厅"}</h1>
-        {q ? <div className="chips">{[
-          q.target_avg_cost_cny && "期望 ¥"+q.target_avg_cost_cny,
-          q.max_avg_cost_cny && "上限 ¥"+q.max_avg_cost_cny,
-          ...q.required_cuisines, "人均历史价格"
-        ].filter(Boolean).map(s=><span key={s}>{s}</span>)}</div> :
-        <p>支持上海、北京、成都 · 2003–2012 年大众点评历史数据</p>}
-        <img src="/scene.svg" alt=""/>
-      </section>
-      <div className="grid"><section className="panel left">
-        <div className="heading"><h2><MessagesSquare/>协作对话</h2>
-          {view && <button className="faint" disabled={busy} onClick={()=>{show("");open(true)}}><Code2/>单独运行</button>}
-        </div>
-        <div className="chat" aria-live="polite">
-          {view ? <Log key={view.run_id} view={view}/> : <>
-            <h3>这次想怎么吃？</h3><p>告诉我城市、人数、预算和每个人的偏好。可以先选一个例子，再修改或发送。</p>
-            <div className="roles">{(["dynamic","fixed"] as const).map(s=><button key={s} disabled={busy}
-              className={strategy===s?"primary":""} onClick={()=>setStrategy(s)}>{names[s]}</button>)}</div>
-            {examples.map(([name,msg])=><button className="sample" disabled={busy} key={name} onClick={()=>write(msg)}>
-              <div><strong>{name}</strong><p>{msg}</p></div><ChevronRight/></button>)}
-          </>}
-        </div>
-        <div className="send">
-          {busy && <p role="status">正在处理本地请求…</p>}
-          {error && <p role="alert">{error}</p>}
-          {(view || error) && <button className="refresh" disabled={busy} onClick={()=>{
-            const key=view?.session_id || sessionStorage.getItem(saved);
-            if(key) void load(()=>api.session(key)); else warn("");
-          }}><RefreshCw/>{view || sessionStorage.getItem(saved)?"刷新会话":"重新编辑"}</button>}
-          <form onSubmit={e=>{e.preventDefault();const msg=text.trim();
-            if(!busy && msg) void load(()=>view ? api.update(view.session_id,msg,view.request_version) : api.create(msg,strategy),true)}}>
-            <input aria-label="聚餐需求" disabled={busy} value={text} onChange={e=>write(e.target.value)}
-              placeholder={view?"补充需求，如「人均上限调整到120元」":"输入聚餐需求，或选择上方例子"}/>
-            <button className="primary" aria-label="发送" disabled={busy || !text.trim()}><ArrowUp/></button>
-          </form>
+      <section className="hero workspace-hero">
+        <div className="hero-copy">
+          <div className="over"><span/>本地历史快照<em>/</em>{names[strategy]}</div>
+          <h1>{q?.city && q.members.length ? q.city + " · " + q.members.length + " 人聚餐" : "这顿饭，一起选"}</h1>
+          {q ? <div className="chips">
+            {q.city && <span><MapPin/>{q.city}</span>}
+            {q.target_avg_cost_cny != null && <span>期望 ¥{q.target_avg_cost_cny} / 人</span>}
+            {q.max_avg_cost_cny != null && <span>上限 ¥{q.max_avg_cost_cny} / 人</span>}
+            {[...new Set(q.required_cuisines)].map(cuisine => <span key={cuisine}>{cuisine}</span>)}
+          </div> : <p>把大家的口味、预算和忌口放在一起。<br className="mobile-break"/>从北京、上海、成都的餐厅里找选择。</p>}
         </div>
       </section>
-      <section className="right"><div className="heading"><h2><Sparkles/>推荐结果</h2>
-        <span className="status">{busy?"处理中":view?statuses[view.status]:"等待需求"}</span></div>
-        {busy ? <div className="empty">正在读取快照与核验结果…</div> : view ? <Results key={view.run_id} view={view}/> :
-         <div className="panel intro"><History/><h3>从一条聚餐需求开始</h3>
-           <p>四个角色会依次解析需求、检索餐厅、计算成员匹配度并核验证据。这里将展示正式推荐、待核实和已排除的餐厅。</p></div>}
-        <footer>历史快照仅供课程研究 · 价格与营业信息需另行确认</footer>
-      </section></div>
+      <div className="grid">
+        <section className="panel left" aria-labelledby="collaboration-title">
+          <div className="heading">
+            <h2 id="collaboration-title"><MessagesSquare/>协作工作台</h2>
+            {view && <div className="panel-actions">
+              <button className="faint icon-button" aria-label="刷新会话" title="刷新会话" disabled={busy}
+                onClick={() => void load(() => api.session(view.session_id))}><RefreshCw/></button>
+              <button className="faint" disabled={busy} onClick={() => { show(""); open(true); }}><Code2/>单独运行</button>
+            </div>}
+          </div>
+          <div className={view ? "chat has-run" : "chat"}>
+            {view ? <Log key={view.run_id} view={view}/> : <>
+              <fieldset className="strategy">
+                <legend>调度策略</legend>
+                <div>
+                  {(["dynamic", "fixed"] as const).map(s => <label key={s}>
+                    <input type="radio" name="strategy" value={s} checked={strategy === s} disabled={busy}
+                      onChange={() => setStrategy(s)}/><span>{names[s]}</span>
+                  </label>)}
+                </div>
+              </fieldset>
+              <h3 className="sample-title">试试这些需求</h3>
+              <div className="samples">
+                {examples.map(([name, msg], i) => {
+                  const Icon = [Users, MessagesSquare, ShieldCheck][i];
+                  return <button className="sample" disabled={busy} key={name} onClick={() => {
+                    write(msg);
+                    composer.current?.focus();
+                  }}><span className="sample-icon"><Icon/></span>
+                    <span><strong>{name}</strong><small>{msg}</small></span><ChevronRight/></button>;
+                })}
+              </div>
+            </>}
+          </div>
+          <div className="send">
+            <form onSubmit={submit}>
+              <textarea ref={composer} aria-label="聚餐需求" rows={2} disabled={busy} value={text} onChange={e => write(e.target.value)}
+                placeholder={view ? "补充需求，例如人均上限调整到 120 元" : "输入城市、人数、预算和每个人的偏好"}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) e.currentTarget.form?.requestSubmit();
+                }}/>
+              <button className="primary" aria-label="发送" disabled={busy || !text.trim()}><ArrowUp/><span>发送</span></button>
+            </form>
+            {busy && <p role="status">正在处理本地请求…</p>}
+            {error && <p role="alert">{error}</p>}
+            {error && !view && sessionStorage.getItem(saved) && <button className="refresh" disabled={busy}
+              onClick={() => {
+                const key = sessionStorage.getItem(saved);
+                if (key) void load(() => api.session(key));
+              }}><RefreshCw/>重试加载会话</button>}
+            {rec && <a className="jump-results" href="#recommendations">查看本轮结果<ChevronRight/></a>}
+          </div>
+        </section>
+        <section className="right" id="recommendations" tabIndex={-1} aria-labelledby="results-title">
+          <div className="heading">
+            <h2 id="results-title"><Sparkles/>推荐结果</h2>
+            <span className="status" data-state={busy ? "running" : view?.status ?? "idle"}>
+              {busy ? "处理中" : view ? statuses[view.status] : "等待需求"}
+            </span>
+          </div>
+          {view ? <>
+            {busy && rec && <p className="updating" role="status">正在处理请求，当前显示上次核验结果。</p>}
+            <Results key={view.run_id} view={view}/>
+          </> : busy ? <div className="empty">正在读取快照与核验结果…</div> :
+            <div className="panel intro">
+              <div className="intro-icon"><ListChecks/></div>
+              <h3>提交需求后查看推荐</h3>
+              <p>按成员查看匹配分，打开餐厅即可核对评论和待确认事项。</p>
+              <div className="intro-groups">
+                {buckets.map((key, i) => {
+                  const Icon = bucketIcons[key];
+                  return <span key={key} data-bucket={key}><Icon/>{groups[i]}</span>;
+                })}
+              </div>
+            </div>}
+          <footer>历史快照仅供课程研究 · 价格与营业信息需另行确认</footer>
+        </section>
+      </div>
     </main>
     {history && <Dialog title="最近会话" close={()=>showHistory(false)}>
       <p>保留当前标签页最近 10 次聚餐，打开时读取最新版本。</p>

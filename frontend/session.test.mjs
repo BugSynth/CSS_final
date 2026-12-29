@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { appendEvents, firstBucket, verified, usageText } from "./src/session.ts";
-import { httpClient } from "./src/api.ts";
+import { httpClient } from "./src/client.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
 const next = {...prior,event_id:"e2",seq:2};
