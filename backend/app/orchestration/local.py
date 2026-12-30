@@ -75,6 +75,10 @@ def trace_events(ctx, role, trace):
     tool = None
     for item in trace:
         kind = item["type"]
+        if kind in ("summary/missing", "turn/failed"):
+            code = str(ModelError(item.get("code", "model_unavailable")))
+            yield event(ctx, role, "scheduler", "dsh/" + kind, code, "failed", "rejected")
+            continue
         if kind not in ("request/header", "tool/call", "tool/result", "turn/end"):
             continue
         if kind == "tool/call":
@@ -112,8 +116,7 @@ def _execute(store, view, ctx, role, inputs, path):
         return _failure(ctx, role, "invalid_tool_result")
     finally:
         record(view.usage, ctx, role, view.mode, trace, start_ns)
-        for item in trace_events(ctx, role, trace):
-            store.append(view, item)
+        store.append_many(view, trace_events(ctx, role, trace))
 
 
 def _invalidate(view, roles):
@@ -207,6 +210,8 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         item.seq = seq
     view.events = events
     store.start(view)
+    # Only the verifier sees the candidate draft. Readers see the last committed state.
+    draft = None
     count, attempt = 1, 1
     trigger = "insights_reused" if view.insights else "request_ready"
     attempted = set()
@@ -222,7 +227,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         ctx.attempt = attempt
         store.append(view, event(ctx, "scheduler", role, trigger, "dispatch", "running", "accepted"))
         inputs = (requirement_input() if role == "requirement" else ScheduledInput(
-            context=ctx, request=view.request, insights=view.insights, recommendation=view.recommendation))
+            context=ctx, request=view.request, insights=view.insights, recommendation=draft))
         if role == "restaurant":
             inputs._search = SessionSearch(view.request, ctx.snapshot_id, path, cache=cache)
         if role == "verification" and before_first_verification is not None:
@@ -245,14 +250,27 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
             view.status, view.stop_reason = "failed", "requirement_drift"
             store.append(view, event(ctx, role, "user", trigger, "stop", "failed", "rejected"))
             break
-        setattr(view, OUTPUTS[role], result.data)
+        if role == "verification" and (
+                not view.snapshot_revision or view.snapshot_revision != snapshot_revision(path)):
+            view.status, view.stop_reason = "failed", "snapshot_changed"
+            view.verification = None
+            _invalidate(view, ("restaurant", "recommendation"))
+            view.insights = None
+            store.append(view, event(ctx, role, "user", "snapshot_changed", "stop", "failed", "rejected"))
+            break
+        if role == "recommendation":
+            draft = result.data
+        else:
+            setattr(view, OUTPUTS[role], result.data)
         view.completed_tasks.append(ctx.task_id)
         rejected = False
         if role == "verification":
             if result.data.verdict != "PASS":
+                draft = None
                 rejected = True
                 action, cache = _repair(view, result.data, attempted)
             else:
+                view.recommendation = draft
                 followup = question(view.request, view.insights, view.recommendation)
                 if followup:
                     view.request.pending_questions = [followup]

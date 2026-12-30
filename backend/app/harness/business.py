@@ -86,24 +86,78 @@ def bridge(turn):
             thread.join()
 
 
+def verified_receipt(turn, events, code=None):
+    """Bind the DSH receipt to the exact local verification, even when its prose reply is lost."""
+    if turn.role != "verification" or turn.called != ["verify_recommendation"]:
+        return False
+    if not turn.output or not turn.output.success or turn.output.agent_name != "verification":
+        return False
+    if code not in {None, "model_turn_incomplete", "model_timeout", "model_process_closed",
+                    "model_service_error", "model_rate_limited", "model_request_rejected"}:
+        return False
+    try:
+        stages = [e for e in events if e["type"].startswith("tool/")
+                  or e["type"] in ("request/header", "turn/end")]
+        kinds = [e["type"] for e in stages]
+        expected_stages = ["request/header", "tool/call", "tool/result"]
+        if kinds == expected_stages:
+            if code not in {"model_timeout", "model_process_closed"}:
+                return False
+        elif kinds == expected_stages + ["turn/end"]:
+            end = stages[-1]["data"]
+            expected_end = "completed" if code is None else "error"
+            if end["reason"]["kind"] != expected_end or end["turn"] != stages[1]["data"]["turn"]:
+                return False
+        else:
+            return False
+        header, call, receipt = (e["data"] for e in stages[:3])
+        message = receipt["message"]
+        if ([t["name"] for t in header["header"]["tools"]] != turn.tools
+                or call["name"] != "verify_recommendation" or not call["callId"]
+                or json.loads(call["arguments"]) != {} or message["role"] != "tool"
+                or message["toolCallId"] != call["callId"] or message["isError"] is not False
+                or call["turn"] != receipt["turn"] or call["step"] != receipt["step"]):
+            return False
+        report = turn.output.data
+        expected = {"verdict": report.verdict, "issues": len(report.issues)}
+        blocks = message["content"]
+        return (len(blocks) == 1 and blocks[0]["type"] == "text"
+                and json.loads(blocks[0]["text"]) == expected)
+    except (KeyError, ValueError, TypeError, AttributeError, IndexError):
+        return False
+
+
 def run_business(role, body, path, dispatch, trace):
     turn = BusinessTurn(role, body, path, dispatch)
     prompt = ("请依次逐个调用以下无参数工具，每个只调用一次，不要并行：" + "、".join(turn.tools)
               + "。输入已由调度器绑定。工具失败请停止。完成后简短概述工具结果，不添加事实。")
+    received = []
     try:
         with bridge(turn) as env:
-            _, events = dsh.run_agent(role, prompt, plugin=PLUGIN, business_env=env)
-    except TimeoutError:
-        raise ModelError("model_timeout") from None
-    except (OSError, RuntimeError, ValueError):
-        raise ModelError("model_unavailable") from None
+            _, events = dsh.run_agent(role, prompt, plugin=PLUGIN, business_env=env, events_out=received)
+    except (OSError, RuntimeError, ValueError) as exc:
+        code = "model_timeout" if isinstance(exc, TimeoutError) else "model_unavailable"
+        if isinstance(exc, dsh.HarnessError):
+            code = str(ModelError(str(exc)))
+        recovered = verified_receipt(turn, received, code)
+        # Project only observed events. The failed turn must not look like a clean exit.
+        trace.extend(e for e in received if e["type"] in {"request/header", "tool/call", "tool/result"})
+        trace.append({"type": "summary/missing" if recovered else "turn/failed", "code": code})
+        if recovered:
+            return turn.output
+        raise ModelError(code) from None
     trace.extend(events)
     headers = [e["data"]["header"] for e in events if e["type"] == "request/header"]
     calls = [e["data"]["name"] for e in events if e["type"] == "tool/call"]
     results = [e["data"]["message"] for e in events if e["type"] == "tool/result"]
     if not headers or any(sorted(t["name"] for t in h.get("tools", [])) != sorted(turn.tools) for h in headers):
         raise ModelError("unexpected_tool_permissions")
-    if (calls != turn.tools or turn.called != turn.tools or len(results) != len(turn.tools)
-            or any(m.get("isError") for m in results) or not turn.output or not turn.output.success):
+    if any(m.get("isError") for m in results):
         raise ModelError("business_tool_failed")
+    if calls != turn.tools or turn.called != turn.tools or len(results) != len(turn.tools):
+        raise ModelError("invalid_tool_sequence")
+    if not turn.output or not turn.output.success:
+        raise ModelError("business_tool_failed")
+    if role == "verification" and not verified_receipt(turn, events):
+        raise ModelError("verification_receipt_mismatch")
     return turn.output

@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
 from backend.app.harness import dsh
-from backend.app.harness.llm import ModelError
+from backend.app.harness.llm import MODEL_CODES, ModelError
 from backend.app.orchestration import local
 from backend.app.orchestration.store import SessionStore
 from backend.app.schemas.api import AgentInput, LocalSession, UserMessage
@@ -89,8 +89,9 @@ def summarize(view, path, plan, expected, index):
                                         "status", "disposition", "result_ref", "evidence_refs"})
         row["task"] = task_number(event.task_id)
         # Error details may originate outside the scheduler.
-        if event.status == "failed" and not event.trigger.startswith("dsh/"):
-            row["trigger"] = "role_failed"
+        if event.status == "failed" and event.trigger not in (
+                "dsh/tool/result", "dsh/summary/missing", "dsh/turn/failed"):
+            row["trigger"] = event.trigger if event.trigger in MODEL_CODES else "role_failed"
         events.append(row)
     ranking = view.recommendation.ranking if view.recommendation else []
     manifest = view.insights.sampling_manifest if view.insights else None
@@ -152,7 +153,7 @@ def run_case(store, path, plan, case, strategy, mode):
                                      before_first_verification=before_verify if change else None)
         except ModelError as exc:
             costs.append(measure(exc.usage, index+1, start))
-            reason = "timeout" if str(exc) == "model_timeout" else "model_error"
+            reason = "timeout" if str(exc) == "model_timeout" else str(exc)
             failures.append(f"v{index+1}.requirement.{reason}")
             turns.append(dict(version=index+1, status="failed", stop=reason, repairs=0,
                               tasks=len(exc.usage.attempts), events=[], business_sha256=None))
@@ -162,6 +163,9 @@ def run_case(store, path, plan, case, strategy, mode):
         turns.append(turn)
         failures.extend(f"v{index+1}.{k}" for k, ok in turn["checks"].items() if not ok)
         if not turn["checks"]["verified"]:
+            for event in turn["events"]:
+                if event["status"] == "failed" and event["trigger"] in MODEL_CODES:
+                    failures.append(f"v{index+1}.{event['sender']}.{event['trigger']}")
             break
 
     if len(turns) != len(expected["caps"]):
@@ -191,7 +195,7 @@ def run_case(store, path, plan, case, strategy, mode):
     return result, dict(**key, turns=costs, **totals)
 
 
-def replay(mode="local", *, allow_paid=False):
+def replay(mode="local", *, allow_paid=False, cross_store_only=False):
     plan = json.loads(PLAN.read_text(encoding="utf8"))
     validate(plan)
     if mode not in ("local", "dsh"):
@@ -200,12 +204,16 @@ def replay(mode="local", *, allow_paid=False):
         raise ValueError("DSH requires ENABLE_DSH=1 and --allow-paid")
     controls = {k: v for k, v in plan.items() if k not in ("shops", "reviews", "cases")}
     controls.update(mode=mode, plan_sha256=digest(plan))
+    cases = plan["cases"]
+    if cross_store_only:
+        controls["scope"] = "cross_store_retest"
+        cases = [case for case in cases if case["id"] == "cross_store"]
     report = dict(controls=controls, runs=[])
     costs = []
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "snapshot.db"
         snapshot(path, plan)
-        for case in plan["cases"]:
+        for case in cases:
             pair = []
             for strategy in plan["strategies"]:
                 store = SessionStore(Path(tmp) / f"{case['id']}-{strategy}.db")

@@ -39,7 +39,8 @@ LABELS = "甲乙丙丁戊己庚辛壬癸"
 COUNT = re.compile(r"(\d+|[一二两三四五六七八九十])\s*(?:个)?(?:人|位)(?!民币)")
 DISTANCE = re.compile(r"(\d+(?:\.\d+)?)\s*(公里|千米|米|km|m)(?![a-z])", re.I)
 MONEY = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块|人民币)")
-BUDGET = re.compile(r"(人均|每人|总预算|总共|一共|合计|预算|总价|总额)[^\d，。；,]{0,8}(\d+(?:\.\d+)?)(?![\d.]|\s*(?:个?人|位|米|公里|千米|km))")
+NUMBER = r"(\d+(?:\.\d+)?)(?![\d.]|\s*(?:个?人|位|米|公里|千米|km|m))"
+BUDGET = re.compile(r"(?:人均|每人|每位|总预算|总共|一共|合计|预算|总价|总额)[^\d，。；,]{0,8}" + NUMBER)
 SPLIT = re.compile(r"均摊|平摊|均分|平分|AA", re.I)
 PER = re.compile(r"人均|每人|每位|一个人最多")
 TOTAL = re.compile(r"总预算|总共|一共|合计|总价|总额|总计|一桌")
@@ -47,10 +48,16 @@ REALTIME = re.compile(r"营业中|现在营业|正在营业|当前营业|现在�
 NAME = r"[甲乙丙丁戊己庚辛壬癸]|小[\u4e00-\u9fff]|[A-Z]"
 VERB = (r"把|不再喜欢|不太喜欢|不喜欢|不想吃|讨厌|最喜欢|非常喜欢|更喜欢|比较喜欢|"
         r"喜欢|偏好|想吃|爱吃|改为|改成|改吃|改喜欢|取消|删除|去掉|不吃|不能吃|忌口|忌|对|必须|只吃|只考虑|一定要")
-NAMED = re.compile(rf"({NAME})(?=的?(?:{VERB})|[^，,。；]{{1,5}}过敏)")
+SUBJECT = rf"[{LABELS}]{{2,}}(?=都|均)|(?:{NAME})(?:\s*(?:和|与|、|及)\s*(?:{NAME}))*"
+NAMED = re.compile(rf"({SUBJECT})\s*(?:都|均|的)?(?=(?:{VERB})|[^，,。；;\n]{{1,5}}过敏)")
+# Split only before a new action. Lists such as 花生和虾 and 火锅或川菜 stay together.
+JOIN = re.compile(rf"(?:但是|不过|而且|并且|同时|但|还|且|也|又|并|和|、)(?:也|还)?(?=(?:{VERB}))")
 HARD = re.compile(r"(?:必须|只考虑|只吃|一定要)(?:要吃|吃|是)?(.+)")
 SPLITTER = re.compile(r"、|或者|或|以及|和|/|还是")
-CAP = re.compile(r"最多|至多|不超过|不能超过|别超过|不高于|不超|以内|以下|上限|封顶|最高|控制在")
+CAP_PREFIX = r"最多|至多|(?:不|不要|不能|别)(?:超过?|高于)|上限|封顶|最高|控制在"
+CAP = re.compile(CAP_PREFIX + r"|以内|以下")
+BARE_LIMIT = re.compile(rf"(?:{CAP_PREFIX})\s*(?:为|是|改为|改成|调整到)?\s*{NUMBER}"
+                        r"(?=\s*(?:元|块|人民币|以内|以下|[，,。；;！？!?]|$))")
 CLEAR = re.compile(r"取消菜系限制|不限菜系|菜系不限|取消必选菜系")
 
 
@@ -114,6 +121,20 @@ def apply_preference(person: Member, clause: str):
             person.preferences[value] = score
 
 
+def clauses(text):
+    """Keep a named group's scope through subsequent clauses until the subject changes."""
+    for part in re.split(r"[,，。；;\n]", text):
+        names, start = [], 0
+        for match in NAMED.finditer(part):
+            before = re.sub(r"(?:但是|不过|而且|并且|但|而|且)$", "", part[start:match.start()].strip())
+            if before:
+                yield names, before
+            names = re.findall(NAME, match[1])
+            start = match.end()
+        if part[start:].strip():
+            yield names, part[start:].strip()
+
+
 def local_details(text: str, previous: GroupRequest | None) -> Details:
     city = next((c for c in ("上海", "北京", "成都") if c in text), None)
     people = {m.member_id: m.model_copy(deep=True) for m in previous.members} if previous else {}
@@ -122,8 +143,10 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
     if count is not None and not 1 <= count <= 100:
         questions.append("请确认用餐人数（离线支持1到100人）。")
         count = None
-    for match in NAMED.finditer(text):
-        people.setdefault(match[1], Member(member_id=match[1]))
+    parts = list(clauses(text))
+    for names, _ in parts:
+        for name in names:
+            people.setdefault(name, Member(member_id=name))
     if count and len(people) > count:
         questions.append("人数和列出的成员不一致，请确认保留哪些成员及限制。")
     for index in range(1, (count or 0) + 1):
@@ -135,14 +158,9 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
     required = list(previous.required_cuisines) if previous else []
     choices = []
     active = list(people.values())
-    for clause in re.split(rf"[,，。；;\n]|(?=(?:{NAME})(?:{VERB}))", text):
-        clause = clause.strip()
-        if not clause:
-            continue
-        named = NAMED.search(clause)
+    for named, clause in parts:
         if named:
-            active = [people[named[1]]]
-            clause = clause[named.end():].removeprefix("的")
+            active = [people[name] for name in named]
         elif re.match(r"大家|都|我们|所有人", clause):
             active = list(people.values())
         if CLEAR.search(clause):
@@ -161,8 +179,9 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
                 continue
         if not named and re.match(r"(?:人均|预算|距离|每人|总预算)", clause):
             continue
-        for person in active:
-            apply_preference(person, clause)
+        for action in JOIN.split(clause):
+            for person in active:
+                apply_preference(person, action.strip())
     if choices:
         required = list(dict.fromkeys(c for c in choices[0] if all(c in group for group in choices)))
         if not required:
@@ -175,6 +194,7 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
 
 def conflicts(members, cuisines, questions):
     notes = []
+    blocked = {}
     opposites = (("辣", "清淡"), ("麻辣", "清淡"), ("安静", "热闹"))
     for index, person in enumerate(members):
         for other in members[index+1:]:
@@ -190,8 +210,25 @@ def conflicts(members, cuisines, questions):
             if option in person.dislikes:
                 notes.append(f"{person.member_id}不喜欢必选范围中的{option}")
             if "不吃" + option in person.restrictions or option + "过敏" in person.restrictions:
-                questions["cuisines"] = f"{person.member_id}不吃{option}，请调整必选菜系。"
+                blocked[option] = person.member_id
+    if cuisines and all(option in blocked for option in cuisines):
+        reasons = "、".join(f"{name}不吃{option}" for option, name in blocked.items())
+        questions["cuisines"] = f"{reasons}，请调整必选菜系。"
     return notes
+
+
+def prices_in(turn, *, per_context):
+    """Locate each amount once, including unitless amounts with a monetary context."""
+    found = {m.start(1): m[1] for pattern in (MONEY, BUDGET) for m in pattern.finditer(turn)}
+    if found or PER.search(turn) or per_context:
+        found.update((m.start(1), m[1]) for m in BARE_LIMIT.finditer(turn))
+    previous = 0
+    for start, amount in sorted(found.items()):
+        prefix = re.split("[,，；;。]", turn[previous:start])[-1]
+        end = start + len(amount)
+        suffix = re.match(r"\s*(?:元|块|人民币)?\s*(?:以内|以下|封顶)", turn[end:])
+        yield amount, bool(re.search(CAP_PREFIX, prefix) or suffix)
+        previous = end + (suffix.end() if suffix else 0)
 
 
 def budget(history: str, count: int, questions: dict) -> tuple[float | None, float | None]:
@@ -212,8 +249,9 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
             questions.pop("budget", None)
             if not MONEY.search(turn) and not BUDGET.search(turn):
                 continue
-        amounts = MONEY.findall(turn) or [x[1] for x in BUDGET.finditer(turn)]
-        if re.search(r"\d+\s*(?:元)?\s*[-~～至到]\s*\d+\s*(?:元|块)", turn):
+        mentions = list(prices_in(turn, per_context=target is not None or cap is not None))
+        amounts = [value for value, _ in mentions]
+        if amounts and re.search(r"\d+(?:\.\d+)?\s*(?:元|块)?\s*[-~～至到]\s*\d+(?:\.\d+)?\s*(?:元|块|$|[,，。；;])", turn):
             questions["budget"] = "请分别说明目标人均和最高人均。"
             amount = None
             continue
@@ -224,9 +262,7 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
         if amounts:
             questions.pop("budget", None)
             if len(set(amounts)) > 1:
-                chunks = re.split("[,，；。]", turn)
-                prices = [(Decimal(m[1]), bool(CAP.search(chunk))) for chunk in chunks
-                          for m in MONEY.finditer(chunk)]
+                prices = [(Decimal(value), is_cap) for value, is_cap in mentions]
                 if (len(prices) == 2 and PER.search(turn) and not TOTAL.search(turn)
                         and prices[0][1] != prices[1][1] and not re.search(rf"(?:{NAME})(?:人均|预算|最多|每人|\d)", turn)):
                     target, cap = [float(v) for v, _ in sorted(prices, key=lambda item: item[1])]
@@ -239,8 +275,7 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
                 continue
             amount = Decimal(amounts[-1])
             kind, split = None, False
-            limited = any(CAP.search(part) and (MONEY.search(part) or BUDGET.search(part))
-                          for part in re.split(r"[,，。；]", turn))
+            limited = any(is_cap for _, is_cap in mentions)
             if (not limited and re.search(r"(?:人均|预算)(?:改为|改成|调整到|改到)", turn)
                     and target is None):
                 cap = None
@@ -252,7 +287,7 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
                 continue
             if CAP.search(basis):
                 limited = True
-        if amounts and limited and target is not None and not TOTAL.search(basis):
+        if amounts and limited and (target is not None or cap is not None) and not TOTAL.search(basis):
             kind = "per"
         elif re.search(r"(?:总预算|总计|总价|总额)", basis) and PER.search(basis):
             kind = None

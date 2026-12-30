@@ -28,6 +28,9 @@ _PATTERNS = {
     name: re.compile(f"(?P<negative>{negative})|(?P<positive>{positive})")
     for name, (positive, negative) in _RULES.items()
 }
+# Most clauses contain no supported signal. Derive the fast rejection test from
+# exactly the same expressions, preserving aspect order and overlapping hits.
+_ANY_SIGNAL = re.compile("|".join(expr for pair in _RULES.values() for expr in pair))
 _ALIASES = {"好吃": "口味", "味道好": "口味", "服务好": "服务", "环境好": "环境",
             "不用排队": "少排队", "性价比高": "性价比"}
 
@@ -40,6 +43,8 @@ def review_aspect(preference):
 
 def _signals(text):
     for clause in re.split(r"[，。！？、；,;!?\n]|但是|不过|然而", text):
+        if not _ANY_SIGNAL.search(clause):
+            continue
         for aspect, pattern in _PATTERNS.items():
             for hit in pattern.finditer(clause):
                 prefix = clause[:hit.start()]
@@ -111,6 +116,18 @@ def _needs_more(member, initial, key, shop, tag_refs, cuisine_refs):
     return gap
 
 
+def _read_reviews(db, evidence):
+    # Bound SQL parameters and keep the input order for subsequent feature extraction.
+    ids = list(dict.fromkeys(ref.review_id for ref in evidence if ref.field == "content"))
+    rows = {}
+    for offset in range(0, len(ids), 500):
+        batch = ids[offset:offset + 500]
+        query = "SELECT review_id,business_id,content,time_ms FROM review WHERE review_id IN ({})"
+        for row in db.execute(query.format(",".join("?" for _ in batch)), batch):
+            rows[row[0]] = row[1:]
+    return rows
+
+
 def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path=DB,
                     expand_to: int | None = None) -> RestaurantInsights:
     """Recheck evidence ownership, replace derived values, and retain the original sample."""
@@ -130,6 +147,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
         version, source = db.execute("SELECT snapshot_id,source_type FROM metadata").fetchone()
         if version != insights.sampling_manifest.snapshot_id:
             raise ValueError("Snapshot version mismatch")
+        reviews = _read_reviews(db, evidence)
         for ref in insights.evidence:
             key = ref.business_id
             if (key not in candidates or ref.source_type != source or ref.snapshot_id != version
@@ -137,8 +155,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
                 raise ValueError(f"Invalid evidence: {ref.evidence_id}")
             seen.add(ref.evidence_id)
             if ref.field == "content":
-                row = db.execute("SELECT business_id,content,time_ms FROM review WHERE review_id=?",
-                                 (ref.review_id,)).fetchone()
+                row = reviews.get(ref.review_id)
                 if not row or row[0] != key:
                     raise ValueError(f"Missing or cross-store review: {ref.evidence_id}")
                 samples[key].append((ref.evidence_id, row[1], row[2]))
@@ -167,6 +184,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
                 seen.add(rid)
             return indexed[identity]
 
+        unchanged_features = {}
         columns = {col[1] for col in db.execute("PRAGMA table_info(business)")}
         for key in candidates:
             if wanted - aspects_needed - CUISINES:
@@ -179,6 +197,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
             if not aspects_needed or not expand_to or len(samples[key]) >= expand_to:
                 continue
             initial = {f.aspect: f for f in _features(key, samples[key])}
+            unchanged_features[key] = initial
             if not any(_needs_more(m, initial, key, candidates[key], tag_refs, cuisine_refs)
                        for m in request.members):
                 continue
@@ -191,11 +210,14 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
                 text, time = db.execute(
                     "SELECT content,time_ms FROM review WHERE review_id=? AND business_id=?",
                     (line, key)).fetchone()
+                unchanged_features.pop(key, None)
                 samples[key].append((cite(key, "content", line), text, time))
 
     features, matches = [], []
     for key, shop in candidates.items():
-        aspects = {f.aspect: f for f in _features(key, samples[key])}
+        aspects = unchanged_features.get(key)
+        if aspects is None:
+            aspects = {f.aspect: f for f in _features(key, samples[key])}
         features.extend(aspects.values())
         for member in request.members:
             for preference in preference_weights(member):

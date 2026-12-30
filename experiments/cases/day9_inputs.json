@@ -1,0 +1,648 @@
+{
+  "120": {
+    "insights": {
+      "candidates": [
+        {
+          "avg_cost_cny": 80.0,
+          "business_id": "s80",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆东店"
+        },
+        {
+          "avg_cost_cny": 100.0,
+          "business_id": "s100",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆西店"
+        }
+      ],
+      "evidence": [
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:city:0",
+          "field": "city",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:cuisine:0",
+          "field": "cuisine",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:avg_cost_cny:0",
+          "field": "avg_cost_cny",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:content:3",
+          "field": "content",
+          "review_id": 3,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:content:2",
+          "field": "content",
+          "review_id": 2,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:flavor:0",
+          "field": "flavor",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:service:0",
+          "field": "service",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:environment:0",
+          "field": "environment",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:city:0",
+          "field": "city",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:cuisine:0",
+          "field": "cuisine",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:avg_cost_cny:0",
+          "field": "avg_cost_cny",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:content:4",
+          "field": "content",
+          "review_id": 4,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:content:5",
+          "field": "content",
+          "review_id": 5,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:flavor:0",
+          "field": "flavor",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:service:0",
+          "field": "service",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s100",
+          "evidence_id": "synthetic-cn-v1:s100:environment:0",
+          "field": "environment",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        }
+      ],
+      "filtered": [
+        {
+          "avg_cost_cny": 130.0,
+          "business_id": "s130",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆北店"
+        }
+      ],
+      "matches": [
+        {
+          "business_id": "s80",
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:cuisine:0"
+          ],
+          "member_id": "甲",
+          "preference": "本帮菜",
+          "verdict": "PASS"
+        },
+        {
+          "business_id": "s80",
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "member_id": "乙",
+          "preference": "安静",
+          "verdict": "PASS"
+        },
+        {
+          "business_id": "s100",
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:cuisine:0"
+          ],
+          "member_id": "甲",
+          "preference": "本帮菜",
+          "verdict": "PASS"
+        },
+        {
+          "business_id": "s100",
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:content:4",
+            "synthetic-cn-v1:s100:content:5"
+          ],
+          "member_id": "乙",
+          "preference": "安静",
+          "verdict": "PASS"
+        }
+      ],
+      "pending_ids": [],
+      "review_features": [
+        {
+          "aspect": "安静",
+          "business_id": "s80",
+          "end_ms": 1310000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "sample_size": 2,
+          "start_ms": 1300000000000,
+          "verdict": "PASS"
+        },
+        {
+          "aspect": "服务",
+          "business_id": "s80",
+          "end_ms": 1310000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "sample_size": 2,
+          "start_ms": 1300000000000,
+          "verdict": "PASS"
+        },
+        {
+          "aspect": "安静",
+          "business_id": "s100",
+          "end_ms": 1330000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:content:4",
+            "synthetic-cn-v1:s100:content:5"
+          ],
+          "sample_size": 2,
+          "start_ms": 1320000000000,
+          "verdict": "PASS"
+        },
+        {
+          "aspect": "口味",
+          "business_id": "s100",
+          "end_ms": 1320000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:content:4"
+          ],
+          "sample_size": 1,
+          "start_ms": 1320000000000,
+          "verdict": "UNKNOWN"
+        },
+        {
+          "aspect": "服务",
+          "business_id": "s100",
+          "end_ms": 1330000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:content:5"
+          ],
+          "sample_size": 1,
+          "start_ms": 1330000000000,
+          "verdict": "UNKNOWN"
+        }
+      ],
+      "sampling_manifest": {
+        "eligible_count": 2,
+        "limit": 20,
+        "pool_ref": "sha256:cb4ea4c4dfae0628a9bdb0b7006435befccc6d7e0f5589c848b33a7cffcde33c",
+        "seed": 0,
+        "selected_ids": [
+          "s80",
+          "s100"
+        ],
+        "snapshot_id": "synthetic-cn-v1",
+        "truncated": false
+      }
+    },
+    "recommendation": {
+      "pending": [],
+      "ranking": [
+        {
+          "allergy": null,
+          "business_id": "s100",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "PASS"
+          },
+          "evidence_refs": [
+            "synthetic-cn-v1:s100:avg_cost_cny:0",
+            "synthetic-cn-v1:s100:city:0",
+            "synthetic-cn-v1:s100:content:4",
+            "synthetic-cn-v1:s100:content:5",
+            "synthetic-cn-v1:s100:cuisine:0",
+            "synthetic-cn-v1:s100:environment:0",
+            "synthetic-cn-v1:s100:flavor:0",
+            "synthetic-cn-v1:s100:service:0"
+          ],
+          "group_score": 100.0,
+          "reason": "甲 本帮菜（支持），匹配区间 100.00–100.00，覆盖率 100.0%。乙 安静（支持），匹配区间 100.00–100.00，覆盖率 100.0%。明确冲突 0 项，同分参考分 67.8571",
+          "scores": [
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "甲",
+              "upper": 100.0
+            },
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "乙",
+              "upper": 100.0
+            }
+          ]
+        },
+        {
+          "allergy": null,
+          "business_id": "s80",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "PASS"
+          },
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:avg_cost_cny:0",
+            "synthetic-cn-v1:s80:city:0",
+            "synthetic-cn-v1:s80:content:2",
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:cuisine:0",
+            "synthetic-cn-v1:s80:environment:0",
+            "synthetic-cn-v1:s80:flavor:0",
+            "synthetic-cn-v1:s80:service:0"
+          ],
+          "group_score": 100.0,
+          "reason": "甲 本帮菜（支持），匹配区间 100.00–100.00，覆盖率 100.0%。乙 安静（支持），匹配区间 100.00–100.00，覆盖率 100.0%。明确冲突 0 项，同分参考分 46.4286",
+          "scores": [
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "甲",
+              "upper": 100.0
+            },
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "乙",
+              "upper": 100.0
+            }
+          ]
+        }
+      ],
+      "rejected": [
+        {
+          "allergy": null,
+          "business_id": "s130",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "FAIL"
+          },
+          "evidence_refs": [],
+          "group_score": null,
+          "reason": "未满足硬约束 人均消费上限",
+          "scores": []
+        }
+      ],
+      "scoring_config_version": "hybrid-explicit-first-v1"
+    },
+    "request": {
+      "changed_fields": [],
+      "city": "上海",
+      "max_avg_cost_cny": 120.0,
+      "max_distance_m": null,
+      "members": [
+        {
+          "dislikes": [],
+          "member_id": "甲",
+          "preferences": {
+            "本帮菜": 1.0
+          },
+          "restrictions": []
+        },
+        {
+          "dislikes": [],
+          "member_id": "乙",
+          "preferences": {
+            "安静": 1.0
+          },
+          "restrictions": []
+        }
+      ],
+      "origin": null,
+      "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多120元。",
+      "pending_questions": [],
+      "preference_conflicts": [],
+      "required_cuisines": [],
+      "target_avg_cost_cny": null
+    }
+  },
+  "80": {
+    "insights": {
+      "candidates": [
+        {
+          "avg_cost_cny": 80.0,
+          "business_id": "s80",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆东店"
+        }
+      ],
+      "evidence": [
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:city:0",
+          "field": "city",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:cuisine:0",
+          "field": "cuisine",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:avg_cost_cny:0",
+          "field": "avg_cost_cny",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:content:3",
+          "field": "content",
+          "review_id": 3,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:content:2",
+          "field": "content",
+          "review_id": 2,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:flavor:0",
+          "field": "flavor",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:service:0",
+          "field": "service",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        },
+        {
+          "business_id": "s80",
+          "evidence_id": "synthetic-cn-v1:s80:environment:0",
+          "field": "environment",
+          "review_id": null,
+          "snapshot_id": "synthetic-cn-v1",
+          "source_type": "synthetic"
+        }
+      ],
+      "filtered": [
+        {
+          "avg_cost_cny": 100.0,
+          "business_id": "s100",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆西店"
+        },
+        {
+          "avg_cost_cny": 130.0,
+          "business_id": "s130",
+          "city": "上海",
+          "cuisine": "本帮菜",
+          "distance_m": null,
+          "name": "合成小馆北店"
+        }
+      ],
+      "matches": [
+        {
+          "business_id": "s80",
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:cuisine:0"
+          ],
+          "member_id": "甲",
+          "preference": "本帮菜",
+          "verdict": "PASS"
+        },
+        {
+          "business_id": "s80",
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "member_id": "乙",
+          "preference": "安静",
+          "verdict": "PASS"
+        }
+      ],
+      "pending_ids": [],
+      "review_features": [
+        {
+          "aspect": "安静",
+          "business_id": "s80",
+          "end_ms": 1310000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "sample_size": 2,
+          "start_ms": 1300000000000,
+          "verdict": "PASS"
+        },
+        {
+          "aspect": "服务",
+          "business_id": "s80",
+          "end_ms": 1310000000000,
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:content:2"
+          ],
+          "sample_size": 2,
+          "start_ms": 1300000000000,
+          "verdict": "PASS"
+        }
+      ],
+      "sampling_manifest": {
+        "eligible_count": 1,
+        "limit": 20,
+        "pool_ref": "sha256:2d749150a52e021ae16a6075366e4ae60fa6431b6cbbfcff3c36125883a7a81e",
+        "seed": 0,
+        "selected_ids": [
+          "s80"
+        ],
+        "snapshot_id": "synthetic-cn-v1",
+        "truncated": false
+      }
+    },
+    "recommendation": {
+      "pending": [],
+      "ranking": [
+        {
+          "allergy": null,
+          "business_id": "s80",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "PASS"
+          },
+          "evidence_refs": [
+            "synthetic-cn-v1:s80:avg_cost_cny:0",
+            "synthetic-cn-v1:s80:city:0",
+            "synthetic-cn-v1:s80:content:2",
+            "synthetic-cn-v1:s80:content:3",
+            "synthetic-cn-v1:s80:cuisine:0",
+            "synthetic-cn-v1:s80:environment:0",
+            "synthetic-cn-v1:s80:flavor:0",
+            "synthetic-cn-v1:s80:service:0"
+          ],
+          "group_score": 100.0,
+          "reason": "甲 本帮菜（支持），匹配区间 100.00–100.00，覆盖率 100.0%。乙 安静（支持），匹配区间 100.00–100.00，覆盖率 100.0%。明确冲突 0 项，同分参考分 46.4286",
+          "scores": [
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "甲",
+              "upper": 100.0
+            },
+            {
+              "coverage": 1.0,
+              "lower": 100.0,
+              "member_id": "乙",
+              "upper": 100.0
+            }
+          ]
+        }
+      ],
+      "rejected": [
+        {
+          "allergy": null,
+          "business_id": "s100",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "FAIL"
+          },
+          "evidence_refs": [],
+          "group_score": null,
+          "reason": "未满足硬约束 人均消费上限",
+          "scores": []
+        },
+        {
+          "allergy": null,
+          "business_id": "s130",
+          "constraints": {
+            "city": "PASS",
+            "max_avg_cost_cny": "FAIL"
+          },
+          "evidence_refs": [],
+          "group_score": null,
+          "reason": "未满足硬约束 人均消费上限",
+          "scores": []
+        }
+      ],
+      "scoring_config_version": "hybrid-explicit-first-v1"
+    },
+    "request": {
+      "changed_fields": [],
+      "city": "上海",
+      "max_avg_cost_cny": 80.0,
+      "max_distance_m": null,
+      "members": [
+        {
+          "dislikes": [],
+          "member_id": "甲",
+          "preferences": {
+            "本帮菜": 1.0
+          },
+          "restrictions": []
+        },
+        {
+          "dislikes": [],
+          "member_id": "乙",
+          "preferences": {
+            "安静": 1.0
+          },
+          "restrictions": []
+        }
+      ],
+      "origin": null,
+      "original_text": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。",
+      "pending_questions": [],
+      "preference_conflicts": [],
+      "required_cuisines": [],
+      "target_avg_cost_cny": null
+    }
+  }
+}

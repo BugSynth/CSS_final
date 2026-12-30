@@ -1,0 +1,50 @@
+{
+  "events": [
+    {
+      "action": "request/header",
+      "disposition": "accepted",
+      "status": "completed",
+      "trigger": "dsh/request/header"
+    },
+    {
+      "action": "verify_recommendation",
+      "disposition": "accepted",
+      "status": "completed",
+      "trigger": "dsh/tool/call"
+    },
+    {
+      "action": "verify_recommendation",
+      "disposition": "accepted",
+      "status": "completed",
+      "trigger": "dsh/tool/result"
+    },
+    {
+      "action": "turn/end",
+      "disposition": "accepted",
+      "status": "completed",
+      "trigger": "dsh/turn/end"
+    }
+  ],
+  "failure": null,
+  "input_key": "120",
+  "inputs_sha256": "def6d04cd87c26cf77601b9690bf6f2d9df78a4f9666a0f2026fa59e77226ca3",
+  "mode": "dsh",
+  "model": {
+    "maxTokens": 1200,
+    "model": "deepseek-flash",
+    "provider": "deepseek-official"
+  },
+  "passed": true,
+  "plan_sha256": "a688156673d48abf007e161226dde12731849e71bd0373254d21e17efb91b560",
+  "role": "verification",
+  "summary_missing": false,
+  "tool_verified": true,
+  "usage": {
+    "elapsed_ms": 7434,
+    "input_tokens": 381,
+    "model_calls": 2,
+    "output_tokens": 89,
+    "tool_calls": 1
+  },
+  "verdict": "PASS"
+}

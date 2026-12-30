@@ -16,6 +16,7 @@ from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
+from backend.app.orchestration.reuse import snapshot_revision
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
@@ -98,11 +99,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         runs[view.run_id] = list(view.events)
         return view
 
-    def lookup(session_id):
-        return sessions.get(session_id) or store.current(session_id)
+    async def lookup(session_id):
+        return sessions.get(session_id) or await run_in_threadpool(store.current, session_id)
 
-    def current(session_id: str) -> SessionView:
-        view = lookup(session_id)
+    async def current(session_id: str) -> SessionView:
+        view = await lookup(session_id)
         if not view:
             raise HTTPException(404, "session_not_found")
         return view
@@ -145,13 +146,13 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
 
     @api.get("/api/sessions/{session_id}")
     async def get_session(session_id: str, request: Request) -> SessionView:
-        view = current(session_id)
+        view = await current(session_id)
         request.state.snapshot_id = view.snapshot_id
         return view
 
     @api.post("/api/sessions/{session_id}/messages", response_model=SessionView, responses=CONFLICT)
     async def send_message(session_id: str, body: UserMessage, request: Request):
-        previous = current(session_id)
+        previous = await current(session_id)
         request.state.snapshot_id = previous.snapshot_id
         if body.request_version != previous.request_version:
             return conflict(previous)
@@ -173,10 +174,10 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if ctx.snapshot_id not in (SNAPSHOT, "dianping-cn-v1"):
             raise HTTPException(422, "unsupported_snapshot")
         request.state.snapshot_id = ctx.snapshot_id
-        view = lookup(ctx.session_id)
-        stored = store.run(ctx.run_id)
-        history = stored.events if stored else runs.get(ctx.run_id, [])
-        if stored and (stored.session_id != ctx.session_id or mode == "fixture"):
+        stored = await run_in_threadpool(store.events, ctx.run_id)
+        view = await lookup(ctx.session_id)
+        history = stored if stored is not None else runs.get(ctx.run_id, [])
+        if stored is not None and (not stored or stored[0].session_id != ctx.session_id or mode == "fixture"):
             raise HTTPException(422, "local_run_context_mismatch")
         if history and history[0].snapshot_id != ctx.snapshot_id:
             raise HTTPException(422, "run_snapshot_mismatch")
@@ -229,7 +230,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             except (ValueError, ArithmeticError):
                 raise HTTPException(422, "请检查人数、成员、金额和距离") from None
         # A tool call may have yielded while the user edited the session.
-        view = lookup(ctx.session_id)
+        view = await lookup(ctx.session_id)
         if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
             return conflict(view)
         history = view.events if view else runs.get(ctx.run_id, [])
@@ -237,28 +238,27 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             ctx.session_id, ctx.request_version, ctx.snapshot_id
         ):
             raise HTTPException(422, "run_context_mismatch")
-        for item in trace_events(ctx, role, trace):
-            item.seq = len(history) + 1
-            if stored:
-                store.append(view, item, probe=True)
-            history = [*history, item]
-        event = event_for(ctx, result, len(history) + 1, "single_agent")
+        frames = list(trace_events(ctx, role, trace))
+        for seq, item in enumerate(frames, len(history) + 1):
+            item.seq = seq
+        event = event_for(ctx, result, len(history) + len(frames) + 1, "single_agent")
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
         if not result.success:
             event.status, event.disposition = "failed", "rejected"
-        if stored:
-            store.append(view, event, probe=True)
+        if stored is not None:
+            await run_in_threadpool(store.append_many, view, [*frames, event], probe=True)
             return result
-        runs[ctx.run_id] = [*history, event]
+        runs[ctx.run_id] = [*history, *frames, event]
         # Single-role probes append to the log without overwriting group results.
         if view:
             sessions[ctx.session_id] = view.model_copy(update={"events": runs[ctx.run_id]})
         return result
 
     @api.get("/api/runs/{run_id}/events")
-    async def get_events(run_id: str, request: Request, after_seq: int = Query(default=0, ge=0)) -> EventPage:
-        stored = store.run(run_id)
-        history = stored.events if stored else runs.get(run_id)
+    def get_events(run_id: str, request: Request, after_seq: int = Query(default=0, ge=0)) -> EventPage:
+        history = store.events(run_id)
+        if history is None:
+            history = runs.get(run_id)
         if not history:
             raise HTTPException(404, "run_not_found")
         request.state.snapshot_id = history[0].snapshot_id
@@ -286,18 +286,21 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                  for d in group if d.business_id == business_id for ref in d.evidence_refs}
         excerpts = []
         try:
-            row = src.get_business(view.snapshot_id, business_id)
-            if not row or row["name"].strip() != shop.name:
+            with src.reader(view.snapshot_id) as reader:
+                row = reader.get_business(view.snapshot_id, business_id)
+                if not row or row["name"].strip() != shop.name:
+                    raise HTTPException(409, "snapshot_changed")
+                for e in view.insights.evidence:
+                    if e.business_id != business_id or e.field != "content" or e.review_id is None:
+                        continue
+                    review = reader.get_review(view.snapshot_id, e.review_id)
+                    if not review or review["business_id"] != business_id:
+                        raise HTTPException(409, "review_owner_mismatch")
+                    excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
+                                  time_ms=review["time_ms"], excerpt=review["content"][:240],
+                                  cited=e.evidence_id in cited))
+            if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
                 raise HTTPException(409, "snapshot_changed")
-            for e in view.insights.evidence:
-                if e.business_id != business_id or e.field != "content" or e.review_id is None:
-                    continue
-                review = src.get_review(view.snapshot_id, e.review_id)
-                if not review or review["business_id"] != business_id:
-                    raise HTTPException(409, "review_owner_mismatch")
-                excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
-                              time_ms=review["time_ms"], excerpt=review["content"][:240],
-                              cited=e.evidence_id in cited))
         except (ValueError, sqlite3.Error, OSError):
             raise HTTPException(503, "snapshot_unavailable") from None
         excerpts.sort(key=lambda item: (not item.cited, item.review_id))

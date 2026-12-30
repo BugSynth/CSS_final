@@ -20,12 +20,25 @@ export function httpClient(base = "/api") {
             body: JSON.stringify(body),
           },
     );
-    if (!response.ok)
-      throw Object.assign(Error(
-        response.status === 409
-          ? "需求已更新，请重新获取会话"
-          : "接口错误 " + response.status,
-      ), { status: response.status });
+    if (!response.ok) {
+      let message = "接口错误 " + response.status;
+      if (path.includes("/evidence/")) {
+        // A conflict here concerns the evidence, not the editable session head.
+        if (response.status === 409) {
+          const body = await response.json().catch(() => null);
+          message = body?.detail === "review_owner_mismatch"
+            ? "评论归属与本轮门店不一致，已停止展示。请重新发起推荐。"
+            : "餐厅快照已变化，无法回查本轮证据。请重新发起推荐。";
+        } else if (response.status === 503) {
+          message = "暂时无法读取餐厅快照，请检查本地数据库后重试。";
+        } else if (response.status === 404) {
+          message = "本轮没有可回查的已核验证据。";
+        }
+      } else if (response.status === 409) {
+        message = "需求已更新，请重新获取会话";
+      }
+      throw Object.assign(Error(message), { status: response.status });
+    }
     return response.json();
   }
   const id = encodeURIComponent;

@@ -1,7 +1,6 @@
 """Agent 4. Never call Agent 3 or its scoring helpers to validate its output."""
 import sqlite3
 from collections import defaultdict
-from contextlib import closing
 from types import SimpleNamespace
 from math import fsum, isclose
 
@@ -190,30 +189,12 @@ def check_decisions(req, data, rec, matches, issue, provider):
         issue("ranking", next((a for a, b in zip(actual, wanted) if a != b), None), wanted, actual)
 
 
-class SnapshotReader:
-    """Use one read transaction for the entire audit, even with thousands of pending shops."""
-    def __init__(self, db, version):
-        db.execute("BEGIN")
-        if db.execute("SELECT snapshot_id FROM metadata").fetchone() != (version,):
-            raise ValueError("Snapshot version mismatch")
-        db.row_factory = sqlite3.Row
-        self.db = db
-
-    def get_business(self, version, key):
-        row = self.db.execute("SELECT * FROM business WHERE business_id=?", (key,)).fetchone()
-        return dict(row) if row else None
-
-    def get_review(self, version, line):
-        row = self.db.execute("SELECT * FROM review WHERE review_id=?", (line,)).fetchone()
-        return dict(row) if row else None
-
-
 def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: RecommendationSet,
            provider) -> VerificationReport:
     version = insights.sampling_manifest.snapshot_id
     if type(provider) is DianpingSnapshotProvider:
-        with closing(sqlite3.connect(provider.path.as_uri() + "?mode=ro", uri=True)) as db:
-            return verify(request, insights, recommendation, SnapshotReader(db, version))
+        with provider.reader(version) as reader:
+            return verify(request, insights, recommendation, reader)
     issues = []
     role = "restaurant"
 

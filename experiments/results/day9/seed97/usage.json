@@ -1,0 +1,555 @@
+{
+  "report_sha256": "79e245e519a42b0984da3be07e3088688c8efb6688990e9977f31c85eeaad4b8",
+  "runs": [
+    {
+      "case": "normal",
+      "elapsed_ms": 11,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "dynamic",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 5,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 2,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 11,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 50
+        }
+      ],
+      "wall_ms": 50
+    },
+    {
+      "case": "normal",
+      "elapsed_ms": 4,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "fixed",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 2,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 4,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 42
+        }
+      ],
+      "wall_ms": 42
+    },
+    {
+      "case": "budget",
+      "elapsed_ms": 10,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "dynamic",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 5,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 41
+        },
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 5,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 2,
+          "wall_ms": 46
+        }
+      ],
+      "wall_ms": 87
+    },
+    {
+      "case": "budget",
+      "elapsed_ms": 10,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "fixed",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 5,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 46
+        },
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 5,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 2,
+          "wall_ms": 47
+        }
+      ],
+      "wall_ms": 93
+    },
+    {
+      "case": "cross_store",
+      "elapsed_ms": 10,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "dynamic",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 5,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 6,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 7,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 10,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 83
+        }
+      ],
+      "wall_ms": 83
+    },
+    {
+      "case": "cross_store",
+      "elapsed_ms": 10,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "strategy": "fixed",
+      "tool_calls": 0,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 0,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "requirement",
+              "task": 5,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "restaurant",
+              "task": 6,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "recommendation",
+              "task": 7,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 1,
+              "input_tokens": 0,
+              "model_calls": 0,
+              "output_tokens": 0,
+              "role": "verification",
+              "task": 8,
+              "tool_calls": 0
+            }
+          ],
+          "elapsed_ms": 10,
+          "input_tokens": 0,
+          "model_calls": 0,
+          "output_tokens": 0,
+          "tool_calls": 0,
+          "version": 1,
+          "wall_ms": 92
+        }
+      ],
+      "wall_ms": 92
+    }
+  ]
+}

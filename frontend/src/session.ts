@@ -8,7 +8,10 @@ export type Decision = {
   constraints: Record<string, string>;
   scores: { member_id: string; lower: number; upper: number; coverage: number }[];
   evidence_refs: string[];
-  allergy?: { alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[] } | null;
+  allergy?: {
+    source_ref: string; dish_count: number; explicit_count: number; possible_count: number;
+    alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[];
+  } | null;
 };
 export const buckets = ["ranking", "pending", "rejected"] as const;
 export type Bucket = typeof buckets[number];
@@ -55,12 +58,18 @@ export type Session = {
 };
 export type Detail = {
   business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
-  reviews: { review_id: number; excerpt: string; cited: boolean }[];
+  reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean }[];
 };
 
 export function verified(view: Session) {
   return ["completed", "waiting"].includes(view.status) && view.verification?.verdict === "PASS"
     ? view.recommendation : null;
+}
+
+export function dishSummary(info: Decision["allergy"]) {
+  if (!info) return null;
+  if (!info.dish_count) return "没有推荐菜数据，仍需向商家核实。";
+  return `推荐菜共 ${info.dish_count} 道，菜名明确命中 ${info.explicit_count} 道，可能命中 ${info.possible_count} 道。菜名不能确认配料。`;
 }
 
 export function firstBucket(rec: Recommendation | null): Bucket {

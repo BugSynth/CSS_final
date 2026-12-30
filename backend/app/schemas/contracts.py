@@ -266,6 +266,16 @@ def validate_events(events: list[RunEvent], run_id: str) -> None:
         last_seq = event.seq
 
 
+def validate_run_events(view) -> None:
+    validate_events(view.events, view.run_id)
+    if view.events:
+        first = view.events[0]
+        if (first.session_id, first.request_version, first.snapshot_id) != (
+            view.session_id, view.request_version, view.snapshot_id
+        ):
+            raise ValueError("Stale event")
+
+
 class SharedState(Contract):
     session_id: str
     run_id: str
@@ -287,11 +297,5 @@ class SharedState(Contract):
             raise ValueError("Insights belong to a different snapshot")
         if self.recommendation and self.recommendation.scoring_config_version != self.scoring_config_version:
             raise ValueError("Scoring configuration mismatch")
-        validate_events(self.events, self.run_id)
-        if self.events:
-            first = self.events[0]
-            if (first.session_id, first.request_version, first.snapshot_id) != (
-                self.session_id, self.request_version, self.snapshot_id
-            ):
-                raise ValueError("Stale event")
+        validate_run_events(self)
         return self

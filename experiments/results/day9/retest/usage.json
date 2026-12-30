@@ -1,0 +1,201 @@
+{
+  "report_sha256": "96cbcf2ce2b30f0cfae9a04d4074c10733d8d8ee2a3c8ec9ee5216b25ee0711b",
+  "runs": [
+    {
+      "case": "cross_store",
+      "elapsed_ms": 43722,
+      "input_tokens": 2992,
+      "model_calls": 15,
+      "output_tokens": 1213,
+      "strategy": "dynamic",
+      "tool_calls": 8,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 4442,
+              "input_tokens": 255,
+              "model_calls": 1,
+              "output_tokens": 413,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4111,
+              "input_tokens": 605,
+              "model_calls": 3,
+              "output_tokens": 152,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 2
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3869,
+              "input_tokens": 400,
+              "model_calls": 2,
+              "output_tokens": 159,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4049,
+              "input_tokens": 383,
+              "model_calls": 2,
+              "output_tokens": 169,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4477,
+              "input_tokens": 603,
+              "model_calls": 3,
+              "output_tokens": 144,
+              "role": "restaurant",
+              "task": 5,
+              "tool_calls": 2
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 18764,
+              "input_tokens": 365,
+              "model_calls": 2,
+              "output_tokens": 80,
+              "role": "recommendation",
+              "task": 6,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4010,
+              "input_tokens": 381,
+              "model_calls": 2,
+              "output_tokens": 96,
+              "role": "verification",
+              "task": 7,
+              "tool_calls": 1
+            }
+          ],
+          "elapsed_ms": 43722,
+          "input_tokens": 2992,
+          "model_calls": 15,
+          "output_tokens": 1213,
+          "tool_calls": 8,
+          "version": 1,
+          "wall_ms": 43996
+        }
+      ],
+      "wall_ms": 43996
+    },
+    {
+      "case": "cross_store",
+      "elapsed_ms": 49637,
+      "input_tokens": 3418,
+      "model_calls": 16,
+      "output_tokens": 1619,
+      "strategy": "fixed",
+      "tool_calls": 8,
+      "turns": [
+        {
+          "attempts": [
+            {
+              "attempt": 1,
+              "elapsed_ms": 4769,
+              "input_tokens": 255,
+              "model_calls": 1,
+              "output_tokens": 435,
+              "role": "requirement",
+              "task": 1,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4436,
+              "input_tokens": 711,
+              "model_calls": 3,
+              "output_tokens": 150,
+              "role": "restaurant",
+              "task": 2,
+              "tool_calls": 2
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3717,
+              "input_tokens": 374,
+              "model_calls": 2,
+              "output_tokens": 86,
+              "role": "recommendation",
+              "task": 3,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 19594,
+              "input_tokens": 385,
+              "model_calls": 2,
+              "output_tokens": 155,
+              "role": "verification",
+              "task": 4,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 5196,
+              "input_tokens": 255,
+              "model_calls": 1,
+              "output_tokens": 524,
+              "role": "requirement",
+              "task": 5,
+              "tool_calls": 0
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4120,
+              "input_tokens": 704,
+              "model_calls": 3,
+              "output_tokens": 122,
+              "role": "restaurant",
+              "task": 6,
+              "tool_calls": 2
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 4274,
+              "input_tokens": 367,
+              "model_calls": 2,
+              "output_tokens": 98,
+              "role": "recommendation",
+              "task": 7,
+              "tool_calls": 1
+            },
+            {
+              "attempt": 1,
+              "elapsed_ms": 3531,
+              "input_tokens": 367,
+              "model_calls": 2,
+              "output_tokens": 49,
+              "role": "verification",
+              "task": 8,
+              "tool_calls": 1
+            }
+          ],
+          "elapsed_ms": 49637,
+          "input_tokens": 3418,
+          "model_calls": 16,
+          "output_tokens": 1619,
+          "tool_calls": 8,
+          "version": 1,
+          "wall_ms": 49980
+        }
+      ],
+      "wall_ms": 49980
+    }
+  ]
+}

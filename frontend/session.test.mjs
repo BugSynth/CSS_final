@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendEvents, firstBucket, verified, usageText } from "./src/session.ts";
+import { appendEvents, dishSummary, firstBucket, verified, usageText } from "./src/session.ts";
 import { httpClient } from "./src/client.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
@@ -39,6 +39,26 @@ test("本地请求显式带策略、版本和角色上下文，409 保留冲突�
   assert.equal(calls[1][0],"/api/agents/restaurant/runs?mode=local&from_session=true");
   assert.equal(calls[2][0],"/api/runs/a%2Fb/evidence/s%2080");
   assert.equal(calls[3][1].request_version,2);
+});
+
+test("证据冲突与会话版本冲突分开处理，未知错误不泄露正文", async t => {
+  let detail = "snapshot_changed";
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({detail}), {status:409}));
+  const api = httpClient();
+  await assert.rejects(api.evidence("run", "s80"), /快照已变化/);
+  detail = "review_owner_mismatch";
+  await assert.rejects(api.evidence("run", "s80"), /评论归属/);
+  detail = "private error text";
+  await assert.rejects(api.evidence("run", "s80"), e => e.status === 409 && !e.message.includes(detail));
+  await assert.rejects(api.update("abc", "改预算", 2), /需求已更新/);
+});
+
+test("过敏统计使用去重后的菜品数，缺数据或零命中均保留提示", () => {
+  assert.equal(dishSummary(null), null);
+  assert.match(dishSummary({dish_count:0}), /没有推荐菜数据/);
+  assert.match(dishSummary({dish_count:3, explicit_count:0, possible_count:0}), /不能确认配料/);
+  assert.match(dishSummary({dish_count:6, explicit_count:1, possible_count:2}),
+    /共 6 道，菜名明确命中 1 道，可能命中 2 道/);
 });
 
 test("用量区分离线零值、未知和已计量的回复", () => {

@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -101,23 +101,44 @@ def build(raw):
         target.replace(DB)
 
 
+class SnapshotReader:
+    """Read all rows of one audit or evidence page under the same SQLite snapshot."""
+    def __init__(self, db, version):
+        db.execute("BEGIN")
+        if db.execute("SELECT snapshot_id FROM metadata").fetchone() != (version,):
+            raise ValueError("Snapshot version mismatch")
+        db.row_factory = sqlite3.Row
+        self.db, self.version = db, version
+
+    def _get(self, version, query, key):
+        if version != self.version:
+            raise ValueError("Snapshot version mismatch")
+        row = self.db.execute(query, (key,)).fetchone()
+        return dict(row) if row else None
+
+    def get_business(self, snapshot_id, business_id):
+        return self._get(snapshot_id, "SELECT * FROM business WHERE business_id=?", business_id)
+
+    def get_review(self, snapshot_id, review_id):
+        return self._get(snapshot_id, "SELECT * FROM review WHERE review_id=?", review_id)
+
+
 class DianpingSnapshotProvider:
     def __init__(self, path=DB):
         self.path = Path(path).resolve()
 
-    def _get(self, snapshot_id, query, key):
+    @contextmanager
+    def reader(self, snapshot_id):
         with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as db:
-            if db.execute("SELECT snapshot_id FROM metadata").fetchone() != (snapshot_id,):
-                raise ValueError("Snapshot version mismatch")
-            db.row_factory = sqlite3.Row
-            row = db.execute(query, (key,)).fetchone()
-            return dict(row) if row else None
+            yield SnapshotReader(db, snapshot_id)
 
     def get_business(self, snapshot_id: str, business_id: str):
-        return self._get(snapshot_id, "SELECT * FROM business WHERE business_id=?", business_id)
+        with self.reader(snapshot_id) as reader:
+            return reader.get_business(snapshot_id, business_id)
 
     def get_review(self, snapshot_id: str, review_id: int):
-        return self._get(snapshot_id, "SELECT * FROM review WHERE review_id=?", review_id)
+        with self.reader(snapshot_id) as reader:
+            return reader.get_review(snapshot_id, review_id)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { groups, httpClient, roles, titles, type Role } from "./client";
-import { appendEvents, buckets, context, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { appendEvents, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -75,6 +75,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
     <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
       <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
     <p className="decision-reason">{row.reason}</p>
+    {row.allergy && <p>{dishSummary(row.allergy)}</p>}
     {row.scores.length > 0 && <section className="member-scores">
       <h3>成员匹配度</h3>
       {row.scores.map(s => <div className="member-line" key={s.member_id}>
@@ -95,7 +96,8 @@ function Evidence({view, row, shop, sampled, cache, close}: {
         </details>}
       </>}
     <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot: snapshot_id, run: run_id,
-      constraints: row.constraints, evidence: row.evidence_refs, tasks: detail?.task_ids}, null, 2)}</pre></details>
+      constraints: row.constraints, evidence: row.evidence_refs, dishes: row.allergy?.source_ref,
+      cited_reviews: detail && cited.map(r=>r.evidence_id), tasks: detail?.task_ids}, null, 2)}</pre></details>
   </Dialog>;
 }
 
@@ -196,7 +198,9 @@ const Log = memo(function Log({view}: {view:Session}) {
     {view.repair_history.map((report,i)=><details key={i}><summary>第 {i+1} 次纠错 · {report.issues.length} 项</summary>
       {report.issues.map((issue,j)=><p key={j}>{issue.business_id} · {issue.field} · {issue.action}</p>)}</details>)}
     {q.pending_questions.map(question=><div className="diff" key={question}><b>请补充</b>　{question}</div>)}
-    {view.status==="failed" && <p role="alert">执行失败 · {view.stop_reason}</p>}
+    {view.status==="failed" && <p role="alert">{view.stop_reason==="snapshot_changed"
+      ? "处理期间餐厅快照发生变化，本轮推荐已撤回。请重新提交需求。"
+      : "执行失败 · " + view.stop_reason}</p>}
   </>;
 });
 
@@ -363,7 +367,7 @@ export function Workspace() {
           </div>
           {view ? <>
             {busy && rec && <p className="updating" role="status">正在处理请求，当前显示上次核验结果。</p>}
-            <Results key={view.run_id} view={view}/>
+            <Results key={view.run_id + "/" + view.status} view={view}/>
           </> : busy ? <div className="empty">正在读取快照与核验结果…</div> :
             <div className="panel intro">
               <div className="intro-icon"><ListChecks/></div>

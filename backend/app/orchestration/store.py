@@ -4,9 +4,29 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from backend.app.schemas.api import SessionView
+from pydantic import BaseModel, model_validator
 
+from backend.app.schemas.api import SessionView
+from backend.app.schemas.contracts import RunEvent, validate_run_events
+
+HEAD = "SELECT body FROM runs WHERE session_id=? ORDER BY version DESC LIMIT 1"
+BY_ID = "SELECT body FROM runs WHERE run_id=?"
 SESSION_DB = Path(__file__).resolve().parents[3] / "data" / "sessions.sqlite3"
+
+
+class _RunLog(BaseModel):
+    """Skip rebuilding the entire recommendation graph on every event poll."""
+    run_id: str
+    request_version: int
+    session_id: str
+    snapshot_id: str
+    status: str
+    events: list[RunEvent]
+
+    @model_validator(mode="after")
+    def check_context(self):
+        validate_run_events(self)
+        return self
 
 
 class StaleRun(Exception):
@@ -28,22 +48,33 @@ class SessionStore:
                 UNIQUE(session_id, version))""")
             yield db
 
-    @staticmethod
-    def _head(db, session_id):
-        row = db.execute("SELECT body FROM runs WHERE session_id=? ORDER BY version DESC LIMIT 1",
-                         (session_id,)).fetchone()
-        return SessionView.model_validate_json(row[0]) if row else None
+    def _read(self, query, key, model=SessionView):
+        if not self.path.exists():
+            return None
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as db:
+            # A first writer may have created the file without committing its schema yet.
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone():
+                return None
+            row = db.execute(query, (key,)).fetchone()
+        if not row:
+            return None
+        result = model.model_validate_json(row[0])
+        # Older interrupted sessions may still have a draft in the stored body.
+        if isinstance(result, SessionView) and result.recommendation is not None and (
+                result.status not in ("completed", "waiting") or not result.verification
+                or result.verification.verdict != "PASS"):
+            result.recommendation = None
+        return result
 
     def current(self, session_id):
-        if self.path.exists():
-            with self.transaction() as db:
-                return self._head(db, session_id)
+        return self._read(HEAD, session_id)
 
     def run(self, run_id):
-        if self.path.exists():
-            with self.transaction() as db:
-                row = db.execute("SELECT body FROM runs WHERE run_id=?", (run_id,)).fetchone()
-                return SessionView.model_validate_json(row[0]) if row else None
+        return self._read(BY_ID, run_id)
+
+    def events(self, run_id):
+        log = self._read(BY_ID, run_id, _RunLog)
+        return log.events if log else None
 
     @staticmethod
     def _update(db, view):
@@ -51,17 +82,20 @@ class SessionStore:
 
     def start(self, view):
         with self.transaction() as db:
-            old = self._head(db, view.session_id)
-            if old:
+            row = db.execute(HEAD, (view.session_id,)).fetchone()
+            if row:
+                old = SessionView.model_validate_json(row[0])
                 if old.run_id != view.parent_run_id or old.request_version + 1 != view.request_version:
                     raise StaleRun(old)
                 retained = set(view.reuse.retained_task_ids) if view.reuse else set()
                 prior = old.completed_tasks + (old.reuse.retained_task_ids if old.reuse else [])
                 view.invalidated_tasks = [key for key in dict.fromkeys(prior) if key not in retained]
                 if old.status == "running":
+                    old.recommendation = None
                     old.status, old.stop_reason = "cancelled", "superseded"
                     # Append the cancellation so clients past the dispatch cursor see it too.
-                    latest = next(e for e in reversed(old.events) if e.trigger != "single_agent")
+                    latest = next(e for e in reversed(old.events)
+                                  if e.trigger != "single_agent" and not e.trigger.startswith("dsh/"))
                     if latest.status == "running":
                         view.invalidated_tasks.append(latest.task_id)
                     old.events.append(latest.model_copy(update={
@@ -77,13 +111,24 @@ class SessionStore:
                        (view.run_id, view.session_id, view.request_version, view.model_dump_json()))
 
     def append(self, view, event, *, probe=False):
+        self.append_many(view, [event], probe=probe)
+
+    def append_many(self, view, events, *, probe=False):
+        """Commit frames returned together by one role under a single head check."""
+        events = list(events)
+        if not events:
+            return
         with self.transaction() as db:
-            old = self._head(db, view.session_id)
+            row = db.execute(HEAD, (view.session_id,)).fetchone()
+            if row is None:
+                raise ValueError("Missing session")
+            old = (SessionView if probe else _RunLog).model_validate_json(row[0])
             if old.run_id != view.run_id or old.request_version != view.request_version:
-                raise StaleRun(old)
+                raise StaleRun(old if probe else SessionView.model_validate_json(row[0]))
             if not probe and old.status != "running":
                 raise ValueError("Run already stopped")
             target = old if probe else view
-            event.seq = len(old.events) + 1
-            target.events = [*old.events, event]
+            for seq, event in enumerate(events, len(old.events) + 1):
+                event.seq = seq
+            target.events = [*old.events, *events]
             self._update(db, target)

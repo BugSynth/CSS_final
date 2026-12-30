@@ -10,12 +10,35 @@
 | 理解门店去留与得分 | [检索](docs/餐厅检索与抽样.md) · [多人评分](docs/多人偏好评分.md) · [分阶段检索和排序](docs/折中排序与分阶段检索.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
+## 交付后更新
+
+[四角色联合验收](docs/课程验收与A侧复现.md)已接入 A 的桌面工作台及独立验收记录。运行下方复现命令即可检查双方原始档案和各角色的默认、变化输入。
+
+[会话与证据一致性](docs/会话与证据一致性.md)记录核验前隐藏草稿、快照变更处理、并发读取和两版接口耗时对照。
+
+[核验角色故障修复与验收](docs/核验角色故障修复与验收.md)说明摘要中断时的回执校验、失败拦截与线上实测结果。
+
+[需求解析修复与性能对照](docs/交付后优化与对照.md)涵盖多人忌口、预算硬上限、评论批量读取和模型故障分类。下方第 10 天文档记录原始验收基线。
+
+## Day 10 交付与复现
+
+[最终验收报告](docs/第10天交付与复现.md) · [Day 9 线上与离线对照](docs/第9天双策略对照与独立验收.md) · [脱敏归档](experiments/results/day9/)
+
+在仓库根目录使用 Python 3.12 和 uv（实测 0.11.26）。以下命令按 [uv.lock](uv.lock) 创建独立环境，重跑三例双策略、四角色独立测试，并核对 OpenAPI 和历史实验记录。不需要数据库、Node 或模型密钥。首次安装需要下载依赖。
+
+```powershell
+uv sync --python 3.12 --locked --extra test --no-install-project
+.\.venv\Scripts\python.exe -m experiments.verify_release
+```
+
+预期本地摘要以 `79e245e5` 开头，`joint_acceptance` 覆盖 4/4 角色、8/8 项通过，归档首轮线上核验 5/6、跨店单独复测 2/2。检查程序不会重新调用线上模型。完整测试、生产构建与演示见[验收步骤](docs/第10天交付与复现.md)。
+
 ## Day 8 双策略对照
 
 [三组用例与复核记录](docs/第8天统一运行器与成本统计.md)覆盖正常推荐、预算变化和跨店纠偏。用已安装项目依赖的 Python 从根目录运行以下命令即可复现，不需要历史快照或模型密钥。输出目录含 report.json 和 usage.json，原始记录保留在本地。
 
 ```powershell
-python -m experiments.runner --output "experiments/results/raw/day8-$([guid]::NewGuid())"
+.\.venv\Scripts\python.exe -m experiments.runner --output "experiments/results/raw/day8-$([guid]::NewGuid())"
 ```
 
 ## 从本地快照启动
@@ -24,7 +47,7 @@ python -m experiments.runner --output "experiments/results/raw/day8-$([guid]::Ne
 
 ```powershell
 # 首次准备
-python -m pip install -e ".[test]"
+uv sync --python 3.12 --locked --extra test --no-install-project
 corepack pnpm@11.28.5 install --frozen-lockfile --ignore-scripts
 Push-Location frontend
 corepack pnpm@11.28.5 install --frozen-lockfile --ignore-scripts
@@ -35,7 +58,7 @@ Test-Path data/processed/dianping.sqlite3
 缺少数据库时先按下节构建。终端一运行后端。
 
 ```powershell
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8017
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8017
 ```
 
 终端二从根目录进入前端并指定代理目标。
@@ -58,13 +81,12 @@ corepack pnpm@11.28.5 dev --host 127.0.0.1 --port 5177 --strictPort
 ## 构建数据
 
 1. A、B 分别从[作者网盘](https://pan.baidu.com/s/1dDxkY0x)获取 dianping.zip，提取码 `t23c`，解压密码 `yongfeng.me`。原包和解压目录保存在仓库外。使用含 businesses.txt、reviews.txt、city.txt、readme.txt 的目录。
-2. 按[环境说明](docs/环境版本确认.md)使用 Python 3.12.8。在仓库根目录执行下面的 PowerShell 命令，将示例目录替换为实际路径。也可通过 `--raw` 直接指定目录。
+2. 按[环境说明](docs/环境版本确认.md)使用 Python 3.12 项目环境。在仓库根目录执行下面的 PowerShell 命令，将示例目录替换为实际路径。也可通过 `--raw` 直接指定目录。
 3. 导入器对照[版本清单](data/manifests/dianping.json)校验每个输入文件，检查三城统计，成功后替换 `data/processed/dianping.sqlite3`。该文件约 916 MB，不随 Git 同步。重新导入前关闭占用旧文件的连接。
 
 ```powershell
-conda activate CCS_final_py312
 $env:DIANPING_DIR = 'D:\datasets\dianping'
-python -m backend.app.services.dianping
+.\.venv\Scripts\python.exe -m backend.app.services.dianping
 ```
 
 | dianping-cn-v1 | 基础候选 | 非空评论 |
@@ -74,7 +96,7 @@ python -m backend.app.services.dianping
 | 成都 | 1,601 | 60,234 |
 | 合计 | 30,784 | 1,610,532 |
 
-运行 `python -m pytest -q backend/tests` 即可用合成样例测试，无需原包。原始物理行号作为 review_id，不能对原文件排序、转码或删除表头。商户 ID 为字符串。业务调用规则见[技术框架第 8 节](docs/技术框架冻结.md)。
+运行 `.\.venv\Scripts\python.exe -m pytest -q -rs backend/tests` 可用合成样例测试，无需原包。没有历史快照时跳过两项依赖该库的过敏测试。原始物理行号作为 review_id，不能对原文件排序、转码或删除表头。商户 ID 为字符串。业务调用规则见[技术框架第 8 节](docs/技术框架冻结.md)。
 
 ## 双方同步前检查
 

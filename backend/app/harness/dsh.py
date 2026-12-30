@@ -56,19 +56,50 @@ def profile_patch(plugin: Path | None) -> list[dict]:
     return patch
 
 
+class HarnessError(RuntimeError):
+    """Only stable classifications may leave the subprocess adapter."""
+
+
+def validate_event(event):
+    """Check the subset consumed by the tool bridge, counters and event projection."""
+    kind = event.get("type")
+    data = event.get("data")
+    if not isinstance(kind, str):
+        raise ValueError
+    if kind in ("assistant/message", "tool/result"):
+        if not isinstance(data["message"], dict):
+            raise ValueError
+    elif kind == "tool/call":
+        if not isinstance(data["name"], str):
+            raise ValueError
+    elif kind == "request/header":
+        tools = data["header"].get("tools", [])
+        if not isinstance(tools, list) or not all(isinstance(t["name"], str) for t in tools):
+            raise ValueError
+
+
 def rpc(process, sequence, method, params, events):
     message = {"jsonrpc": "2.0", "id": sequence, "method": method, "params": params}
     process.stdin.write(json.dumps(message) + "\n")
     process.stdin.flush()
     for line in process.stdout:
-        frame = json.loads(line)
-        if frame.get("method") == "session.event":
-            events.append(frame["params"]["event"])
+        try:
+            frame = json.loads(line)
+            if not isinstance(frame, dict):
+                raise ValueError
+            if frame.get("method") == "session.event":
+                event = frame["params"]["event"]
+                validate_event(event)
+                events.append(event)
+        except (ValueError, TypeError, AttributeError, KeyError):
+            raise HarnessError("invalid_model_frame") from None
         if frame.get("id") == sequence and "method" not in frame:
             if "error" in frame:
-                raise RuntimeError(f"DSH {method} failed: {frame['error']['code']}")
+                raise HarnessError("model_rpc_error")
+            if "result" not in frame:
+                raise HarnessError("invalid_model_frame")
             return frame["result"]
-    raise RuntimeError(f"DSH closed before {method} completed")
+    raise HarnessError("model_process_closed")
 
 
 @contextmanager
@@ -109,14 +140,15 @@ def resume_run(run_id: str, user_message: str, *, role: Role = "requirement", **
 def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
               tool_outputs: dict | None = None, fault: str = "", business_env: dict | None = None,
               run_id: str | None = None, resume: bool = False,
-              timeout: int = 55) -> tuple[str, list[dict]]:
+              timeout: int = 55, events_out: list[dict] | None = None) -> tuple[str, list[dict]]:
     """Omit run_id for an isolated turn. A supplied ID starts a resumable session."""
     if not CLI.is_file():
         raise RuntimeError("Install the pinned DSH runtime using pnpm install --frozen-lockfile")
     allowed = {"path", "systemroot", "comspec", "temp", "tmp", "pathext", "windir",
                "userprofile", "localappdata", "appdata"}
     env = {key: value for key, value in os.environ.items() if key.lower() in allowed}
-    events = []
+    # Keep already received tool receipts available if the optional final reply fails.
+    events = events_out if events_out is not None else []
     with session_workspace(role, run_id, resume) as (root, session_id):
         patch = root / "profile.yml"
         patch.write_text(json.dumps(profile_patch(plugin)), encoding="utf8")
@@ -165,15 +197,27 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
                     process.wait()
                 if expired.is_set():
                     raise TimeoutError("DSH turn timed out")
-        return completed_turn(events)
+        try:
+            return completed_turn(events)
+        except (KeyError, TypeError, AttributeError):
+            raise HarnessError("invalid_model_frame") from None
 
 
 def completed_turn(events: list[dict]) -> tuple[str, list[dict]]:
-    endings = [e["data"]["reason"]["kind"] for e in events if e["type"] == "turn/end"]
-    if not endings or endings[-1] != "completed":
-        raise RuntimeError("DSH did not complete the turn")
+    endings = [e["data"]["reason"] for e in events if e["type"] == "turn/end"]
+    if not endings or endings[-1]["kind"] != "completed":
+        if endings and endings[-1]["kind"] == "error":
+            status = (endings[-1].get("error") or {}).get("status")
+            if type(status) is int:
+                if status == 429:
+                    raise HarnessError("model_rate_limited")
+                if 500 <= status < 600:
+                    raise HarnessError("model_service_error")
+                if 400 <= status < 500:
+                    raise HarnessError("model_request_rejected")
+        raise HarnessError("model_turn_incomplete")
     for event in reversed(events):
         if event["type"] == "assistant/message":
             blocks = event["data"]["message"]["content"]
             return "".join(b["text"] for b in blocks if b["type"] == "text"), events
-    raise RuntimeError("DSH produced no assistant message")
+    raise HarnessError("model_empty_reply")
