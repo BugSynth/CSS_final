@@ -1,6 +1,5 @@
 """Check production v2 against every frozen pair, including the unchanged v1 fallback."""
 import argparse
-import hashlib
 import json
 from concurrent.futures import ProcessPoolExecutor
 from math import isclose
@@ -13,6 +12,7 @@ from backend.app.orchestration.sampling import SessionSearch
 from backend.app.schemas.api import AgentInput
 from backend.app.schemas.contracts import TaskContext
 from backend.app.services.dianping import DB
+from experiments.snapshot_replay import compare_results, snapshot_digest
 from experiments.score6040 import CASES, EXAMPLE, SNAPSHOT_HASH, check, encoded, residual, score, score_case, sha
 
 ROOT = Path(__file__).parent / "results/score6040"
@@ -59,9 +59,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
     parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--compare-local", action="store_true",
+                        help="Check all archived results on a separately imported snapshot")
     args = parser.parse_args()
-    with DB.open("rb") as f:
-        check(hashlib.file_digest(f,"sha256").hexdigest() == SNAPSHOT_HASH, "changed snapshot")
+    if args.compare_local and args.output:
+        parser.error("--compare-local only compares, omit --output")
+    actual = snapshot_digest(DB, SNAPSHOT_HASH, args.compare_local)
     raw = (ROOT / "inputs.json").read_bytes()
     check(sha(raw) == "b8728ab502d37ec0fc7617633a46717222694c0f5da82213f304cade8b84dc07", "frozen inputs")
     cases = json.loads(raw)
@@ -69,11 +72,13 @@ def main():
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         reports = list(pool.map(replay, enumerate(cases)))
     rows = reports[:80]
-    doc = dict(version=SCORING, snapshot_sha256=SNAPSHOT_HASH, inputs_sha256=sha(raw),
+    doc = dict(version=SCORING, snapshot_sha256=actual, inputs_sha256=sha(raw),
                normal_full=sum(r["full"] for r in rows[:60]), changed=sum(r["previous"] != r["first"] for r in rows),
                fallback=sum(r["fallback"] for r in rows), pairs=rows, example=reports[-1])
     payload = encoded(doc)
-    if args.output:
+    if args.compare_local:
+        compare_results(payload, ROOT / "production.json", "snapshot_sha256", SNAPSHOT_HASH)
+    elif args.output:
         args.output.write_bytes(payload)
     else:
         check(payload == (ROOT / "production.json").read_bytes(), "production archive mismatch")

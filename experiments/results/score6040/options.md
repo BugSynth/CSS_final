@@ -50,3 +50,16 @@ python -B -m experiments.replay_score_v2 --workers 3
 ```
 
 两轮 v3 归档 SHA-256 均为 `e53ffeb3d0a0652ee2ce321ea8d60ad050f33ed23467a2cf800e3199f8365947`。归档保留每组的样本和决策摘要、首选编号、追问状态和数量。v2 回放固定旧版配置，v3 不直接复用旧会话的分析结果。
+
+## 独立导入的三城快照
+
+默认命令仍要求 SQLite 文件与参考库的 SHA-256 完全一致。独立导入的文件若摘要不同，可单独比较实验结果。以下命令只读本机库，打印两个库的摘要，逐项比较归档 JSON 中除顶层数据库摘要以外的字段。样本、排序或结果摘要有任何差异都会失败。此模式不允许同时传入 `--output`。
+
+~~~powershell
+python -m experiments.replay_options --workers 2 --compare-local
+python -m experiments.replay_score_v2 --workers 2 --compare-local
+~~~
+
+通过仅说明这些输入的回放结果一致。不能据此认定两个数据库的所有记录相同。
+
+Day 11 在 55c398a 上对照 A 库（6c3283cc…）与参考库（ad3de41d…）。v2 的 80 组和 1 个示例、v3 的 80 组与 9 个网页示例的新旧结果均匹配。v3 常规组至少 1 家全匹配为 50/60，至少 3 家为 45/60。

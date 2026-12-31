@@ -1,6 +1,5 @@
 """Check 80 frozen cases and the actual nine UI samples on one read-only snapshot."""
 import argparse
-import hashlib
 import json
 import re
 from concurrent.futures import ProcessPoolExecutor
@@ -13,6 +12,7 @@ from backend.app.orchestration.local import dispatch, SNAPSHOT_ID
 from backend.app.schemas.api import AgentInput
 from backend.app.schemas.contracts import TaskContext
 from backend.app.services.dianping import DB
+from experiments.snapshot_replay import compare_results, snapshot_digest
 from experiments.score6040 import CASES, SNAPSHOT_HASH, check, encoded, sha
 
 ROOT = Path(__file__).resolve().parent
@@ -40,9 +40,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--compare-local", action="store_true",
+                        help="Check all archived results on a separately imported snapshot")
     args = parser.parse_args()
-    with DB.open("rb") as f:
-        check(hashlib.file_digest(f, "sha256").hexdigest() == SNAPSHOT_HASH, "snapshot changed")
+    if args.compare_local and args.output:
+        parser.error("--compare-local only compares, omit --output")
+    actual = snapshot_digest(DB, SNAPSHOT_HASH, args.compare_local)
     src = (ROOT.parent/"frontend/src/Workspace.tsx").read_text("utf-8")
     examples = re.findall(r'^  \["(.+?)", "(.+?)", \w+\],$', src, re.M)
     check(len(examples) == 9, "check example list")
@@ -59,9 +62,11 @@ def main():
             check(not b["ranking"] and b["pending"], b)
         else:
             check(b["full"] > 0, b)
-    report = encoded(dict(version=VERSION, snapshot=SNAPSHOT_HASH, examples=examples, before=old, after=new,
+    report = encoded(dict(version=VERSION, snapshot=actual, examples=examples, before=old, after=new,
                           pairs=rows[:80]))
-    if args.output:
+    if args.compare_local:
+        compare_results(report, OUTPUT, "snapshot", SNAPSHOT_HASH)
+    elif args.output:
         args.output.write_bytes(report)
     else:
         check(report == OUTPUT.read_bytes(), "archive mismatch")
