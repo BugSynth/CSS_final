@@ -1,5 +1,6 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { LocationCompare } from "./LocationCompare";
+import { Map as MapIcon, Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
@@ -149,6 +150,18 @@ function RecommendationFacts({view,row,shop}:{view:Session;row:Decision;shop?:Sh
   </span>;
 }
 
+async function loadDetail(run:string,snapshot:string,id:string,cache:Map<string,Detail>,signal:AbortSignal):Promise<Detail> {
+  const cached=cache.get(id);
+  if(cached) return cached;
+  const data:Detail=await api.evidence(run,id,signal);
+  signal.throwIfAborted();
+  if(data.run_id!==run || data.business.business_id!==id || data.snapshot_id!==snapshot)
+    throw Error("证据与门店或快照不一致");
+  if(cache.size>=24) cache.delete(cache.keys().next().value!);
+  cache.set(id,data);
+  return data;
+}
+
 function Evidence({view, row, shop, sampled, cache, close}: {
   view: Session; row: Decision; shop?: Shop; sampled: boolean; cache: Map<string, Detail>; close: () => void;
 }) {
@@ -171,17 +184,8 @@ function Evidence({view, row, shop, sampled, cache, close}: {
   useEffect(() => {
     if (!sampled || cache.has(business_id)) return;
     const request = new AbortController();
-    api.evidence(run_id, business_id, request.signal).then((data: Detail) => {
-      if (request.signal.aborted) return;
-      if (data.run_id !== run_id || data.business.business_id !== business_id || data.snapshot_id !== snapshot_id)
-        throw Error("证据与门店或快照不一致");
-      // The cache belongs to one run. Keep at most 24 evidence responses.
-      if (cache.size >= 24) {
-        const oldest = cache.keys().next().value;
-        if (oldest !== undefined) cache.delete(oldest);
-      }
-      cache.set(business_id, data);
-      setDetail(data);
+    loadDetail(run_id,snapshot_id,business_id,cache,request.signal).then(data=>{
+      if(!request.signal.aborted) setDetail(data);
     }).catch(e => { if (!request.signal.aborted) setError(failure(e)); });
     return () => request.abort();
   }, [run_id, snapshot_id, business_id, sampled, cache]);
@@ -268,6 +272,9 @@ const Results = memo(function Results({view}: {view:Session}) {
   const [includeTradeoffs,showTradeoffs] = useState(false);
   const [selected,select] = useState<Decision>();
   const cache = useRef(new Map<string, Detail>());
+  const [locations,compare]=useState<string[]>();
+  const locate=useCallback((id:string,signal:AbortSignal)=>
+    loadDetail(view.run_id,view.snapshot_id,id,cache.current,signal),[view.run_id,view.snapshot_id]);
   const candidates = view.insights?.candidates;
   const filtered = view.insights?.filtered;
   const shops = useMemo(() => {
@@ -286,6 +293,8 @@ const Results = memo(function Results({view}: {view:Session}) {
   const allergy = rec.pending.find(d=>d.allergy)?.allergy;
   const rows = tab==="ranking" && preferred.length && !includeTradeoffs ? preferred : rec[tab];
   const pages = Math.ceil(rows.length/pageSize);
+  const visible=rows.slice(page*pageSize,(page+1)*pageSize);
+  const locatedIds=visible.filter(row=>shops.get(row.business_id)?.sampled).map(row=>row.business_id);
   const comparison = tab==="ranking" && !page && preferred.length>=2 ?
     compareTop(view,preferred,shops.get(preferred[0].business_id)?.shop,shops.get(preferred[1].business_id)?.shop) : "";
   return <>
@@ -311,11 +320,14 @@ const Results = memo(function Results({view}: {view:Session}) {
         onClick={()=>{showTradeoffs(!includeTradeoffs);setPage(0);}}>
         {includeTradeoffs?"收起需取舍的餐厅":"查看另 "+others+" 家需取舍的餐厅"}</button>}
     </div>}
+    {locatedIds.length>=2 && <button className="faint compare-locations" onClick={()=>compare(locatedIds)}>
+      <MapIcon size={16}/>对比本页位置
+    </button>}
     {rows.some(d=>d.quality_fields&&d.group_score!=null)&&<p className="ranking-note">
       优先满足每个人的偏好，同等条件下再看综合分。{tab==="pending"?"分数不代表已满足限制。":"点击查看菜品和评论依据。"}
     </p>}
     <div className="result-list" data-bucket={tab}>
-      {rows.slice(page * pageSize, (page + 1) * pageSize).map((d, i) => {
+      {visible.map((d, i) => {
         const shop = shops.get(d.business_id)?.shop;
         const Icon = bucketIcons[tab];
         return <button key={d.business_id} type="button" className="card" onClick={() => select(d)}>
@@ -351,6 +363,12 @@ const Results = memo(function Results({view}: {view:Session}) {
         <span>{d.reason.replace(/^未满足硬约束 /,"不符合要求 · ")}</span><ChevronRight size={15}/>
       </button>)}
     </details>}
+    {locations && <Dialog title={tab==="pending"?"待核实餐厅位置":"餐厅位置对比"} close={()=>compare(undefined)}>
+      <LocationCompare ids={locations} load={locate} inspect={id=>{
+        compare(undefined);
+        select(visible.find(d=>d.business_id===id));
+      }}/>
+    </Dialog>}
     {selected && <Evidence key={selected.business_id} view={view} row={selected} shop={shops.get(selected.business_id)?.shop}
       sampled={shops.get(selected.business_id)?.sampled ?? false} cache={cache.current} close={()=>select(undefined)}/>}
   </>;

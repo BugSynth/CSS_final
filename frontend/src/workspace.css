@@ -291,3 +291,35 @@
   .local .intro { flex: 1; min-height: 350px; }
   .local footer { text-align: right; }
 }
+
+.local .compare-locations { margin: 3px 0 10px; color: var(--brand); }
+.map-actions, .map-focus, .map-options button { display: flex; gap: 8px; align-items: center; }
+.map-actions { margin: 12px 0 8px; flex-wrap: wrap; }
+.map-actions button:first-child { margin-right: auto; }
+.map-frame {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 14px;
+  background: linear-gradient(#799e8a20 1px, transparent 1px), linear-gradient(90deg,#799e8a20 1px,transparent 1px),#eaf2eb;
+  background-size: 24px 24px;
+}
+.map-frame img, .map-pin, .map-north, .map-scale { position: absolute; }
+.map-leaders { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; stroke: #35584e; stroke-width: 1.5; fill: #fff; }
+.map-pin:hover { color: white; }
+.map-frame img { max-width: none; pointer-events: none; }
+.map-pin {
+  border-radius: 50%; width: 30px; height: 30px; transform: translate(-50%,-50%);
+  color: #fff; background: #2d6758; border: 2px solid white; font-weight: bold;
+  box-shadow: 0 2px 5px #26352940; padding: 0;
+}
+.map-pin[aria-pressed=true], .map-pin:focus-visible { z-index: 1; background: #953d29; box-shadow: 0 0 0 5px #b3584133; }
+.map-scale, .map-north { background: #ffffffdf; color: #254638; font-size: 11px; text-align: center; white-space: nowrap; }
+.map-scale { left: 10px; bottom: 6px; border: solid #254638; border-width: 0 1px 2px; }
+.map-north { top: 8px; right: 8px; padding: 2px 6px; border-radius: 5px; }
+.location-view .location-note, .location-view .attribution { font-size: 12px; color: #69594c; }
+.attribution { text-align: right; }
+.map-focus { padding: 10px 12px; background: #f9f2eb; border-radius: 10px; justify-content: space-between; }
+.map-focus button, .map-options small { flex-shrink: 0; }
+.map-options button { width: 100%; padding: 8px; text-align: left; border-radius: 8px; }
+.map-options b { color: #2d6758; width: 18px; text-align: center; }
+.map-options button[aria-pressed=true], .map-options button:hover { color: #883827; background: #f9ede4; }
+.map-options button[aria-pressed=true] b { color: inherit; }
+.map-options small { margin-left: auto; }
