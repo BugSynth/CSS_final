@@ -39,6 +39,10 @@ function recentSessions(): Recent[] {
   try { return JSON.parse(sessionStorage.getItem(recentKey) || "[]"); }
   catch { return []; }
 }
+const skillNames:Record<string,string>={
+  "intent-understanding":"聚餐意图","conversation-update":"多轮修改",
+  "member-management":"成员管理","dietary-restrictions":"饮食限制"
+};
 const pageSize = 6;
 const bucketIcons = {ranking: CircleCheck, pending: CircleHelp};
 
@@ -432,6 +436,7 @@ const Log = memo(function Log({view}: {view:Session}) {
       <small>{view.mode==="dsh"?"DeepSeek Flash · 用量按收到的模型回执统计。":"本地模式不调用外部模型。"}单独运行不计入本轮。</small>
       {usageOpen && view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
         <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
+        {a.skills?.length ? <p>需求技能 · {a.skills.map(name=>skillNames[name]??name).join("、")}</p> : null}
         <p>{usageText(a)}</p>
       </div>)}
     </details>}

@@ -710,6 +710,13 @@
       },
       "AttemptUsage": {
         "properties": {
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
           "task_id": {
             "type": "string",
             "title": "Task Id"

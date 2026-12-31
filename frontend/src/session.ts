@@ -38,7 +38,7 @@ type Usage = {
   output_tokens: number | null;
 };
 export type RunUsage = Usage & {
-  attempts: (Usage & {task_id: string; role: string; attempt: number})[];
+  attempts: (Usage & {task_id: string; role: string; attempt: number; skills?: string[]})[];
 };
 
 export function usageText(usage: Usage) {

@@ -46,6 +46,7 @@ def test_offline_evidence_and_gate(sample, monkeypatch):
 @pytest.mark.skipif(not dsh.CLI.is_file(), reason="DSH runtime required")
 @pytest.mark.parametrize("stream", [False, True])
 def test_business_dsh(sample, monkeypatch, stream):
+    monkeypatch.setenv("HEXI_REQUIREMENT_PROFILE", "skills")
     client, path = sample
     monkeypatch.setenv("ENABLE_DSH", "1")
     monkeypatch.setattr(dsh, "api_key", lambda: "fixture-local")
@@ -85,6 +86,8 @@ def test_business_dsh(sample, monkeypatch, stream):
     assert view["recommendation"]["ranking"][0]["group_score"] == 100
     usage = view["usage"]
     assert [a["model_calls"] for a in usage["attempts"]] == [1, 3, 2, 2]
+    assert usage["attempts"][0]["skills"] == ["intent-understanding", "member-management"]
+    assert not any(a["skills"] for a in usage["attempts"][1:])
     assert usage["model_calls"] == len(server.requests) == 8
     assert (usage["tool_calls"], usage["input_tokens"], usage["output_tokens"]) == (4, 56, 32)
     assert client.get("/api/sessions/" + view["session_id"]).json()["usage"] == usage

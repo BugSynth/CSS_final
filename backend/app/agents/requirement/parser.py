@@ -8,6 +8,8 @@ from pydantic import Field, model_validator
 
 from backend.app.harness.llm import call_model
 from backend.app.services.constraints import cuisine_name
+from backend.app.skills import requirement as skills
+from backend.app.skills.requirement.update import FORMAT, Update, apply_update
 from backend.app.orchestration.followup import resolution
 from backend.app.orchestration.routing import after_request
 from backend.app.schemas.api import AgentInput, AgentOutput
@@ -335,12 +337,47 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     history = f"{prior.original_text}\n{text}" if prior else text
     local = local_details(text, prior)
     details = local
-    if use_model:
-        payload = {"previous": prior.model_dump() if prior else None, "message": text}
-        details = call_model("requirement", PROMPT + json.dumps(payload, ensure_ascii=False), Details, trace=trace)
     questions = {}
-    members = details.members
+    incremental = False
     if use_model:
+        profile = skills.profile()
+        incremental = bool(prior and prior.members and profile == "skills")
+        payload = {"previous": prior.model_dump() if prior else None, "message": text}
+        guide = "" if profile == "legacy" else skills.instructions(text, prior)
+        if trace is not None and guide:
+            trace.append({"type": "requirement/skills", "names": skills.select(text, prior)})
+        if incremental:
+            # Only the current turn and structured state are needed for member edits.
+            payload["previous"].pop("original_text")
+            response = call_model("requirement", guide + FORMAT + json.dumps(payload, ensure_ascii=False),
+                                  Update, trace=trace)
+            try:
+                updated = apply_update(prior, text, response)
+            except ValueError:
+                updated = [member.model_copy(deep=True) for member in prior.members]
+                questions["members"] = "请明确要增减的成员姓名或要修改的具体偏好。"
+            details = Details(city=local.city, members=updated, required_cuisines=local.required_cuisines,
+                              questions=response.questions)
+        else:
+            details = call_model("requirement", guide + PROMPT + json.dumps(payload, ensure_ascii=False),
+                                 Details, trace=trace)
+    members = details.members
+    if incremental:
+        # Do not let an unmentioned preference or a withdrawn diner leak back from local parsing.
+        active = {m.member_id: m for m in members}
+        for previous in local.members:
+            member = active.get(previous.member_id)
+            if "members" not in questions and member and previous.member_id in text:
+                for item in previous.restrictions:
+                    if item not in member.restrictions:
+                        member.restrictions.append(item)
+        if not response.questions and not response.operations and re.search(
+                r"不来了|来不了|不参加|退出聚餐|再加一[位个人]|也来[，,。！!]|也来$", text):
+            questions["members"] = "请确认本轮加入或退出的成员姓名。"
+        if re.search(r"过敏|忌口|不吃|不能吃", NO_RESTRICTION.sub("", text)) and not any(
+                m.member_id in text and m.restrictions for m in members):
+            questions["restrictions"] = "请明确哪位成员有哪些过敏或忌口限制。"
+    elif use_model:
         known = {m.member_id: m for m in local.members}
         if prior and not set(known).issubset({m.member_id for m in members}):
             members = local.members
@@ -372,9 +409,15 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     if not members:
         questions["members"] = "几个人用餐？请说明每位成员的偏好。"
     stated = next((party_size(t) for t in reversed(history.splitlines()) if COUNT.search(t)), None)
+    if incremental:
+        stated = party_size(text)
+        if re.search(r"(再加|新增|带上|少了|加上|减少)", text) and not re.search("一共|现在共|总共", text):
+            stated = None
     if stated is not None and stated != len(members):
         questions["members"] = "请确认用餐人数和成员名单。"
     confirmed = stated == len(members) or (not stated and len(local.members) == len(members))
+    if incremental and not stated and "members" not in questions:
+        confirmed = True
     target, amount = budget(history, len(members) if confirmed else 0, questions)
     if (prior and "budget" not in questions and not MONEY.search(history) and not BUDGET.search(history)
             and not re.search("取消预算|不限预算|预算不限", history)):
@@ -389,7 +432,7 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
         questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
     elif prior and any("距离上限" in item for item in prior.pending_questions):
         questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
-    if re.search(r"过敏|忌口|不吃", NO_RESTRICTION.sub("", history)) and not any(m.restrictions for m in members):
+    if re.search(r"过敏|忌口|不吃", NO_RESTRICTION.sub("", text if incremental else history)) and not any(m.restrictions for m in members):
         questions["restrictions"] = "请明确哪位成员有哪些过敏或忌口限制。"
     origin = inputs.origin or (prior.origin if prior and prior.city == city else None)
     if origin and origin.coordinate_system != ctx.snapshot_id:

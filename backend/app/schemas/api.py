@@ -55,6 +55,7 @@ class AnalysisReuse(Contract):
 
 
 class AttemptUsage(Contract):
+    skills: list[str] = Field(default_factory=list)
     task_id: str
     attempt: int = Field(ge=1)
     role: Role

@@ -18,7 +18,7 @@ def record(usage: RunUsage, ctx, role, mode, trace, start_ns):
         # A single request/header can precede several model steps. Message IDs
         # identify responses within this attempt. Never sum streaming deltas.
         responses = {}
-        if not trace:
+        if not any(frame.get("type") != "requirement/skills" for frame in trace):
             tool_calls = None
         for i, frame in enumerate(trace):
             if frame.get("type") == "tool/call":
@@ -48,6 +48,9 @@ def record(usage: RunUsage, ctx, role, mode, trace, start_ns):
             outputs = _total(responses.values(), "outputTokens")
     row = AttemptUsage(task_id=ctx.task_id, attempt=ctx.attempt, role=role, elapsed_ms=duration,
                        model_calls=calls, tool_calls=tool_calls, input_tokens=inputs, output_tokens=outputs)
+    if role == "requirement" and mode == "dsh" and trace and trace[0].get("type") == "requirement/skills":
+        from backend.app.skills.requirement import NAMES
+        row.skills = [name for name in trace[0]["names"] if name in NAMES]
     usage.attempts.append(row)
     usage.elapsed_ms += duration
     for field in ("model_calls", "tool_calls", "input_tokens", "output_tokens"):
