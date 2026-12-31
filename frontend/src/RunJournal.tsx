@@ -125,7 +125,7 @@ function Inspector({lines,live,version,id,view,interrupted,initial}:{
           {view.insights&&<p>抽样 {view.insights.candidates.length} 家 · 收集 {view.insights.evidence.length} 条依据</p>}
           {view.reuse&&<p>复用 {view.reuse.reused_ids.length} 家 · 重新分析 {view.reuse.analyzed_ids.length} 家</p>}
           {!!view.repair_history.length&&<p>退回 {view.repair_history.length} 次 · 失效任务 {view.invalidated_tasks.length} 个</p>}
-          {rec&&<p>推荐 {rec.ranking.length} · 待核实 {rec.pending.length} · 已排除 {rec.rejected.length}</p>}
+          {rec&&<p>推荐 {rec.ranking.length} · 待核实 {rec.pending.length}</p>}
           {view.stop_reason&&<small>{view.stop_reason}</small>}
         </div>}
         <p>{id?"按记录顺序回放，每步约 1 秒。仅查看日志，不调用模型。":interrupted?"连接中断，仅保留当前页已收到的进度。":"正在接收实时进度，完成后载入完整日志。"}</p>

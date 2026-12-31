@@ -127,7 +127,7 @@
 .local [data-bucket="ranking"] { --bucket-text: var(--green-text); --bucket-bg: var(--green-bg); }
 .local [data-bucket="pending"] { --bucket-text: var(--amber-text); --bucket-bg: var(--amber-bg); }
 .local [data-bucket="rejected"] { --bucket-text: var(--gray-text); --bucket-bg: var(--gray-bg); }
-.local .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; background: #eee7df; border: 1px solid #e8ded4; border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.local .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; background: #eee7df; border: 1px solid #e8ded4; border-radius: 12px; padding: 4px; margin-bottom: 10px; }
 .local .tabs button { gap: 5px; min-height: 41px; padding: 4px; border: 1px solid transparent; border-radius: 8px; color: #574940; white-space: nowrap; }
 .local .tabs .active { color: var(--bucket-text); border-color: #e2d6ca; background: white; box-shadow: 0 1px 3px #65432d16; }
 .local .tabs svg { width: 14px; height: 14px; }
@@ -251,7 +251,7 @@
 .dish-highlights { margin:12px 0 18px }
 .dish-highlights div { margin:8px 0 }
 .dish-highlights span { background:#f7eee3; color:#673b2c }
-.shop-address svg { vertical-align:middle }
+
 .top-comparison { display:block; margin:10px 0 4px; padding:9px 11px; border-radius:9px; background:#eff6f1; color:#275844; font-size:13px; line-height:1.65 }
 .top-comparison b { display:block; font-size:12px; margin-bottom:2px }
 
@@ -263,7 +263,22 @@
 }
 .model-settings > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .model-settings [role=status] { min-height: 1.6em; color: #843a28; }
-.shop-map { display: grid; gap: 4px; margin: 8px 0 16px; }
+.shop-location { margin-top: 12px; }
+.shop-location:empty { display: none; }
+.shop-map summary {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
+  background: #f8ede5; color: #843a28; border-radius: 8px; font-weight: 600;
+}
+.shop-map summary::-webkit-details-marker { display: none; }
+.shop-map[open] summary svg:last-child { transform: rotate(90deg); }
+.shop-map > div { display: grid; gap: 6px; padding: 12px; margin-top: 6px; background: #fcf8f4; border-radius: 10px; }
+.local .screening { margin-top: 18px; border-top: 1px solid var(--line); padding: 14px 0; color: var(--muted); }
+.screening summary { font-weight: 600; }
+.screening p { margin: 8px 0; }
+.screening button { display: flex; width: 100%; text-align: left; padding: 10px; gap: 8px; color: inherit; border-radius: 8px; }
+.screening button:hover { background: #f8ede5; }
+.screening button span:first-child { margin-right: auto; font-weight: 600; }
+.screening button svg { flex-shrink: 0; }
 .shop-map a { color: #843a28; width: fit-content; text-underline-offset: 3px; }
 .shop-map small { color: #6d5c52; }
 @media (min-width: 851px) {

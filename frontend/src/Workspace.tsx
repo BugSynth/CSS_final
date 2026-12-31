@@ -1,9 +1,9 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
+import { Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
-import { appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -37,7 +37,7 @@ function recentSessions(): Recent[] {
   catch { return []; }
 }
 const pageSize = 6;
-const bucketIcons = {ranking: CircleCheck, pending: CircleHelp, rejected: CircleMinus};
+const bucketIcons = {ranking: CircleCheck, pending: CircleHelp};
 
 function Dialog({title, close, children}: {title:string; close:()=>void; children:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -193,15 +193,21 @@ function Evidence({view, row, shop, sampled, cache, close}: {
 
   return <Dialog title={shop?.name || row.business_id} close={close}>
     <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
-      <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
-    {detail?.address && <p className="shop-address"><MapPin size={15}/> {detail.address}</p>}
-    {detail?.latitude!=null && detail.longitude!=null && <div className="shop-map">
-      <a target="_blank" rel="noopener noreferrer"
-        href={`https://uri.amap.com/marker?position=${detail.longitude},${detail.latitude}&name=${encodeURIComponent(detail.business.name)}&callnative=0`}>
-        {detail.longitude}°E，{detail.latitude}°N · 高德地图查看 ↗
-      </a>
-      <small>原始坐标系未标明，定位可能偏移，请核对地址。</small>
-    </div>}
+      <span><Wallet/>{price(shop)}</span></div>
+    <div className="shop-location">
+      {detail?.address && <span>{detail.address}</span>}
+      {detail?.latitude!=null && detail.longitude!=null && <details className="shop-map">
+        <summary><MapPin size={15}/>查看位置<ChevronRight size={15}/></summary>
+        <div>
+          <span>东经 {detail.longitude}° · 北纬 {detail.latitude}°</span>
+          <a target="_blank" rel="noopener noreferrer"
+            href={`https://uri.amap.com/marker?position=${detail.longitude},${detail.latitude}&name=${encodeURIComponent(detail.business.name)}&callnative=0`}>
+            在高德地图打开 ↗
+          </a>
+          <small>坐标系未标明，定位可能偏移，请核对地址。</small>
+        </div>
+      </details>}
+    </div>
     {sampled && <p>{costNote(view,shop)}。</p>}
     {!!detail?.dish_highlights?.length && <section className="dish-highlights">
       <h3>{detail.dish_highlights[0].source==="reviews"?"抽样评论多次提到的菜":"推荐菜"}</h3>
@@ -249,7 +255,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
           {expanded && detail.reviews.filter(r => !used(r)).map(review)}
         </details>}
       </>}
-    <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot: snapshot_id, run: run_id,
+    <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot: snapshot_id, run: run_id, business_id,
       constraints: row.constraints, evidence: row.evidence_refs, dishes: row.allergy?.source_ref,
       cited_reviews: detail && cited.map(r=>r.evidence_id), tasks: detail?.task_ids}, null, 2)}</pre></details>
   </Dialog>;
@@ -272,6 +278,7 @@ const Results = memo(function Results({view}: {view:Session}) {
     }
     return index;
   }, [candidates, filtered]);
+  const exclusions = useMemo(()=>exclusionExamples(rec?.rejected ?? []),[rec]);
   if (!rec) return <div className="empty">{view.status==="waiting"?"补充信息后再检索餐厅。":"暂无通过核验的结果。"}</div>;
   const preferred = rec.ranking.filter(d=>matchTier(d)!=="tradeoff");
   const full = preferred.filter(d=>matchTier(d)==="full").length;
@@ -289,7 +296,7 @@ const Results = memo(function Results({view}: {view:Session}) {
       <p>以下门店仅供联系核实。菜名和评论不能确认配料，分数也不反映过敏风险。</p>
       <p>可询问商家：“有人对{Array.from(new Set(allergy.alerts.map(a=>a.allergen||"相关食材"))).join("、")}过敏，菜品、酱料或用油里是否含有？备餐时是否会共用锅具或厨具？”</p>
     </aside> : <div className="diff">暂无正式推荐。请逐店核实下列事项，待核实餐厅尚未确认符合全部要求。</div>)}
-    {!rec.ranking.length && !rec.pending.length && <div className="diff">当前硬性条件下没有合适的餐厅。可在已排除列表查看原因。</div>}
+    {!rec.ranking.length && !rec.pending.length ? <div className="diff">暂时没有符合条件的餐厅。可以调整预算或菜系后再试。</div> : <>
     <div className="tabs" role="group" aria-label="结果分类">{buckets.map((key, i) => {
       const Icon = bucketIcons[key];
       return <button key={key} data-bucket={key} className={tab === key ? "active" : ""} aria-pressed={tab === key}
@@ -325,7 +332,7 @@ const Results = memo(function Results({view}: {view:Session}) {
             {tab==="ranking" || (d.allergy && shops.get(d.business_id)?.sampled) ?
               <RecommendationFacts view={view} row={d} shop={shop}/> : <span className="reason">{d.reason}</span>}
             {comparison && !i && <span className="top-comparison"><b>为什么排第一</b>{comparison}</span>}
-            <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : tab === "pending" ? "查看待确认事项" : "查看排除原因"}<ChevronRight/></span>
+            <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : "查看待确认事项"}<ChevronRight/></span>
           </span>
         </button>;
       })}
@@ -335,6 +342,15 @@ const Results = memo(function Results({view}: {view:Session}) {
       <label>第 <input aria-label="结果页码" key={page} type="number" defaultValue={page+1} min={1} max={pages}
         onKeyDown={e=>{if(e.key==="Enter" && e.currentTarget.validity.valid && e.currentTarget.value) setPage(+e.currentTarget.value-1)}}/> / {pages} 页</label>
       <button className="faint" disabled={page+1>=pages} onClick={()=>setPage(page+1)}>下一页</button></div>}
+    </>}
+    {exclusions.length>0 && <details className="screening">
+      <summary>为什么有些餐厅没有入选？</summary>
+      <p>以下是按本次要求筛选的例子，点击餐厅可查看依据。</p>
+      {exclusions.map(d=><button key={d.business_id} onClick={()=>select(d)}>
+        <span>{shops.get(d.business_id)?.shop.name || "查看示例"}</span>
+        <span>{d.reason.replace(/^未满足硬约束 /,"不符合要求 · ")}</span><ChevronRight size={15}/>
+      </button>)}
+    </details>}
     {selected && <Evidence key={selected.business_id} view={view} row={selected} shop={shops.get(selected.business_id)?.shop}
       sampled={shops.get(selected.business_id)?.sampled ?? false} cache={cache.current} close={()=>select(undefined)}/>}
   </>;
@@ -348,7 +364,7 @@ const Log = memo(function Log({view}: {view:Session}) {
     q.members.map(m=>m.member_id+" · "+[...Object.entries(m.preferences).filter(([,w])=>w>0).map(([p,w])=>p+" ×"+w),
       ...m.dislikes.map(d=>"不喜欢"+d), ...m.restrictions].join("、").trim().replace(/^$/, "无个人偏好")).join("；") || "尚需确认成员",
     "抽样 "+(view.insights?.candidates.length??0)+" 家，收集 "+(view.insights?.evidence.length??0)+" 条证据引用。",
-    rec ? "正式推荐 "+rec.ranking.length+" 家，待核实 "+rec.pending.length+" 家，淘汰 "+rec.rejected.length+" 家。" : "暂无已核验的推荐。",
+    rec ? "正式推荐 "+rec.ranking.length+" 家，待核实 "+rec.pending.length+" 家。" : "暂无已核验的推荐。",
     view.verification?.verdict==="PASS" ? "已通过独立核验。" : view.verification ? "核验未通过。" : "本轮尚未核验。",
   ];
   return <>

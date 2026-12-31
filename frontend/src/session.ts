@@ -21,9 +21,9 @@ export type Decision = {
     alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[];
   } | null;
 };
-export const buckets = ["ranking", "pending", "rejected"] as const;
+export const buckets = ["ranking", "pending"] as const;
 export type Bucket = typeof buckets[number];
-export type Recommendation = Record<Bucket, Decision[]>;
+export type Recommendation = Record<Bucket | "rejected", Decision[]>;
 export type RunEvent = {
   session_id?: string; evidence_refs?: string[]; event_id: string; run_id: string; request_version: number; seq: number;
   action: string; sender: string; recipient: string; trigger: string;
@@ -178,6 +178,15 @@ export function dishSummary(info: Decision["allergy"]) {
   }
   if (!info.dish_count) return "没有推荐菜数据，仍需向商家核实。";
   return `推荐菜共 ${info.dish_count} 道，菜名明确命中 ${info.explicit_count} 道，可能命中 ${info.possible_count} 道。菜名不能确认配料。`;
+}
+
+export function exclusionExamples(rows: Decision[]) {
+  const examples = new Map<string, Decision>();
+  for (const row of rows) {
+    if (!examples.has(row.reason)) examples.set(row.reason, row);
+    if (examples.size === 3) break;
+  }
+  return [...examples.values()];
 }
 
 export function firstBucket(rec: Recommendation | null): Bucket {

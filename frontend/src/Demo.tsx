@@ -357,9 +357,9 @@ export default function Demo() {
                   onClick={() => setTab(i)}
                 >
                   {g}
-                  <span>
+                  {i !== 2 && <span>
                     {step < 4 ? "…" : list.filter((s) => s.group === i).length}
-                  </span>
+                  </span>}
                 </button>
               ))}
             </div>

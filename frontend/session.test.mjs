@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendEvents, dishSummary, firstBucket, verified, usageText } from "./src/session.ts";
+import { appendEvents, dishSummary, exclusionExamples, firstBucket, verified, usageText } from "./src/session.ts";
 import { httpClient } from "./src/client.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
@@ -13,7 +13,14 @@ test("等待取舍时保留已核验结果，缺证或失败时不展示草案",
   assert.equal(verified({...session,verification:null}),null);
   assert.equal(verified({...session,status:"failed"}),null);
   assert.equal(verified({...session,verification:{verdict:"FAIL"}}),null);
-  assert.equal(firstBucket({...session.recommendation,pending:[]}),"rejected");
+  assert.equal(firstBucket({...session.recommendation,pending:[]}),"ranking");
+});
+test("筛选说明只取不同原因的代表门店，保留完整核验数据",()=>{
+  const rows = Array.from({length:16000},(_,i)=>({business_id:String(i),reason:"预算"}));
+  rows.push({reason:"菜系"},{reason:"距离"},{reason:"其他"});
+  assert.deepEqual(exclusionExamples(rows),[rows[0],rows[16000],rows[16001]]);
+  assert.equal(rows.length,16003);
+  assert.deepEqual(exclusionExamples([]),[]);
 });
 test("增量事件去重、隔离运行与版本，拒绝游标跳跃",()=>{
   const page={run_id:"r",next_seq:2,events:[prior,{...next,request_version:1},{...next,run_id:"old"},next,next]};
