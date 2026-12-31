@@ -58,6 +58,10 @@ corepack pnpm@11.28.5 dev --host 127.0.0.1 --port 5177 --strictPort
 
 当结构化推荐菜缺失时，过敏待核实详情展示同店评论中的候选菜名和单独提到的过敏原。点击词条可查看相关评论。详见[评论补充菜品与复现](../docs/评论补充菜品与复现.md)。
 
+## 桌面端验收
+
+[三城复现步骤](../experiments/results/day12/README.md#复现)使用 Chrome 和 Playwright。先在 frontend 目录构建，再从仓库根目录运行 `python -m experiments.desktop_errors` 即可检查超时、限流和断流，不需要后端或密钥。三城对照使用 `experiments.desktop_cities`，默认只执行本地组，按轮保存脱敏结果。课堂演示可按[换输入清单](../docs/课堂演示与换输入.md)进行。
+
 ## 前端验证
 
 ```powershell
