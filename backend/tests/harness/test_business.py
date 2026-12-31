@@ -43,7 +43,8 @@ def test_offline_evidence_and_gate(sample, monkeypatch):
 
 
 @pytest.mark.skipif(not dsh.CLI.is_file(), reason="DSH runtime required")
-def test_business_dsh(sample, monkeypatch):
+@pytest.mark.parametrize("stream", [False, True])
+def test_business_dsh(sample, monkeypatch, stream):
     client, path = sample
     monkeypatch.setenv("ENABLE_DSH", "1")
     monkeypatch.setattr(dsh, "api_key", lambda: "fixture-local")
@@ -60,11 +61,24 @@ def test_business_dsh(sample, monkeypatch):
                         ("verify_recommendation", ""), (None, "ok")]
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            response = client.post("/api/sessions", json={"mode": "dsh", "message": MESSAGE})
+            headers = {"Accept": "application/x-ndjson"} if stream else {}
+            response = client.post("/api/sessions", json={"mode": "dsh", "message": MESSAGE}, headers=headers)
         finally:
             server.shutdown()
     assert response.status_code == 201, response.text[:100]
-    view = response.json()
+    if stream:
+        lines = [json.loads(s) for s in response.iter_lines()]
+        assert lines[-1]["phase"] == "result"
+        progress = lines[:-1]
+        assert [e["role"] for e in progress if e["phase"] == "start"] == [
+            "requirement", "restaurant", "recommendation", "verification"]
+        assert [e["tool"] for e in progress if e["phase"] == "call"] == [t for t, _ in server.steps if t]
+        assert sum(e["phase"] == "receipt" and e["ok"] for e in progress) == 4
+        assert progress[-1]["phase"] == "finish" and progress[-1]["verdict"] == "PASS"
+        assert not any(k in json.dumps(progress) for k in ("recommendation\":", "prompt", "message", "content", "ranking"))
+        view = lines[-1]["view"]
+    else:
+        view = response.json()
     assert view["status"] == "completed", view["events"][-1]
     assert len(view["completed_tasks"]) == 4 and view["verification"]["verdict"] == "PASS"
     assert view["recommendation"]["ranking"][0]["group_score"] == 100

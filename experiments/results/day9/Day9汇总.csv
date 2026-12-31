@@ -1,0 +1,21 @@
+﻿批次,场景,策略,角色执行次数,模型回复,工具调用,输入Token,输出Token,墙钟毫秒,角色累计毫秒,业务核验,严格配对,依据完整数,判断总数,错误传播,失败原因
+seed0,normal,dynamic,4,0,0,0,0,56,14,通过,通过,13,13,N/A,
+seed0,normal,fixed,4,0,0,0,0,52,5,通过,通过,13,13,N/A,
+seed0,budget,dynamic,8,0,0,0,0,100,11,通过,通过,30,30,N/A,
+seed0,budget,fixed,8,0,0,0,0,90,10,通过,通过,30,30,N/A,
+seed0,cross_store,dynamic,7,0,0,0,0,94,12,通过,通过,19,19,False,
+seed0,cross_store,fixed,8,0,0,0,0,99,10,通过,通过,20,20,False,
+seed97,normal,dynamic,4,0,0,0,0,50,11,通过,通过,13,13,N/A,
+seed97,normal,fixed,4,0,0,0,0,42,4,通过,通过,13,13,N/A,
+seed97,budget,dynamic,8,0,0,0,0,87,10,通过,通过,30,30,N/A,
+seed97,budget,fixed,8,0,0,0,0,93,10,通过,通过,30,30,N/A,
+seed97,cross_store,dynamic,7,0,0,0,0,83,10,通过,通过,19,19,False,
+seed97,cross_store,fixed,8,0,0,0,0,92,10,通过,通过,20,20,False,
+online,normal,dynamic,4,8,4,1604,768,35747,35630,通过,通过,13,13,N/A,
+online,normal,fixed,4,8,4,1636,959,15752,15641,通过,通过,13,13,N/A,
+online,budget,dynamic,8,16,8,3223,1099,36576,36301,通过,通过,30,30,N/A,
+online,budget,fixed,8,16,8,3119,1562,63698,63439,通过,通过,30,30,N/A,
+online,cross_store,dynamic,7,15,8,3111,1140,42707,42455,通过,未通过,19,19,False,strategy_mismatch
+online,cross_store,fixed,8,未知,未知,未知,未知,43013,42763,失败,未通过,N/A,N/A,N/A,v1.verified v1.top v1.explanations v1.cold_match strategy_mismatch unexpected_outcome repair_not_confirmed unverified_turn
+retest,cross_store,dynamic,7,15,8,2992,1213,43996,43722,通过,通过,19,19,False,
+retest,cross_store,fixed,8,16,8,3418,1619,49980,49637,通过,通过,20,20,False,

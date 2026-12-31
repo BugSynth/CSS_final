@@ -8,6 +8,7 @@
 | 找代码和数据结构 | [技术框架与目录](docs/技术框架冻结.md) · [公共模型](backend/app/schemas/contracts.py) · [OpenAPI](docs/openapi.json) |
 | 追踪一轮请求 | [流程、分工和纠偏](docs/项目流程与双人分工.md) · [调度回放](docs/第7天纠错与增量重算.md) |
 | 理解门店去留与得分 | [检索](docs/餐厅检索与抽样.md) · [多人评分](docs/多人偏好评分.md) · [分阶段检索和排序](docs/折中排序与分阶段检索.md) |
+| 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
 ## 交付后更新

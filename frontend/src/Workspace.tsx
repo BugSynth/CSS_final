@@ -1,10 +1,13 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
-import { groups, httpClient, roles, titles, type Role } from "./client";
+import { versions } from "./trace";
+import { Collaboration } from "./Collaboration";
+import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
 import { appendEvents, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
+const initialMode = new URLSearchParams(location.search).get("mode")==="deepseek" ? "dsh" : "local";
 const examples = [
   ["朋友聚餐", "上海两人聚餐，甲喜欢本帮菜权重2和安静权重1，乙喜欢本帮菜，人均最多80元。"],
   ["偏好不同", "上海两人聚餐，甲喜欢火锅，乙不喜欢火锅，人均最多120元。"],
@@ -44,7 +47,15 @@ function Evidence({view, row, shop, sampled, cache, close}: {
   const [detail, setDetail] = useState(() => cache.get(row.business_id));
   const [error, setError] = useState("");
   const [expanded, expand] = useState(false);
-  const cited = detail?.reviews.filter(r => r.cited) ?? [];
+  const info=row.allergy;
+  const names=Object.entries(info?.review_dishes??{});
+  const terms=Object.entries(info?.ingredient_mentions??{});
+  const support=new Set([...names,...terms].flatMap(([,ids])=>ids));
+  const used=(r:Detail["reviews"][number])=>r.cited||support.has(r.review_id);
+  const cited = detail?.reviews.filter(used) ?? [];
+  const [selectedSource,focusSource]=useState<string>();
+  const entries=[...terms,...names];
+  const selectedIds=entries.find(([name])=>name===selectedSource)?.[1];
   const remaining = (detail?.reviews.length ?? 0) - cited.length;
   const {run_id, snapshot_id} = view;
   const {business_id} = row;
@@ -68,7 +79,8 @@ function Evidence({view, row, shop, sampled, cache, close}: {
   }, [run_id, snapshot_id, business_id, sampled, cache]);
 
   function review(r: Detail["reviews"][number]) {
-    return <blockquote key={r.review_id}>{r.excerpt}<small>{r.cited ? "评分引用" : "抽样未引用"} · 评论 {r.review_id}</small></blockquote>;
+    const labels=[r.cited?"评分引用":"",support.has(r.review_id)?"菜品线索":""].filter(Boolean);
+    return <blockquote key={r.review_id}>{r.excerpt}<small>{labels.join(" · ")||"抽样未引用"} · 评论 {r.review_id}</small></blockquote>;
   }
 
   return <Dialog title={shop?.name || row.business_id} close={close}>
@@ -76,6 +88,25 @@ function Evidence({view, row, shop, sampled, cache, close}: {
       <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
     <p className="decision-reason">{row.reason}</p>
     {row.allergy && <p>{dishSummary(row.allergy)}</p>}
+    {!!info?.review_count && entries.length>0 && <section className="dish-clues">
+      <h3>评论线索 · {info.review_count} 条去重样本</h3>
+      <p>数字为提及该词的评论数。点击可查看对应的评论摘录。</p>
+      {!!terms.length&&<strong>仅提到过敏原，未计入菜品数</strong>}
+      {([terms,names]).map((group,i)=>group.length>0&&<div key={i}>
+        {group.map(([name,ids])=>{
+          const label=i===0?"单独提及":info.alerts.some(a=>a.explicit.includes(name))?"明确命中":
+            info.alerts.some(a=>a.possible.includes(name))?"可能命中":"";
+          return <button key={name} data-risk={!!label} aria-pressed={selectedSource===name}
+            onClick={()=>focusSource(selectedSource===name?undefined:name)}>
+            {name} · {ids.length} 条{label?" · "+label:""}</button>;
+        })}
+      </div>)}
+      {selectedIds&&<aside>
+        <b>{selectedSource} · 评论编号 {selectedIds.join("、")}</b>
+        {detail?.reviews.filter(r=>selectedIds.includes(r.review_id)).map(review)}
+        {error&&<p role="alert">{error}</p>}
+      </aside>}
+    </section>}
     {row.scores.length > 0 && <section className="member-scores">
       <h3>成员匹配度</h3>
       {row.scores.map(s => <div className="member-line" key={s.member_id}>
@@ -92,7 +123,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
         {cited.map(review)}
         {remaining > 0 && <details onToggle={e => expand(e.currentTarget.open)}>
           <summary>查看未引用的抽样评论（{remaining}）</summary>
-          {expanded && detail.reviews.filter(r => !r.cited).map(review)}
+          {expanded && detail.reviews.filter(r => !used(r)).map(review)}
         </details>}
       </>}
     <details><summary>快照与引用编号</summary><pre>{JSON.stringify({snapshot: snapshot_id, run: run_id,
@@ -142,6 +173,7 @@ const Results = memo(function Results({view}: {view:Session}) {
               {d.group_score != null && <span className="score">{score(d.group_score)}<small>偏好分</small></span>}
             </span>
             <span className="meta">{shop?.cuisine && <span>{shop.cuisine}</span>}<span><Wallet/>{price(shop)}</span></span>
+            {!!d.allergy?.review_count&&<span className="dish-source">评论补充 · {d.allergy.dish_count} 个候选菜名</span>}
             <span className="reason">{d.reason}</span>
             <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : tab === "pending" ? "查看待确认事项" : "查看排除原因"}<ChevronRight/></span>
           </span>
@@ -176,7 +208,7 @@ const Log = memo(function Log({view}: {view:Session}) {
     {view.usage && <details className="usage" onToggle={e => setUsageOpen(e.currentTarget.open)}>
       <summary>本轮执行 {view.usage.attempts.length} 次 · 角色累计 {view.usage.elapsed_ms} ms</summary>
       <p>{usageText(view.usage)}</p>
-      <small>本地模式不调用外部模型。单独运行不计入本轮。</small>
+      <small>{view.mode==="dsh"?"DeepSeek Flash · 用量按收到的模型回执统计。":"本地模式不调用外部模型。"}单独运行不计入本轮。</small>
       {usageOpen && view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
         <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
         <p>{usageText(a)}</p>
@@ -197,7 +229,6 @@ const Log = memo(function Log({view}: {view:Session}) {
     })}
     {view.repair_history.map((report,i)=><details key={i}><summary>第 {i+1} 次纠错 · {report.issues.length} 项</summary>
       {report.issues.map((issue,j)=><p key={j}>{issue.business_id} · {issue.field} · {issue.action}</p>)}</details>)}
-    {q.pending_questions.map(question=><div className="diff" key={question}><b>请补充</b>　{question}</div>)}
     {view.status==="failed" && <p role="alert">{view.stop_reason==="snapshot_changed"
       ? "处理期间餐厅快照发生变化，本轮推荐已撤回。请重新提交需求。"
       : "执行失败 · " + view.stop_reason}</p>}
@@ -206,6 +237,11 @@ const Log = memo(function Log({view}: {view:Session}) {
 
 export function Workspace() {
   const [view,setView]=useState<Session>();
+  const [mode,setMode]=useState<"dsh"|"local">(initialMode);
+  const [ready,setReady]=useState<boolean>();
+  const [frames,setFrames]=useState<Progress[]>();
+  const online=mode==="dsh";
+  useEffect(()=>{void api.model().then(setReady).catch(()=>setReady(false));},[]);
   const [strategy,setStrategy]=useState<Strategy>("dynamic");
   const [text,write]=useState("");
   const [error,warn]=useState("");
@@ -223,13 +259,15 @@ export function Workspace() {
     try {
       const next=await task();
       if(id!==ticket.current) return;
-      if(next.mode!=="local" || next.snapshot_id!=="dianping-cn-v1") throw Error("收到非本地快照会话，已停止展示。");
+      if((next.mode!=="local" && next.mode!=="dsh") || next.snapshot_id!=="dianping-cn-v1") throw Error("会话来源不匹配，已停止展示。");
+      setMode(next.mode);setFrames(undefined);
       setView(next);setStrategy(next.strategy);
+      versions(next,sessionStorage,true);
       sessionStorage.setItem(saved,next.session_id);
       const entry = {
         id: next.session_id,
         title: [next.request.city || "待确认城市", next.request.members.length + " 人",
-          names[next.strategy], "V"+next.request_version, statuses[next.status]].join(" · "),
+          next.mode==="dsh"?"DeepSeek":"本地", names[next.strategy], "V"+next.request_version, statuses[next.status]].join(" · "),
       };
       const updated = [entry, ...recent.filter(r=>r.id!==entry.id)].slice(0,10);
       setRecent(updated);
@@ -250,14 +288,14 @@ export function Workspace() {
     return ()=>{ticket.current++};
   },[]);
   function reset(){
-    ticket.current++;sessionStorage.removeItem(saved);setView(undefined);write("");warn("");setBusy(false);open(false);
+    setFrames(undefined);ticket.current++;sessionStorage.removeItem(saved);setView(undefined);write("");warn("");setBusy(false);open(false);
   }
   async function probe(role:Role){
-    if(!view) return;
+    if(!view || busy || (online && !ready)) return;
     const id=++ticket.current;
     setBusy(true);show("正在单独执行…");
     try{
-      const result=await api.agent(role,{context:context(view)});
+      const result=await api.agent(role,{context:context(view)},mode);
       if(id!==ticket.current) return;
       const summary = JSON.stringify({role, success:result.success, errors:result.errors, data:result.data},null,2);
       show(summary.slice(0,8000)
@@ -276,10 +314,19 @@ export function Workspace() {
   }
   const q=view?.request;
   const rec = view ? verified(view) : null;
+  const questions = view?.status === "waiting" ? view.request.pending_questions : [];
+  const promptId = useId();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const msg = text.trim();
-    if (!busy && msg) {
+    if (!busy && msg && online) {
+      if(!ready) return;
+      const id=ticket.current+1;
+      setFrames([]);
+      void load(()=>api.live(msg,strategy,view,step=>{
+        if(id===ticket.current) setFrames(old=>[...(old??[]),step]);
+      }), true);
+    } else if (!busy && msg) {
       void load(() => view ? api.update(view.session_id, msg, view.request_version) : api.create(msg, strategy), true);
     }
   }
@@ -290,12 +337,12 @@ export function Workspace() {
       <a className="link" href="?demo">模拟演示</a>
       {recent.length>0 && <button className="local-history" aria-label="最近会话" disabled={busy}
         onClick={()=>showHistory(true)}><History/><span>最近会话</span></button>}
-      <button className="primary" onClick={reset}><Plus/>新建聚餐</button>
+      <button className="primary" disabled={busy && online} onClick={reset}><Plus/>新建聚餐</button>
     </div></header>
     <main className="wrap local">
       <section className="hero workspace-hero">
         <div className="hero-copy">
-          <div className="over"><span/>本地历史快照<em>/</em>{names[strategy]}</div>
+          <div className="over"><span/>{online?"DeepSeek Flash · 历史快照":"本地历史快照"}<em>/</em>{names[strategy]}</div>
           <h1>{q?.city && q.members.length ? q.city + " · " + q.members.length + " 人聚餐" : "这顿饭，一起选"}</h1>
           {q ? <div className="chips">
             {q.city && <span><MapPin/>{q.city}</span>}
@@ -309,13 +356,23 @@ export function Workspace() {
         <section className="panel left" aria-labelledby="collaboration-title">
           <div className="heading">
             <h2 id="collaboration-title"><MessagesSquare/>协作工作台</h2>
+            {!view && <div className="engines" role="group" aria-label="运行模式">
+              <button disabled={busy} aria-pressed={!online} onClick={()=>{setMode("local");setFrames(undefined);warn("");}}>本地</button>
+              <button disabled={busy} aria-pressed={online} onClick={()=>{setMode("dsh");warn("");}}>DeepSeek</button>
+            </div>}
             {view && <div className="panel-actions">
               <button className="faint icon-button" aria-label="刷新会话" title="刷新会话" disabled={busy}
                 onClick={() => void load(() => api.session(view.session_id))}><RefreshCw/></button>
               <button className="faint" disabled={busy} onClick={() => { show(""); open(true); }}><Code2/>单独运行</button>
             </div>}
           </div>
-          <div className={view ? "chat has-run" : "chat"}>
+          {online && <div className="model-note">
+            {ready===false ? <strong role="alert">DeepSeek 未配置，请检查后端并刷新页面。</strong> :
+             ready===undefined ? "检查本机配置中…" : <>
+              <strong>按量计费</strong> 需求、历史需求和工具摘要会发给 DeepSeek，原始评论留在本机。
+             </>}
+          </div>}
+          <div className={view ? (questions.length ? "chat has-run has-question" : "chat has-run") : "chat"}>
             {view ? <Log key={view.run_id} view={view}/> : <>
               <fieldset className="strategy">
                 <legend>调度策略</legend>
@@ -340,15 +397,19 @@ export function Workspace() {
             </>}
           </div>
           <div className="send">
+            {questions.length > 0 && <div className="diff followup" role="status" id={promptId}>
+              <strong>请补充</strong>
+              {questions.map(question => <div key={question}>{question}</div>)}
+            </div>}
             <form onSubmit={submit}>
-              <textarea ref={composer} aria-label="聚餐需求" rows={2} disabled={busy} value={text} onChange={e => write(e.target.value)}
-                placeholder={view ? "补充需求，例如人均上限调整到 120 元" : "输入城市、人数、预算和每个人的偏好"}
+              <textarea ref={composer} aria-label="聚餐需求" aria-describedby={questions.length ? promptId : undefined} rows={2} disabled={busy} value={text} onChange={e => write(e.target.value)}
+                placeholder={questions.length ? "回复上方问题，或修改需求" : view ? "补充需求，例如人均上限调整到 120 元" : "输入城市、人数、预算和每个人的偏好"}
                 onKeyDown={e => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) e.currentTarget.form?.requestSubmit();
                 }}/>
-              <button className="primary" aria-label="发送" disabled={busy || !text.trim()}><ArrowUp/><span>发送</span></button>
+              <button className="primary" aria-label={online?"发送给 DeepSeek，按量计费":"发送"} disabled={busy || !text.trim() || (online && !ready)}><ArrowUp/><span>{online?"发送 · 计费":"发送"}</span></button>
             </form>
-            {busy && <p role="status">正在处理本地请求…</p>}
+            {busy && <p role="status">{online && frames?"DeepSeek 执行中，请勿刷新或重复提交。":"正在处理请求…"}</p>}
             {error && <p role="alert">{error}</p>}
             {error && !view && sessionStorage.getItem(saved) && <button className="refresh" disabled={busy}
               onClick={() => {
@@ -360,15 +421,17 @@ export function Workspace() {
         </section>
         <section className="right" id="recommendations" tabIndex={-1} aria-labelledby="results-title">
           <div className="heading">
-            <h2 id="results-title"><Sparkles/>推荐结果</h2>
+            <h2 id="results-title"><Sparkles/>{online && (!view || frames)?"协作过程":"推荐结果"}</h2>
             <span className="status" data-state={busy ? "running" : view?.status ?? "idle"}>
               {busy ? "处理中" : view ? statuses[view.status] : "等待需求"}
             </span>
           </div>
+          {(online||view) && <Collaboration version={frames?(view?.request_version??0)+1:view?.request_version??1} view={frames?undefined:view}
+            frames={frames} interrupted={!!frames && !busy}/>}
           {view ? <>
-            {busy && rec && <p className="updating" role="status">正在处理请求，当前显示上次核验结果。</p>}
+            {(busy || frames) && rec && <p className="updating" role="status">{busy?"正在处理请求，当前显示上次核验结果。":"本轮未完成，以下为上次核验结果。"}</p>}
             <Results key={view.run_id + "/" + view.status} view={view}/>
-          </> : busy ? <div className="empty">正在读取快照与核验结果…</div> :
+          </> : online ? null : busy ? <div className="empty">正在读取快照与核验结果…</div> :
             <div className="panel intro">
               <div className="intro-icon"><ListChecks/></div>
               <h3>提交需求后查看推荐</h3>
@@ -392,8 +455,8 @@ export function Workspace() {
       }}><span>{r.title}<small>会话 {r.id.slice(0,8)}</small></span><ChevronRight/></button>)}
     </Dialog>}
     {panel && <Dialog title="单独运行角色" close={()=>open(false)}>
-      <p>使用当前版本的输入。执行记录会追加到轨迹，群聊结果保持不变。</p>
-      <div className="roles">{roles.map((role,i)=><button key={role} disabled={busy} className="faint" onClick={()=>probe(role)}>{titles[i]}</button>)}</div>
+      <p>{online && <strong>点击角色将调用 DeepSeek，按量计费。</strong>}使用当前版本的输入。执行记录会追加到轨迹，群聊结果保持不变。</p>
+      <div className="roles">{roles.map((role,i)=><button key={role} disabled={busy || (online && !ready)} className="faint" onClick={()=>probe(role)}>{titles[i]}</button>)}</div>
       {output && <pre>{output}</pre>}
     </Dialog>}
   </>;

@@ -6,7 +6,8 @@ from contextlib import closing
 import unicodedata
 from pathlib import Path
 
-from backend.app.schemas.contracts import AllergyNotice, DishAlert
+from backend.app.orchestration.review_dishes import extract, review_notice
+from backend.app.schemas.contracts import AllergyNotice, DishAlert, ReviewAllergyNotice
 
 RULES = json.loads(Path(__file__).with_name("allergen-v1.json").read_text("utf8"))
 
@@ -37,6 +38,10 @@ def notice(pairs, row, snapshot, key):
         name, _, count = token.rpartition("=")
         if name and re.fullmatch("[0-9]+", count) and count.strip("0"):
             names.add(name)
+    return count_names(pairs, names, snapshot, key)
+
+
+def count_names(pairs, names, snapshot, key):
     alerts, direct, possible = [], set(), set()
     for member, allergen in pairs:
         hits = {name for name in names if allergen and allergen in name}
@@ -54,23 +59,35 @@ def notice(pairs, row, snapshot, key):
 
 def warning(info):
     parts = ["【过敏待核实】"]
+    fallback = isinstance(info, ReviewAllergyNotice)
+    if fallback:
+        parts.append(f"推荐菜缺失，从{info.review_count}条去重评论中识别到{info.dish_count}个候选菜名。")
     for a in info.alerts:
         text = []
         if a.explicit:
             text.append("菜名明确命中：" + "、".join(a.explicit))
         if a.possible:
             text.append("可能含有：" + "、".join(a.possible))
+        if fallback and a.allergen in info.ingredient_mentions:
+            text.append("另有评论提到该过敏原，未计入菜品数")
         if not text:
-            text.append("菜名未命中" if info.dish_count else "无推荐菜数据")
+            text.append("菜名未命中" if info.dish_count else ("未提取到菜名" if fallback else "无推荐菜数据"))
         parts.append(f"{a.member_id}（{a.allergen or '过敏原未明确'}）" + "，".join(text))
     parts.append("请向商家确认配料和交叉接触情况。分数仅表示偏好匹配。")
     return " ".join(parts)
 
 
-def mark_pending(result, request, path, snapshot):
+def mark_pending(result, request, path, snapshot, insights=None):
     pairs = allergies(request)
     if not pairs or not result.success:
         return result
+    samples = {}
+    if insights:
+        for ref in insights.evidence:
+            if ref.field == "content" and ref.review_id is not None:
+                if ref.snapshot_id != snapshot:
+                    raise ValueError("Review snapshot mismatch")
+                samples.setdefault(ref.business_id, set()).add(ref.review_id)
     rec = result.data
     rec.pending.extend(rec.ranking)
     rec.ranking.clear()
@@ -85,6 +102,18 @@ def mark_pending(result, request, path, snapshot):
             if not row:
                 raise ValueError("Missing business for allergy assessment")
             d.allergy = notice(pairs, dict(row), snapshot, key)
+            if not d.allergy.dish_count and key in samples:
+                reviews = []
+                for rid in sorted(samples[key]):
+                    review = db.execute("SELECT content FROM review WHERE business_id=? AND review_id=?",
+                                        (key, rid)).fetchone()
+                    if not review or not review[0]:
+                        raise ValueError("Missing or cross-store review")
+                    reviews.append((rid, review[0]))
+                count, dishes, mentions = extract(reviews, (term for _, term in pairs))
+                if count:
+                    base = count_names(pairs, set(dishes), snapshot, key)
+                    d.allergy = review_notice(base, count, dishes, mentions, snapshot, key)
             d.constraints["restrictions"] = "UNKNOWN"
             detail = "全员未设置软偏好" if d.reason == "硬约束通过，全员未设置软偏好" else d.reason
             d.reason = warning(d.allergy) + " " + detail

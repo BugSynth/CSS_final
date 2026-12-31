@@ -1,3 +1,58 @@
+import type {Session, RunUsage, Strategy} from "./session.ts";
+
+export type Progress =
+  | { phase:"start"; role:Role; trigger:string }
+  | { phase:"call"; tool:string }
+  | { phase:"receipt"; ok:boolean }
+  | { phase:"finish"; action:string; rejected:boolean; usage:RunUsage["attempts"][number];
+      members?:number; shops?:number; evidence?:number; verdict?:string; issues?:number };
+
+export function modelFailure(code?:string) {
+  switch (code) {
+    case "stale_context": return "需求已更新，请重新获取会话。";
+    case "dsh_disabled": return "当前服务未开启 DeepSeek，请切换本地模式或检查后端配置。";
+    case "model_rate_limited": return "DeepSeek 请求过于频繁，请稍后再试。";
+    case "model_timeout": return "DeepSeek 响应超时，请稍后再试。";
+    case "model_request_rejected": return "模型服务拒绝了请求，请检查密钥、余额和模型配置。";
+    case "invalid_model_response": return "需求解析结果格式异常，请简化描述后重试。";
+    case "invalid_local_input": return "请检查人数、预算和距离。";
+    default: return "本轮未完成，请核对执行记录或后端配置。";
+  }
+}
+
+async function live(path:string, body:object, onProgress:(step:Progress)=>void):Promise<Session> {
+  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
+    Accept:"application/x-ndjson"},body:JSON.stringify(body)});
+  if (!response.ok) {
+    const data=await response.json().catch(()=>null);
+    throw Object.assign(Error(modelFailure(data?.detail)),{status:response.status});
+  }
+  if (!response.body || !response.headers.get("content-type")?.includes("application/x-ndjson"))
+    throw Error("服务未返回执行流，请检查版本。请勿重复提交。");
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let tail="";
+  try {
+    while (true) {
+      const {value,done}=await reader.read();
+      if(done) break;
+      const lines=(tail+value).split("\n");
+      tail=lines.pop()!;
+      for(const line of lines) {
+        if(!line.trim()) continue;
+        const item=JSON.parse(line);
+        if(item.phase==="error") throw Object.assign(Error(modelFailure(item.code)),
+          {status:item.code==="stale_context"?409:502});
+        if(item.phase==="result") {
+          if(item.view?.mode!=="dsh") throw Error("运行模式不符，已停止展示。");
+          return item.view;
+        }
+        onProgress(item);
+      }
+    }
+    throw Error("连接已中断，本轮可能仍在运行。请勿重复提交。");
+  } finally { reader.releaseLock(); }
+}
+
 export const roles = [
   "requirement",
   "restaurant",
@@ -37,6 +92,10 @@ export function httpClient(base = "/api") {
       } else if (response.status === 409) {
         message = "需求已更新，请重新获取会话";
       }
+      if (path.includes("mode=dsh") && response.status!==409) {
+        const data = await response.json().catch(()=>null);
+        message = response.status===422 ? "当前缺少角色输入，请先补充需求。" : modelFailure(data?.detail);
+      }
       throw Object.assign(Error(message), { status: response.status });
     }
     return response.json();
@@ -53,8 +112,16 @@ export function httpClient(base = "/api") {
       }),
     events: (run: string, after_seq = 0) =>
       call("/runs/" + id(run) + "/events?after_seq=" + after_seq),
-    agent: (role: Role, input: object) =>
-      call("/agents/" + role + "/runs?mode=local&from_session=true", input),
+    model: async () => {
+      const response=await fetch(base+"/health",{cache:"no-store"});
+      return response.ok && response.headers.get("X-Hexi-Model")==="deepseek-flash";
+    },
+    live: (message:string, strategy:Strategy, previous:Session|undefined, step:(e:Progress)=>void) =>
+      previous ? live(base+"/sessions/"+id(previous.session_id)+"/messages",
+          {message, request_version:previous.request_version},step)
+        : live(base+"/sessions",{mode:"dsh",message,strategy,snapshot_id:"dianping-cn-v1"},step),
+    agent: (role: Role, input: object, mode:"local"|"dsh"="local") =>
+      call("/agents/" + role + "/runs?mode="+mode+"&from_session=true", input),
     evidence: (run: string, shop: string, signal?: AbortSignal) =>
       call("/runs/" + id(run) + "/evidence/" + id(shop), undefined, signal),
     health: () => call("/health"),

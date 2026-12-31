@@ -888,12 +888,16 @@
           "allergy": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/ReviewAllergyNotice"
+              },
+              {
                 "$ref": "#/components/schemas/AllergyNotice"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Allergy"
           },
           "business_id": {
             "type": "string",
@@ -957,12 +961,16 @@
           "allergy": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/ReviewAllergyNotice"
+              },
+              {
                 "$ref": "#/components/schemas/AllergyNotice"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Allergy"
           },
           "business_id": {
             "type": "string",
@@ -1724,6 +1732,79 @@
           "candidates"
         ],
         "title": "RestaurantInsights"
+      },
+      "ReviewAllergyNotice": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "dish_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Dish Count"
+          },
+          "explicit_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Explicit Count"
+          },
+          "possible_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Possible Count"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/DishAlert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
+          "review_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Review Count"
+          },
+          "review_dishes": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Review Dishes"
+          },
+          "ingredient_mentions": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ingredient Mentions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "source_ref",
+          "dish_count",
+          "explicit_count",
+          "possible_count",
+          "alerts",
+          "review_count",
+          "review_dishes",
+          "ingredient_mentions"
+        ],
+        "title": "ReviewAllergyNotice"
       },
       "ReviewExcerpt": {
         "properties": {

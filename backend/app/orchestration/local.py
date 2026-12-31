@@ -16,6 +16,7 @@ from backend.app.orchestration.reuse import ShopCache, plan_reuse, snapshot_revi
 from backend.app.orchestration.sampling import ScheduledInput, SessionSearch, search_for
 from backend.app.orchestration.routing import after_tool_failure, after_verification
 from backend.app.orchestration.usage import record
+from backend.app.orchestration.progress import emit, finish_step
 from backend.app.schemas.api import AgentInput, AgentOutput, RunUsage, SessionView
 from backend.app.schemas.contracts import RunEvent, TaskContext
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
@@ -48,7 +49,7 @@ def dispatch(role, body, path=DB):
         primary = preference_request(body.request).model_copy(update={"target_avg_cost_cny": None})
         result = recommendation.run(ctx, primary, body.insights)
         try:
-            mark_pending(result, body.request, path, ctx.snapshot_id)
+            mark_pending(result, body.request, path, ctx.snapshot_id, body.insights)
             if result.success:
                 rank(body.request, body.insights, result.data, path)
                 result.evidence_refs = sorted({ref for bucket in (result.data.ranking, result.data.pending,
@@ -170,6 +171,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         return AgentInput(context=ctx, message=body.message, origin=body.origin,
                           request=previous.request if previous else None)
 
+    emit("start", role="requirement", trigger="user_reply" if previous else "user_request")
     usage = RunUsage()
     start_ns = perf_counter_ns()
     try:
@@ -210,6 +212,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         item.seq = seq
     view.events = events
     store.start(view)
+    finish_step(view, events[-2] if view.reuse else events[-1])
     # Only the verifier sees the candidate draft. Readers see the last committed state.
     draft = None
     count, attempt = 1, 1
@@ -226,6 +229,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
             ctx.task_id = f"{run_id}:{count}"
         ctx.attempt = attempt
         store.append(view, event(ctx, "scheduler", role, trigger, "dispatch", "running", "accepted"))
+        emit("start", role=role, trigger=trigger)
         inputs = (requirement_input() if role == "requirement" else ScheduledInput(
             context=ctx, request=view.request, insights=view.insights, recommendation=draft))
         if role == "restaurant":
@@ -290,6 +294,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         if rejected:
             entry.result_ref = f"repair_history/{len(view.repair_history)-1}"
         store.append(view, entry)
+        finish_step(view, entry)
         trigger = "verification_failed" if rejected else OUTPUTS[role] + "_ready"
         role, attempt = action, 1
     return view

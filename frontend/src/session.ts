@@ -10,6 +10,9 @@ export type Decision = {
   evidence_refs: string[];
   allergy?: {
     source_ref: string; dish_count: number; explicit_count: number; possible_count: number;
+    review_count?: number;
+    review_dishes?: Record<string, number[]>;
+    ingredient_mentions?: Record<string, number[]>;
     alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[];
   } | null;
 };
@@ -17,9 +20,9 @@ export const buckets = ["ranking", "pending", "rejected"] as const;
 export type Bucket = typeof buckets[number];
 export type Recommendation = Record<Bucket, Decision[]>;
 export type RunEvent = {
-  event_id: string; run_id: string; request_version: number; seq: number;
+  session_id?: string; evidence_refs?: string[]; event_id: string; run_id: string; request_version: number; seq: number;
   action: string; sender: string; recipient: string; trigger: string;
-  status: string; disposition: string; task_id: string; result_ref: string | null;
+  status: string; disposition: string; task_id: string; attempt: number; result_ref: string | null;
 };
 type ReviewReport = { verdict: string; issues: {field: string; action: string; business_id?: string}[] };
 type Usage = {
@@ -42,7 +45,7 @@ export function usageText(usage: Usage) {
 }
 
 export type Session = {
-  usage?: RunUsage | null;
+  parent_run_id?: string | null; usage?: RunUsage | null;
   session_id: string; run_id: string; request_version: number; snapshot_id: string;
   mode: string; strategy: Strategy; status: "running" | "waiting" | "completed" | "failed" | "cancelled";
   stop_reason: string | null; events: RunEvent[]; completed_tasks: string[]; invalidated_tasks: string[];
@@ -68,6 +71,11 @@ export function verified(view: Session) {
 
 export function dishSummary(info: Decision["allergy"]) {
   if (!info) return null;
+  if (info.review_count) {
+    return info.dish_count
+      ? `评论候选菜名 ${info.dish_count} 个，明确命中 ${info.explicit_count} 个，可能命中 ${info.possible_count} 个。评论无法确认在售情况或配料。`
+      : "评论中未识别到可靠菜名，仍需向商家核实。";
+  }
   if (!info.dish_count) return "没有推荐菜数据，仍需向商家核实。";
   return `推荐菜共 ${info.dish_count} 道，菜名明确命中 ${info.explicit_count} 道，可能命中 ${info.possible_count} 道。菜名不能确认配料。`;
 }

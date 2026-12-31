@@ -98,7 +98,10 @@ def check_decisions(req, data, rec, matches, issue, provider):
             decisions[d.business_id] = bucket, d
     refs = defaultdict(set)
     secondary_refs = defaultdict(set)
+    review_ids = defaultdict(list)
     for e in data.evidence:
+        if pairs and e.field == "content" and e.review_id is not None:
+            review_ids[e.business_id].append(e.review_id)
         if audit and e.field in QUALITY:
             secondary_refs[e.business_id].add(e.evidence_id)
         if e.field in FIELDS:
@@ -154,7 +157,8 @@ def check_decisions(req, data, rec, matches, issue, provider):
         info = None
         if key in pending_scores:
             version = data.sampling_manifest.snapshot_id
-            info = audit_notice(pairs, provider.get_business(version, key), version, key)
+            info = audit_notice(pairs, provider.get_business(version, key), version, key,
+                                provider, review_ids[key])
         compare("allergy", info, d.allergy)
         if key not in shops:
             reason = "检索阶段缺少硬约束依据"

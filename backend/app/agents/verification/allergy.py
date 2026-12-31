@@ -2,13 +2,27 @@
 import re
 
 from backend.app.orchestration.allergy import RULES, normalize
-from backend.app.schemas.contracts import AllergyNotice, DishAlert
+from backend.app.orchestration.review_dishes import VERSION, extract
+from backend.app.schemas.contracts import AllergyNotice, DishAlert, ReviewAllergyNotice
 
 
-def audit_notice(pairs, row, version, key):
+def audit_notice(pairs, row, version, key, provider, review_ids):
     raw = normalize(row.get("dishes") or "").strip("{}")
     menu = sorted({name for name, count in re.findall(r"(?:^|,)([^,]+?)=([0-9]+)(?=,|$)", raw)
                    if any(c != "0" for c in count)})
+    extra = {}
+    if not menu and review_ids:
+        # Rebuild from the audited sample, never from the recommender's proposed IDs or names.
+        reviews = []
+        for rid in review_ids:
+            review = provider.get_review(version, rid)
+            if not review or review["business_id"] != key or review["review_id"] != rid:
+                raise ValueError("Mismatched dish review")
+            reviews.append((rid, review["content"]))
+        count, names, terms = extract(reviews, [term for _, term in pairs])
+        if count:
+            menu = sorted(names)
+            extra = dict(review_count=count, review_dishes=names, ingredient_mentions=terms)
     explicit, possible, alerts = set(), set(), []
     for member, term in pairs:
         hits, uncertain = [], []
@@ -26,6 +40,9 @@ def audit_notice(pairs, row, version, key):
             status = "explicit"
         alerts.append(DishAlert(member_id=member, allergen=term, status=status,
                                 explicit=hits, possible=uncertain))
-    return AllergyNotice(version=RULES["version"], source_ref=f"{version}:{key}:dishes:0",
-                         dish_count=len(menu), explicit_count=len(explicit),
-                         possible_count=len(possible.difference(explicit)), alerts=alerts)
+    model = ReviewAllergyNotice if extra else AllergyNotice
+    source = VERSION if extra else "dishes:0"
+    return model(version=RULES["version"] + ("+" + VERSION if extra else ""),
+                 source_ref=f"{version}:{key}:{source}", dish_count=len(menu),
+                 explicit_count=len(explicit), possible_count=len(possible.difference(explicit)),
+                 alerts=alerts, **extra)

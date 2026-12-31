@@ -6,6 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from statistics import mean
 
+from backend.tests.legacy_allergy import menu_only
 from backend.app.orchestration.local import dispatch, SNAPSHOT_ID, SCORING
 from backend.app.orchestration.sampling import SessionSearch
 from backend.app.orchestration.followup import question
@@ -47,9 +48,10 @@ def run(job):
     # Save the complete new result and independently compare the Day 7 wire
     # format. The original report omitted pre-sampling exclusions and used
     # shorter messages for unresolved prices and uncovered preferences.
-    legacy = rec.model_copy(update={"rejected": [], "pending": []})
+    prior = menu_only(rec)
+    legacy = prior.model_copy(update={"rejected": [], "pending": []})
     missing = set(data.pending_ids)
-    for decision in rec.pending:
+    for decision in prior.pending:
         old = decision.model_copy()
         if decision.business_id in missing:
             old.constraints = {"eligibility": "UNKNOWN"}
@@ -60,7 +62,7 @@ def run(job):
     previous = dict(
         sample_sha256=hashlib.sha256(data.model_dump_json(exclude={"filtered"}).encode()).hexdigest(),
         ranking_sha256=hashlib.sha256(legacy.model_dump_json().encode()).hexdigest())
-    return previous, dict(case=case, seed=seed, size=len(data.candidates), first=top.business_id,
+    return previous, dict(ranking_sha256=hashlib.sha256(prior.model_dump_json().encode()).hexdigest()), dict(case=case, seed=seed, size=len(data.candidates), first=top.business_id,
                 full=bool(index < 6 and all(s.lower == 100 for s in top.scores)),
                 question=ask, min_member=min(s.lower for s in top.scores),
                 reviews=sum(e.field == "content" for e in data.evidence),
@@ -68,6 +70,7 @@ def run(job):
                 ranking_sha256=hashlib.sha256(rec.model_dump_json().encode()).hexdigest())
 
 
+REVIEW_EXPECTED = "1be0276a353dba015edb4d8674da83cfa8ff733c581d36d70f39304bfaf51296"
 FULL_EXPECTED = "62dedef5db7925cecf14f1231fbbdcea3670ece36bd258b9c9f5da1938505172"
 EXPECTED = "8970ce6ac2f2fa63eed6c1cba976e88976f905d8c82d28f52756e7a524b395da"
 
@@ -80,8 +83,11 @@ def main():
     jobs = [(i, seed) for i in range(len(CASES)) for seed in range(10)]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         pairs = list(pool.map(run, jobs))
-    results = [current for _, current in pairs]
-    previous = [current | old for old, current in pairs]
+    results = [current for _, _, current in pairs]
+    previous = [current | old for old, _, current in pairs]
+    day10 = [current | old for _, old, current in pairs]
+    baseline = hashlib.sha256(json.dumps(day10, ensure_ascii=False, sort_keys=True, indent=2).encode()).hexdigest()
+    print("Day 10 compatibility SHA-256", baseline)
     old_payload = json.dumps(previous, ensure_ascii=False, sort_keys=True, indent=2).encode()
     original = hashlib.sha256(old_payload).hexdigest()
     print("Day 7 compatibility SHA-256", original)
@@ -94,7 +100,8 @@ def main():
           mean(r["size"] for r in results[:60]), "questions", sum(bool(r["question"]) for r in results))
     digest = hashlib.sha256(payload).hexdigest()
     print("Result SHA-256", digest)
-    assert digest == FULL_EXPECTED, "Investigate the full sample, decisions and pre-sampling exclusions"
+    assert baseline == FULL_EXPECTED, "Investigate the full sample, decisions and pre-sampling exclusions"
+    assert digest == REVIEW_EXPECTED, "Investigate the review extraction and evidence references"
     assert original == EXPECTED, "Investigate changes to the sampled evidence, decisions or order"
 
 

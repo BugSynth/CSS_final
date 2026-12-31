@@ -165,8 +165,15 @@ class AllergyNotice(Contract):
     alerts: list[DishAlert]
 
 
+class ReviewAllergyNotice(AllergyNotice):
+    # IDs refer to this shop's sampled reviews. Neither raw text nor arbitrary phrases are stored.
+    review_count: int = Field(ge=1)
+    review_dishes: dict[str, list[int]]
+    ingredient_mentions: dict[str, list[int]]
+
+
 class Decision(Contract):
-    allergy: AllergyNotice | None = None
+    allergy: ReviewAllergyNotice | AllergyNotice | None = None
     business_id: str
     constraints: dict[str, Verdict]
     scores: list[MemberScore] = Field(default_factory=list)

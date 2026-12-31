@@ -12,11 +12,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.agents.requirement.parser import parse
+from backend.app.live import MEDIA_TYPE, configured_model, stream_session
 from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
 from backend.app.orchestration.reuse import snapshot_revision
+from backend.app.orchestration.review_dishes import review_excerpt
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
@@ -91,6 +93,9 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     @api.middleware("http")
     async def snapshot_header(request, call_next):
         response = await call_next(request)
+        if request.url.path == "/api/health":
+            response.headers["X-Hexi-Model"] = configured_model()
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Snapshot-Id"] = getattr(request.state, "snapshot_id", SNAPSHOT)
         return response
 
@@ -126,8 +131,13 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         return JSONResponse(status_code=504 if str(exc) == "model_timeout" else 502,
                             content={"detail": str(exc)})
 
-    async def local_run(body, previous=None):
-        check_mode(previous.mode if previous else body.mode)
+    async def local_run(body, request, previous=None):
+        mode = previous.mode if previous else body.mode
+        check_mode(mode)
+        if mode == "dsh" and request.headers.get("accept") == MEDIA_TYPE:
+            if configured_model() == "off":
+                raise HTTPException(503, "dsh_disabled")
+            return stream_session(store, body, previous, snapshot_path)
         try:
             return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
         except (ValueError, ArithmeticError):
@@ -141,7 +151,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     async def create_session(body: CreateSession | LocalSession, request: Request) -> SessionView:
         if isinstance(body, LocalSession):
             request.state.snapshot_id = SNAPSHOT_ID
-            return await local_run(body)
+            return await local_run(body, request)
         return save(build_session(body.message))
 
     @api.get("/api/sessions/{session_id}")
@@ -157,7 +167,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if body.request_version != previous.request_version:
             return conflict(previous)
         if previous.snapshot_id == SNAPSHOT_ID:
-            return await local_run(body, previous)
+            return await local_run(body, request, previous)
         if body.origin:
             raise HTTPException(422, "origin_requires_local_session")
         return save(build_session(body.message, previous))
@@ -284,6 +294,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         rec = view.recommendation
         cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
                  for d in group if d.business_id == business_id for ref in d.evidence_refs}
+        info = next((d.allergy for d in rec.pending if d.business_id == business_id), None)
         excerpts = []
         try:
             with src.reader(view.snapshot_id) as reader:
@@ -297,7 +308,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                     if not review or review["business_id"] != business_id:
                         raise HTTPException(409, "review_owner_mismatch")
                     excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
-                                  time_ms=review["time_ms"], excerpt=review["content"][:240],
+                                  time_ms=review["time_ms"], excerpt=review_excerpt(review["content"], info, e.review_id),
                                   cited=e.evidence_id in cited))
             if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
                 raise HTTPException(409, "snapshot_changed")

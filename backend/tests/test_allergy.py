@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from backend.app.main import create_app
 from backend.app.orchestration.local import SNAPSHOT_ID
 from backend.app.services.dianping import DB
+from backend.app.schemas.contracts import RecommendationSet
+from backend.tests.legacy_allergy import menu_only
 
 MESSAGE = "上海两人聚餐，甲喜欢本帮菜，乙花生过敏，人均最多80元。"
 
@@ -96,6 +98,11 @@ def test_real_snapshot_replay(tmp_path):
     assert results[0] == results[1] == results[2]
     rec = results[0]
     assert not rec["ranking"] and len(rec["pending"]) == 20
+    review_data = [d["allergy"] for d in rec["pending"] if "review_count" in d["allergy"]]
+    assert len(review_data) == 4 and all(a["review_dishes"] for a in review_data)
+    current = json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(current).hexdigest() == "3976cad5d38e165a0a2b8bbefda7a34e361b2a0c5ebb49ca34518571cd3b5a74"
+    rec = menu_only(RecommendationSet.model_validate(rec)).model_dump()
     # Day 7 omitted shops rejected before sampling. Keep its original digest
     # for every other field, and check the new full payload separately.
     assert rec["rejected"] and all(d["constraints"]["max_avg_cost_cny"] == "FAIL" for d in rec["rejected"])
@@ -125,3 +132,49 @@ def test_original_allergy_baseline():
     assert hashlib.sha256(full).hexdigest() == "77ed60873af61c1a26650c37e1eccb3963ed3db88514c9e492d585f18e6e933d"
     payload = json.dumps(dict(result.data.model_dump(), rejected=[]), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(payload).hexdigest() == "97ad4ab9309be0f1ce5b1a0cb492fb1f8bce3dc2527591132bad85463f030a97"
+
+
+def test_missing_menu_rebuilds_from_own_sample_and_checks_sources(client, restaurant_sample):
+    path, _, _ = restaurant_sample
+    long_review = "风景很好。" * 65 + "点了宫保鸡丁、花生汤，蘸料还放了花生。"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE business SET dishes='{}' WHERE business_id='s80'")
+        db.execute("UPDATE review SET content=? WHERE review_id=2", (long_review,))
+        db.execute("UPDATE review SET content='花生汤和花生汤都喝了。' WHERE review_id=3")
+        db.execute("UPDATE review SET content='花生虾好吃' WHERE review_id=4")
+    view = create(client, MESSAGE.replace("80", "120"))
+    rec = view["recommendation"]
+    assert not rec["ranking"]
+    dishes = {item["business_id"]: item for item in rec["pending"]}
+    assert "review_dishes" not in dishes["s100"]["allergy"]  # native dish data takes priority
+    info = dishes["s80"]["allergy"]
+    assert info["review_dishes"] == {"花生汤": [2, 3], "宫保鸡丁": [2]}
+    assert info["ingredient_mentions"] == {"花生": [2]}
+    assert info["review_count"] == 2
+    assert info["version"] == "allergen-v1+review-dishes-v1"
+    assert info["source_ref"] == f"{SNAPSHOT_ID}:s80:review-dishes-v1"
+    assert (info["dish_count"], info["explicit_count"], info["possible_count"]) == (2, 1, 1)
+    assert dishes["s80"]["constraints"]["restrictions"] == "UNKNOWN"
+    assert "风景很好" not in json.dumps(view, ensure_ascii=False)
+    detail = client.get(f"/api/runs/{view['run_id']}/evidence/s80").json()
+    excerpt = next(r["excerpt"] for r in detail["reviews"] if r["review_id"] == 2)
+    assert "花生汤" in excerpt and len(excerpt) <= 240
+    ctx = {k: view[k] for k in ("session_id", "run_id", "request_version", "snapshot_id")}
+    info["review_dishes"]["花生汤"] = [4]
+    result = client.post("/api/agents/verification/runs?mode=local&from_session=true",
+                         json={"context": dict(ctx, task_id="audit"), "recommendation": rec}).json()
+    assert result["data"]["verdict"] == "FAIL"
+    assert any(i["field"] == "allergy" for i in result["data"]["issues"])
+
+
+def test_review_rules_are_stable_and_do_not_invent_dishes():
+    from backend.app.orchestration.review_dishes import extract
+    samples = [(11, "我对花生过敏，没点花生汤。隔壁的红烧肉。"),
+               (10, "没有花生，没放花生，不含花生，花生汤售罄。"),
+               (5, "吃了胡萝卜蛋糕、胡萝卜蛋糕。"),
+               (8, " 吃了胡萝卜蛋糕、胡萝卜蛋糕。 "),
+               (14, "蘸料含花生。")]
+    expected = (4, {"胡萝卜蛋糕": [5]}, {"花生": [14]})
+    assert extract(samples, ["花生"]) == extract(reversed(samples), ["花生"]) == expected
+    assert extract([(2, "仅有花生碎")], ["花生"]) == (1, {}, {"花生": [2]})
+    assert extract([(2, "服务很好")], ["花生"]) == (1, {}, {})

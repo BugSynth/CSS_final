@@ -85,6 +85,8 @@
   border: 0;
 }
 .local .send .primary { padding: 8px 10px; min-height: 41px; }
+.local .followup { margin: 0 0 10px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.local .followup strong { color: var(--brand); }
 .local .send p { margin: 8px 0 0; }
 .local .send [role="alert"] { color: #942c28; }
 .local .refresh { color: var(--brand); margin-top: 8px; }
@@ -168,6 +170,7 @@
 @media (min-width: 851px) {
   .local .left { position: sticky; top: 12px; }
   .local .chat.has-run { max-height: min(530px, 49vh); }
+  .local .chat.has-question { max-height: clamp(145px, 100vh - 585px, 415px); }
 }
 @media (max-width: 850px) {
   .local .grid { grid-template-columns: minmax(0, 1fr); }
@@ -194,3 +197,14 @@
 @media (prefers-reduced-motion: reduce) {
   .local *, .workspace-header *, .local-dialog * { transition: none !important; }
 }
+
+.dish-clues {padding:14px;background:#fff8ee;border:1px solid #f1ddbc;border-radius:12px;margin:14px 0}
+.dish-clues h3 {margin:0}
+.dish-clues>strong {font-size:13px;color:#8b4319}
+.dish-clues>div {display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dish-clues button,.local .dish-source {font-size:12px;background:white;border:1px solid #e4d9c9;padding:5px 9px;border-radius:8px;color:#634e3d}
+.dish-clues button[data-risk=true],.local .dish-source {background:#ffebd0;color:#803f11;border-color:#e8c6a2}
+.dish-clues button[aria-pressed=true] {background:#81452d;color:white}
+.dish-clues aside {margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+.dish-clues blockquote {background:white}
+.local .dish-source {display:inline-block;margin-top:5px;width:fit-content}

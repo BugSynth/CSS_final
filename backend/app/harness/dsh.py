@@ -11,6 +11,7 @@ from threading import Event, Timer
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from backend.app.schemas.contracts import Role
+from backend.app.orchestration.progress import emit
 
 ROOT = Path(__file__).resolve().parents[3]
 SESSIONS = ROOT / "data/dsh-sessions"
@@ -91,6 +92,12 @@ def rpc(process, sequence, method, params, events):
                 event = frame["params"]["event"]
                 validate_event(event)
                 events.append(event)
+                if event["type"] == "tool/call":
+                    name = event["data"]["name"]
+                    if any(name in tools for tools in TOOLS.values()):
+                        emit("call", tool=name)
+                elif event["type"] == "tool/result":
+                    emit("receipt", ok=event["data"]["message"].get("isError") is False)
         except (ValueError, TypeError, AttributeError, KeyError):
             raise HarnessError("invalid_model_frame") from None
         if frame.get("id") == sequence and "method" not in frame:

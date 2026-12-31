@@ -61,7 +61,98 @@ test("过敏统计使用去重后的菜品数，缺数据或零命中均保留�
     /共 6 道，菜名明确命中 1 道，可能命中 2 道/);
 });
 
+test("DeepSeek 流处理中文跨块、角色交接与付费模式选择",async t=>{
+  const lines=[{phase:"start",role:"requirement",trigger:"user_request"},
+    {phase:"finish",action:"restaurant",label:"检索"},{phase:"result",view:{mode:"dsh"}}];
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async (url,init)=>{
+    calls.push({url,accept:init.headers.Accept,body:JSON.parse(init.body)});
+    const bytes=new TextEncoder().encode(lines.map(l=>JSON.stringify(l)+"\n").join(""));
+    return new Response(new ReadableStream({start(c){
+      for(const byte of bytes)c.enqueue(Uint8Array.of(byte));
+      c.close();
+    }}),{headers:{"Content-Type":"application/x-ndjson"}});
+  });
+  const events=[],api=httpClient();
+  assert.equal((await api.live("上海两人","dynamic",undefined,e=>events.push(e))).mode,"dsh");
+  assert.deepEqual(events,lines.slice(0,2));
+  await api.live("改预算","dynamic",{session_id:"a",request_version:2},()=>{});
+  assert.equal(calls[0].body.mode,"dsh");
+  assert.equal(calls[0].accept,"application/x-ndjson");
+  assert.equal(calls[1].url,"/api/sessions/a/messages");
+  assert.deepEqual(calls[1].body,{message:"改预算",request_version:2});
+});
+
+test("流中断和版本冲突均不自动重发付费请求",async t=>{
+  let count=0;
+  t.mock.method(globalThis,"fetch",async ()=>new Response(
+    ++count===1?"":'{"phase":"error","code":"stale_context"}\n',
+    {headers:{"Content-Type":"application/x-ndjson"}}));
+  const api=httpClient();
+  await assert.rejects(api.live("测试","dynamic",undefined,()=>{}),/中断/);
+  await assert.rejects(api.live("测试","dynamic",undefined,()=>{}),{status:409});
+  assert.equal(count,2);
+});
+
 test("用量区分离线零值、未知和已计量的回复", () => {
   const text = usageText({model_calls: 0, tool_calls: null, input_tokens: 56, output_tokens: 32});
   assert.equal(text, "模型回复 0 · DSH 工具 未知 · 输入 / 输出 Token 56 / 32");
+});
+
+import {auditLines,checkedEvents,streamLines,versions,handoffs} from "./src/trace.ts";
+
+test("完整日志区分角色、复用、失败重试与单独运行，导出不带需求或评论",()=>{
+  const common={session_id:"s",run_id:"r",task_id:"r:2",request_version:1,attempt:1,
+    status:"completed",disposition:"accepted",recipient:"scheduler",sender:"restaurant",
+    content:"私密内容",evidence_refs:["评论原文"]};
+  const events=[
+    {trigger:"prior_verified",action:"reuse_resample",sender:"scheduler",recipient:"restaurant"},
+    {trigger:"dsh/tool/call",action:"search_restaurants"},
+    {trigger:"dsh/tool/result",action:"search_restaurants",status:"failed",disposition:"rejected"},
+    {trigger:"search_unavailable",action:"retry",status:"failed",disposition:"rejected"},
+    {trigger:"retry",action:"dispatch",sender:"scheduler",recipient:"restaurant",attempt:2},
+    {trigger:"retry",action:"recommendation",attempt:2,result_ref:"insights"},
+    {trigger:"dsh/tool/call",action:"search_restaurants",task_id:"probe-3"},
+    {trigger:"single_agent",action:"recommendation",task_id:"probe-3"}
+  ].map((e,i)=>({...common,...e,seq:i+1}));
+  const lines=auditLines(events,{invalidated_tasks:["r:2"],usage:{attempts:[{task_id:"r:2",attempt:2,elapsed_ms:20}]}});
+  assert.equal(lines[0].role,"restaurant");
+  assert.deepEqual(handoffs(lines).map(h=>h.index),[0,3,5,7]);
+  assert.equal(handoffs(lines)[1].problem,true);
+  assert.deepEqual(lines.filter(e=>e.problem).map(e=>e.seq),[3,4]);
+  assert.equal(lines[3].usage,undefined);
+  assert.equal(lines[5].usage.elapsed_ms,20);
+  assert.equal(lines[5].withdrawn,true);
+  assert.equal(lines.filter(e=>e.probe).length,2);
+  assert.doesNotMatch(JSON.stringify(lines),/私密内容|评论原文/);
+});
+
+test("实时日志保持调用与回执顺序，跨角色不串接工具",()=>{
+  const lines=streamLines([{phase:"start",role:"restaurant",trigger:"request_ready"},
+    {phase:"call",tool:"search_restaurants"},{phase:"receipt",ok:true},
+    {phase:"start",role:"verification",trigger:"recommendation_ready"},{phase:"receipt",ok:false}]);
+  assert.equal(lines[2].title,"回执 · 筛选餐厅");
+  assert.equal(lines[4].problem,true);
+  assert.equal(lines[4].role,"verification");
+  assert.doesNotMatch(lines[4].title,/筛选餐厅/);
+});
+
+test("版本索引只保留运行编号，历史读取隔离会话及轮次，拒绝缺页",()=>{
+  let data;
+  const storage={getItem:()=>data,setItem:(_,value)=>{data=value;}};
+  const v={session_id:"s",run_id:"a",request_version:1,request:"私密需求"};
+  versions(v,storage,true);
+  const newer={...v,run_id:"c",parent_run_id:"b",request_version:3};
+  assert.deepEqual(versions(newer,storage,true).map(x=>x.id),["c","b","a"]);
+  assert.doesNotMatch(data,/私密需求/);
+  const page={run_id:"a",events:[{...v,seq:1}],next_seq:1};
+  assert.equal(checkedEvents(page,"s","a",1).length,1);
+  assert.throws(()=>checkedEvents(page,"t","a",1));
+  assert.throws(()=>checkedEvents(page,"s","a",2));
+  assert.throws(()=>checkedEvents({...page,next_seq:2},"s","a",1));
+});
+
+test("评论补充标明来源，单列食材不冒充菜品",()=>{
+  assert.match(dishSummary({review_count:3,dish_count:2,explicit_count:1,possible_count:1}),/评论候选菜名 2 个，明确命中 1 个，可能命中 1 个/);
+  assert.match(dishSummary({review_count:3,dish_count:0,ingredient_mentions:{"花生":[2]}}),/未识别到可靠菜名/);
 });

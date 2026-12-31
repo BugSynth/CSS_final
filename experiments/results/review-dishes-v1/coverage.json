@@ -1,0 +1,24 @@
+{
+  "at_least_one": {
+    "上海": 2258,
+    "北京": 1413,
+    "成都": 220
+  },
+  "at_least_one_repeated": {
+    "上海": 1649,
+    "北京": 1048,
+    "成都": 143
+  },
+  "missing": {
+    "上海": 2396,
+    "北京": 1469,
+    "成都": 240
+  },
+  "result_sha256": "c91362f8da483415781a1238837dfb6aef1ffc0bb10b0a6387138934805ca2a8",
+  "review_limit": 10,
+  "rules": "review-dishes-v1",
+  "rules_sha256": "92f90eda050b386ffd8b580777b88bfb9767bdce296b4b8784f7e806f7849972",
+  "seed": 0,
+  "snapshot": "dianping-cn-v1",
+  "vocabulary": 358
+}

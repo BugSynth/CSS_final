@@ -1,0 +1,11 @@
+# 实验报告与结果
+
+| 实验 | 报告 | 结果 |
+|---|---|---|
+| 评分模型初步对照 | [评分模型对照报告](scoring-pilot/评分模型对照报告.md) | [配对结果](scoring-pilot/评分模型配对结果.csv) |
+| 折中排序与追问 | [探索试验](scoring-pilot/折中排序与追问试验.md) | [80 组试算](scoring-pilot/折中推荐80组结果.csv) |
+| 双策略对照 | [Day 9 报告](../../docs/第9天双策略对照与独立验收.md) | [汇总](day9/Day9汇总.csv) · [原始分组报告](day9/) |
+| 网页联调 | [桌面浏览器验收](../../docs/桌面浏览器验收.md) | [验收清单](../../docs/课程验收与A侧复现.md) |
+| 评论补充与正式版回放 | [方法与复现](../../docs/评论补充菜品与复现.md) | [覆盖率](review-dishes-v1/coverage.json) · [80 组正式回放](review-dishes-v1/hybrid.json) |
+
+早期探索报告保留当时的结论和命令，其中提及的独立试验包未随报告上传。当前版本的离线复现请使用仓库内的 `python -m backend.tests.replay_hybrid` 和 `python -m backend.tests.replay_review_dishes`。校验文件摘要时使用 LF 换行。
