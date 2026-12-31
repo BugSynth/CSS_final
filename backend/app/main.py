@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.agents.requirement.parser import parse
 from backend.app.harness import dsh
-from backend.app.live import MEDIA_TYPE, configured_model, stream_session
+from backend.app.live import (MEDIA_TYPE, change_settings, configured_model, model_worker,
+                              run_model_session, settings_generation, stream_session)
 from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
@@ -93,6 +94,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
 
     @api.middleware("http")
     async def snapshot_header(request, call_next):
+        request.state.model_generation = settings_generation()
         response = await call_next(request)
         if request.url.path == "/api/health":
             response.headers["X-Hexi-Model"] = configured_model()
@@ -138,8 +140,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if mode == "dsh" and request.headers.get("accept") == MEDIA_TYPE:
             if configured_model() == "off":
                 raise HTTPException(503, "dsh_disabled")
-            return stream_session(store, body, previous, snapshot_path)
+            return stream_session(store, body, previous, snapshot_path, request.state.model_generation)
         try:
+            if mode == "dsh":
+                return await run_in_threadpool(run_model_session, request.state.model_generation,
+                                               store, body, previous, snapshot_path)
             return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
         except (ValueError, ArithmeticError):
             raise HTTPException(422, "invalid_local_input") from None
@@ -169,10 +174,10 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 raise HTTPException(400, "missing_key") from None
         elif action != "disable":
             raise HTTPException(400, "invalid_action")
-        if action != "disable" and not dsh.CLI.is_file():
+        if action != "disable" and (not dsh.CLI.is_file() or not dsh.resolve_node()):
             raise HTTPException(503, "missing_runtime")
-        dsh.workbench_key = key
-        os.environ["ENABLE_DSH"] = "0" if action == "disable" else "1"
+        if not change_settings(key, action != "disable"):
+            raise HTTPException(409, "model_busy")
         return {"enabled": action != "disable"}
 
     @api.get("/api/health")
@@ -256,7 +261,8 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             if missing:
                 raise HTTPException(422, {"role": role, "missing_fields": missing})
             if mode == "dsh":
-                result = await run_in_threadpool(run_business, role, body, snapshot_path, dispatch, trace)
+                result = await run_in_threadpool(model_worker, request.state.model_generation,
+                                                 run_business, role, body, snapshot_path, dispatch, trace)
             else:
                 result = await run_in_threadpool(dispatch, role, body, snapshot_path)
         else:
@@ -264,7 +270,8 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 raise HTTPException(422, {"role": role, "missing_fields": ["message"]})
             try:
                 if mode == "dsh":
-                    result = await run_in_threadpool(parse, body, use_model=True, trace=trace)
+                    result = await run_in_threadpool(model_worker, request.state.model_generation,
+                                                     parse, body, use_model=True, trace=trace)
                 else:
                     result = parse(body)
             except ModelError as exc:

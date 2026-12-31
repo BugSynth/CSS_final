@@ -36,6 +36,11 @@ PROMPTS = {
 workbench_key: str | None = None
 
 
+def resolve_node():
+    command = os.getenv("DSH_NODE") or (str(LOCAL_NODE) if LOCAL_NODE.is_file() else "node")
+    return shutil.which(command)
+
+
 def api_key() -> str:
     if workbench_key:
         return workbench_key
@@ -176,7 +181,9 @@ def run_agent(role: Role, prompt: str, *, plugin: Path | None = None,
         elif plugin:
             env.update(PROBE_TOOLS=json.dumps(TOOLS[role]), PROBE_FAULT=fault,
                        PROBE_OUTPUTS=json.dumps(tool_outputs or {}))
-        node = os.getenv("DSH_NODE") or (str(LOCAL_NODE) if LOCAL_NODE.is_file() else "node")
+        node = resolve_node()
+        if not node:
+            raise RuntimeError("Node runtime not found")
         command = [node, str(CLI), "--profile", "sdk-minimal",
                    "--patch", str(patch)]
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

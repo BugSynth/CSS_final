@@ -3,8 +3,12 @@
 CUISINES = set("本帮菜 川菜 粤菜 湘菜 火锅 江浙菜 东北菜 日本料理 日料 韩国料理 自助餐 烧烤 西餐 海鲜 家常菜".split())
 
 
+def cuisine_name(value):
+    return "日本料理" if value == "日料" else value
+
+
 def cuisine_matches(actual, wanted):
-    return actual == wanted or (wanted == "火锅" and actual.endswith("火锅"))
+    return cuisine_name(actual) == cuisine_name(wanted) or (wanted == "火锅" and actual.endswith("火锅"))
 
 
 def constraints(request, shop):

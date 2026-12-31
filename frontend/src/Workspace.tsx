@@ -1,4 +1,6 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ShortlistPanel } from "./ShortlistPanel";
+import { availablePicks, limit, restorePicks } from "./shortlist";
 import { LocationCompare } from "./LocationCompare";
 import { Map as MapIcon, Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
@@ -66,6 +68,7 @@ function ModelSettings({ready, update, close}:{ready?:boolean; update:(value:boo
       const result=await response.json();
       if(!response.ok || typeof result.enabled!=="boolean") {
         const problems:Record<string,string>={
+          model_busy:"仍有 DeepSeek 任务在运行，请等待完成后再修改设置。",
           local_only:"请使用本机工作台地址打开设置。",
           missing_runtime:"缺少 DeepSeek 运行组件，请先安装项目依赖。",
           missing_key:"未找到本机密钥，请在上方输入。",
@@ -273,6 +276,24 @@ const Results = memo(function Results({view}: {view:Session}) {
   const [selected,select] = useState<Decision>();
   const cache = useRef(new Map<string, Detail>());
   const [locations,compare]=useState<string[]>();
+  const [showPicks,openPicks]=useState(false);
+  const available=useMemo(()=>availablePicks(view),[view]);
+  const storageKey="hexi.picks."+view.session_id;
+  const [picks,setPicks]=useState<string[]>(()=>{
+    try {return restorePicks(sessionStorage.getItem(storageKey),available);}
+    catch {return [];}
+  });
+  useEffect(()=>{
+    if(!rec) return;
+    try {sessionStorage.setItem(storageKey,JSON.stringify(picks));}
+    catch { /* Keep the active selection in memory when storage is unavailable. */ }
+  },[picks,rec,storageKey]);
+  function togglePick(id:string) {
+    const next=picks.includes(id)?picks.filter(item=>item!==id):[...picks,id];
+    if(next.length>limit) return;
+    setPicks(next);
+    if(!next.length) openPicks(false);
+  }
   const locate=useCallback((id:string,signal:AbortSignal)=>
     loadDetail(view.run_id,view.snapshot_id,id,cache.current,signal),[view.run_id,view.snapshot_id]);
   const candidates = view.insights?.candidates;
@@ -320,6 +341,10 @@ const Results = memo(function Results({view}: {view:Session}) {
         onClick={()=>{showTradeoffs(!includeTradeoffs);setPage(0);}}>
         {includeTradeoffs?"收起需取舍的餐厅":"查看另 "+others+" 家需取舍的餐厅"}</button>}
     </div>}
+    {picks.length>0 && <div className="pick-bar">
+      <span><Heart size={16}/>已收藏 {picks.length} 家{picks.length===limit?" · 已满，请先移除一家":""}</span>
+      <button className="primary" onClick={()=>openPicks(true)}>{picks.length===1?"查看收藏":"对比收藏"}</button>
+    </div>}
     {locatedIds.length>=2 && <button className="faint compare-locations" onClick={()=>compare(locatedIds)}>
       <MapIcon size={16}/>对比本页位置
     </button>}
@@ -330,7 +355,9 @@ const Results = memo(function Results({view}: {view:Session}) {
       {visible.map((d, i) => {
         const shop = shops.get(d.business_id)?.shop;
         const Icon = bucketIcons[tab];
-        return <button key={d.business_id} type="button" className="card" onClick={() => select(d)}>
+        const picked=picks.includes(d.business_id);
+        return <div className="pick-card" key={d.business_id}>
+          <button type="button" className="card" onClick={() => select(d)}>
           <span className="place" aria-hidden="true">{tab === "ranking" ? page * pageSize + i + 1 : <Icon/>}</span>
           <span className="info">
             <span className="row">
@@ -346,7 +373,13 @@ const Results = memo(function Results({view}: {view:Session}) {
             {comparison && !i && <span className="top-comparison"><b>为什么排第一</b>{comparison}</span>}
             <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : "查看待确认事项"}<ChevronRight/></span>
           </span>
-        </button>;
+          </button>
+          {available.has(d.business_id) && <button className="pick-toggle" aria-pressed={picked}
+            disabled={!picked && picks.length>=limit} aria-label={(picked?"取消收藏":"收藏")+shop?.name}
+            onClick={()=>togglePick(d.business_id)}>
+            <Heart fill={picked?"currentColor":"none"}/>{picked?"已收藏":"收藏"}
+          </button>}
+        </div>;
       })}
     </div>
     {!rows.length && <div className="empty">本组暂无餐厅</div>}
@@ -363,6 +396,10 @@ const Results = memo(function Results({view}: {view:Session}) {
         <span>{d.reason.replace(/^未满足硬约束 /,"不符合要求 · ")}</span><ChevronRight size={15}/>
       </button>)}
     </details>}
+    {showPicks && <Dialog title="我的收藏" close={()=>openPicks(false)}>
+      <ShortlistPanel ids={picks} available={available} view={view} load={locate}
+        remove={togglePick} inspect={id=>select(available.get(id)?.row)}/>
+    </Dialog>}
     {locations && <Dialog title={tab==="pending"?"待核实餐厅位置":"餐厅位置对比"} close={()=>compare(undefined)}>
       <LocationCompare ids={locations} load={locate} inspect={id=>{
         compare(undefined);

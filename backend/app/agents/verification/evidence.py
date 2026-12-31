@@ -9,6 +9,12 @@ FIELDS = {"city", "cuisine", "avg_cost_cny", "latitude", "longitude"}
 TAGS = {"atmosphere", "special", "dishes"}
 
 
+def category_hit(cuisine, requested):
+    # Independent of retrieval and scoring, including category aliases.
+    return (requested == cuisine or {requested, cuisine} == {"日料", "日本料理"}
+            or requested == "火锅" and cuisine.endswith("火锅"))
+
+
 def distance(origin, version, row):
     lat, lon = row.get("latitude"), row.get("longitude")
     if not origin or origin.coordinate_system != version or lat is None or lon is None:
@@ -119,7 +125,7 @@ def audit_evidence(request, data, provider, issue, *, hybrid=False):
         if want is None:
             want = ("UNKNOWN", set())
             if cuisine not in {"", "未知", "其他", "其它"} and (pref in _CUISINES or pref == cuisine):
-                hit = pref == cuisine or (pref == "火锅" and cuisine.endswith(pref))
+                hit = category_hit(cuisine, pref)
                 want = ("PASS" if hit else "FAIL", {f"{version}:{key}:cuisine:0"})
             for field in ("atmosphere", "special", "dishes"):
                 ref = f"{version}:{key}:{field}:0"

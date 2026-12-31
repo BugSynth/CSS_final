@@ -99,8 +99,7 @@ def preflight(online):
             if not db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                 raise RuntimeError("快照没有商户或评论。")
     if online:
-        import shutil
-        if not dsh.CLI.is_file() or not (os.getenv("DSH_NODE") or dsh.LOCAL_NODE.is_file() or shutil.which("node")):
+        if not dsh.CLI.is_file() or not dsh.resolve_node():
             raise RuntimeError("DeepSeek 需要安装 DSH 和 Node。")
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)

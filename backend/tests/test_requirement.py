@@ -202,3 +202,37 @@ def test_dsh_merges_cuisine_restriction_once(monkeypatch):
     msg = "上海两人聚餐，甲花生过敏，乙不吃火锅，人均最多120元。"
     result = parse(AgentInput(context=CTX, message=msg), use_model=True)
     assert [m.restrictions for m in result.data.members] == [["花生过敏"], ["不吃火锅"]]
+
+
+@pytest.mark.parametrize("cancel", ["取消距离限制", "不限制距离", "距离不限"])
+def test_cancel_distance_from_workbench(cancel):
+    waiting = ask("上海两人，甲喜欢川菜，乙喜欢环境好，人均最多100元，距离3公里以内")
+    assert waiting.missing_fields == ["origin"]
+    resumed = ask(cancel, waiting.data)
+    assert resumed.data.max_distance_m is None and resumed.data.max_avg_cost_cny == 100
+    assert resumed.next_actions == ["restaurant"]
+    assert ask(cancel, ask("北京两人，距离500以内").data).data.pending_questions == []
+
+
+@pytest.mark.parametrize("message", ["无人过敏", "没有忌口", "没有人过敏"])
+def test_negative_dietary_statement(message):
+    plain = ask("上海两人，甲喜欢火锅，乙喜欢川菜，" + message)
+    assert not any(m.restrictions for m in plain.data.members)
+    assert "restrictions" not in plain.missing_fields
+    prior = ask("上海两人，甲花生过敏，乙喜欢川菜")
+    assert ask(message, prior.data).data.members[0].restrictions == ["花生过敏"]
+
+
+@pytest.mark.parametrize("actual,wish", [("日本料理", "日料"), ("日料", "日本料理")])
+def test_cuisine_aliases(actual, wish):
+    from types import SimpleNamespace
+    from backend.app.services.constraints import constraints
+    from backend.app.orchestration.criteria import exclusive
+
+    req = ask(f"上海两人，甲不吃{wish}，乙喜欢{actual}，必须吃{actual}")
+    assert "cuisines" in req.missing_fields
+    shop = SimpleNamespace(city="上海", cuisine=actual, avg_cost_cny=50, distance_m=None)
+    checks = constraints(req.data, shop)
+    assert checks["required_cuisines"] == "PASS"
+    assert checks[f"restrictions/甲/不吃{wish}"] == "FAIL"
+    assert not exclusive(ask(f"上海两人，甲喜欢{wish}，乙喜欢{actual}").data)

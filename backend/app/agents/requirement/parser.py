@@ -7,6 +7,7 @@ from decimal import Decimal, ROUND_DOWN
 from pydantic import Field, model_validator
 
 from backend.app.harness.llm import call_model
+from backend.app.services.constraints import cuisine_name
 from backend.app.orchestration.followup import resolution
 from backend.app.orchestration.routing import after_request
 from backend.app.schemas.api import AgentInput, AgentOutput
@@ -69,7 +70,11 @@ def party_size(text: str) -> int | None:
     return int(value) if value.isdigit() else "一二三四五六七八九十".index(value) + 1
 
 
+NO_RESTRICTION = re.compile(r"(?:没有人|没有|无人|没人|无|都不|均不)(?:任何|食物|食材)?(?:过敏|忌口)(?:史|情况)?(?=[，,。；;！!?？、\s]|$)")
+
+
 def apply_preference(person: Member, clause: str):
+    clause = NO_RESTRICTION.sub("", clause)
     allergy = re.search(r"(?:对)?([^，,。对]{1,8})过敏", clause)
     avoid = re.search(r"(?:不能吃|不吃|忌口|忌)(.+)", clause)
     if allergy or avoid:
@@ -174,7 +179,7 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
                 questions.append("必选菜系没有交集，请统一必选菜系或说明不限菜系。")
                 continue
             options = [c.strip() for c in SPLITTER.split(hard[1]) if c.strip()]
-            if options and all(re.search(r"菜$|火锅$|料理$|^(烧烤|烤肉|面食|海鲜|烤鸭|西餐|中餐)$", c) for c in options):
+            if options and all(re.search(r"菜$|火锅$|料理$|^(烧烤|烤肉|面食|海鲜|烤鸭|西餐|中餐|日料)$", c) for c in options):
                 choices.append(options)
                 continue
         if not named and re.match(r"(?:人均|预算|距离|每人|总预算)", clause):
@@ -183,13 +188,18 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
             for person in active:
                 apply_preference(person, action.strip())
     if choices:
-        required = list(dict.fromkeys(c for c in choices[0] if all(c in group for group in choices)))
+        required = list(dict.fromkeys(c for c in choices[0] if all(cuisine_name(c) in map(cuisine_name, group) for group in choices)))
         if not required:
             questions.append("必选菜系没有交集，请统一必选菜系或说明不限菜系。")
     elif previous and not CLEAR.search(text):
         questions.extend(q for q in previous.pending_questions if q.startswith("必选菜系没有交集"))
     return Details(city=city or (previous.city if previous else None), members=list(people.values()),
                    required_cuisines=required, questions=questions)
+
+
+def avoided(person, option):
+    return any(cuisine_name(item.removeprefix("不吃")) == cuisine_name(option)
+               for item in person.restrictions)
 
 
 def conflicts(members, cuisines, questions):
@@ -204,12 +214,12 @@ def conflicts(members, cuisines, questions):
                         notes.append(f"{person.member_id}喜欢{a}，{other.member_id}喜欢{b}")
         for key in person.preferences:
             for other in members:
-                if key in other.dislikes or "不吃" + key in other.restrictions:
+                if cuisine_name(key) in map(cuisine_name, other.dislikes) or avoided(other, key):
                     notes.append(f"{person.member_id}喜欢{key}，{other.member_id}希望避开{key}")
         for option in cuisines:
-            if option in person.dislikes:
+            if cuisine_name(option) in map(cuisine_name, person.dislikes):
                 notes.append(f"{person.member_id}不喜欢必选范围中的{option}")
-            if "不吃" + option in person.restrictions or option + "过敏" in person.restrictions:
+            if avoided(person, option) or option + "过敏" in person.restrictions:
                 blocked[option] = person.member_id
     if cuisines and all(option in blocked for option in cuisines):
         reasons = "、".join(f"{name}不吃{option}" for option, name in blocked.items())
@@ -373,17 +383,19 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     match = DISTANCE.search(text)
     if match:
         distance = float(match[1]) * (1000 if match[2].lower() in ("公里", "千米", "km") else 1)
+    elif re.search(r"取消距离(?:限制|上限)?|不限制距离|不限距离|距离不限|忽略距离", text):
+        distance = None
     elif re.search(r"距离\s*\d+(?:\.\d+)?\s*(?:以内|之内|以下|$)", text):
         questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
     elif prior and any("距离上限" in item for item in prior.pending_questions):
         questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
-    if re.search(r"过敏|忌口|不吃", history) and not any(m.restrictions for m in members):
+    if re.search(r"过敏|忌口|不吃", NO_RESTRICTION.sub("", history)) and not any(m.restrictions for m in members):
         questions["restrictions"] = "请明确哪位成员有哪些过敏或忌口限制。"
     origin = inputs.origin or (prior.origin if prior and prior.city == city else None)
     if origin and origin.coordinate_system != ctx.snapshot_id:
         origin = None
     if distance is not None and not origin:
-        questions["origin"] = "从哪里出发？请提供与当前快照同源的起点坐标。"
+        questions["origin"] = "距离筛选需要同源起点坐标。可回复“取消距离限制”，再通过餐厅位置对比查看距离。"
     if REALTIME.search(history) and not re.search(r"不考虑实时|忽略实时|只看历史", history):
         questions["realtime"] = "历史快照无法确认实时营业或排队情况，是否只看历史数据？"
     for i, question in enumerate(dict.fromkeys(local.questions + details.questions)):

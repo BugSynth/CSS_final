@@ -2,6 +2,7 @@
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
+from backend.app.services.constraints import cuisine_matches as matches_cuisine
 from backend.app.services.reviews import _ALIASES, _CUISINES
 
 
@@ -64,10 +65,6 @@ LIMITED = re.compile(
 def direct_quiet(text):
     return any(not LIMITED.search(text[max(0, hit.start()-20):hit.end()+8])
                for hit in SIGNAL.finditer(text))
-
-
-def matches_cuisine(actual, wanted):
-    return actual == wanted or (wanted == "火锅" and actual.endswith(wanted))
 
 
 def cuisines(request):

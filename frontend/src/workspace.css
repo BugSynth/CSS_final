@@ -323,3 +323,24 @@
 .map-options button[aria-pressed=true], .map-options button:hover { color: #883827; background: #f9ede4; }
 .map-options button[aria-pressed=true] b { color: inherit; }
 .map-options small { margin-left: auto; }
+
+.pick-card { position: relative; }
+.pick-card .detail { padding-right: 88px; min-height: 23px; }
+.pick-toggle { position: absolute; right: 12px; bottom: 10px; padding: 5px 9px; border-radius: 8px; color: #744638; font-size: 13px; }
+.pick-toggle:hover, .pick-toggle[aria-pressed=true] { background: #f9e9de; color: #943e2c; }
+.pick-bar, .pick-bar span, .short-tools, .shortlist th div { display:flex; align-items:center; gap:8px; }
+.pick-bar, .short-tools, .shortlist th div { justify-content:space-between; }
+.pick-bar { position: sticky; top: 8px; z-index: 2; padding: 8px 12px; margin: 10px 0; background: #fff8ef; color: #843a28; border: 1px solid #eccdbd; border-radius: 12px; box-shadow: 0 3px 10px #60270e0c; }
+.pick-bar .primary { flex-shrink:0; padding:6px 14px; min-height:34px; }
+.local-dialog:has(.shortlist) { width:min(940px,94vw); }
+.shortlist .location-view { max-width: 670px; margin: auto; }
+.short-scroll { overflow: auto; max-height:55vh; margin-top:12px; border-radius:12px; border:1px solid #eadfd6; }
+.shortlist table { width:100%; border-spacing:0; font-size:14px; text-align:left; }
+.shortlist th, .shortlist td { min-width:175px; padding:10px 14px; border-bottom:1px solid #efe7df; vertical-align:top; }
+.shortlist th { background:#fcf6ef; position:sticky; }
+.shortlist thead th { top:0; z-index:1; }
+.shortlist th:first-child { min-width:105px; width:105px; left:0; }
+.shortlist thead th:first-child { z-index:2; }
+.shortlist th small { color:#296749; }
+.shortlist th small[data-pending=true], .short-warning { color:#94521d; }
+.short-name { color:#853623; text-align:left; font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }

@@ -200,3 +200,18 @@ def test_dish_highlights_sources():
     reviews = [(1,"点了宫保鸡丁"), (2,"点了宫保鸡丁"), (3,"宫保鸡丁很好吃")]
     assert not dish_highlights(None, reviews[:2])
     assert dish_highlights(None, reviews) == [{"name":"宫保鸡丁","count":2,"source":"reviews"}]
+
+
+@pytest.mark.parametrize("category,alias", [("日料", "日本料理"), ("日本料理", "日料")])
+def test_verified_alias_across_retrieval_scoring_and_audit(snapshot, client, category, alias):
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET cuisine=? WHERE business_id='s80'", (category,))
+    avoid = run(client, f"上海两人，甲不吃{alias}，乙喜欢环境好，人均最多300元")
+    assert "s80" in {d["business_id"] for d in avoid["recommendation"]["rejected"]}
+    want = run(client, f"上海两人，必须吃{alias}，甲喜欢{alias}，乙喜欢环境好，人均最多300元")
+    # This fixture has no environment evidence for the second diner.
+    assert "s80" in {d["business_id"] for d in want["recommendation"]["pending"]}
+    confirmed = run(client, f"上海两人，必须吃{alias}，甲喜欢{alias}，乙喜欢{category}，人均最多300元")
+    assert "s80" in {d["business_id"] for d in confirmed["recommendation"]["ranking"]}
+    assert any(m["business_id"] == "s80" and m["preference"] == alias and m["verdict"] == "PASS"
+               for m in want["insights"]["matches"])

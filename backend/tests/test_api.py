@@ -183,11 +183,13 @@ def test_invalid_requests_and_frontend_preflight(app):
 
 def test_workbench_credentials(app, monkeypatch):
     import asyncio
+    import sys
     import httpx
     from backend.app.harness import dsh
 
     monkeypatch.setenv("ENABLE_DSH", "0")
     monkeypatch.setattr(dsh, "CLI", Path(__file__))
+    monkeypatch.setenv("DSH_NODE", sys.executable)
     monkeypatch.setattr(dsh, "workbench_key", None)
     monkeypatch.setattr(dsh, "local_key", lambda: "fixture-local")
     origin = "http://127.0.0.1:5177"
@@ -197,6 +199,11 @@ def test_workbench_credentials(app, monkeypatch):
     async def exercise():
         transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50123))
         async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
+            with monkeypatch.context() as patch:
+                patch.setenv("DSH_NODE", "missing-hexi-node-runtime")
+                assert (await client.post(url+"local", headers=headers)).status_code == 503
+                patch.setenv("ENABLE_DSH", "1")
+                assert (await client.get("/api/health")).headers["x-hexi-model"] == "off"
             bad = dict(headers, origin="http://example.org")
             assert (await client.post(url+"local", headers=bad)).status_code == 403
             invalid = await client.post(url+"temporary", headers=headers, content="bad-key")
@@ -204,12 +211,58 @@ def test_workbench_credentials(app, monkeypatch):
             result = await client.post(url+"temporary", headers=headers, content="fixture-temporary")
             assert result.json() == {"enabled": True}
             assert dsh.api_key() == "fixture-temporary"
+            from backend.app import live
+            from threading import Event
+            started, release = Event(), Event()
+            version = live.settings_generation()
+
+            def job():
+                started.set()
+                assert release.wait(10)
+                return dsh.api_key()
+
+            worker = asyncio.create_task(asyncio.to_thread(live.model_worker, version, job))
+            assert await asyncio.to_thread(started.wait, 5)
+            try:
+                for action in ("disable", "local", "temporary"):
+                    busy = await client.post(url+action, headers=headers, content="fixture-replacement")
+                    assert busy.status_code == 409 and busy.json()["detail"] == "model_busy"
+            finally:
+                release.set()
+            assert await worker == "fixture-temporary"
             assert (await client.get("/api/health")).headers["x-hexi-model"] != "off"
             assert (await client.post(url+"local", headers=headers)).json() == {"enabled": True}
             assert dsh.workbench_key is None and dsh.api_key() == "fixture-local"
+            with pytest.raises(live.ModelError):
+                live.model_worker(version, lambda: pytest.fail("stale job ran"))
             await client.post(url+"temporary", headers=headers, content="fixture-temporary")
             assert (await client.post(url+"disable", headers=headers)).json() == {"enabled": False}
             assert dsh.workbench_key is None
             assert (await client.get("/api/health")).headers["x-hexi-model"] == "off"
 
     asyncio.run(exercise())
+
+
+def test_duplicate_online_turn_does_not_start_a_second_model_call(monkeypatch):
+    from types import SimpleNamespace
+    from backend.app import live
+
+    monkeypatch.setenv("ENABLE_DSH", "1")
+    parent = SimpleNamespace(run_id="first", session_id="test")
+    store = SimpleNamespace(path="test", current=lambda _: parent)
+    args = (live.settings_generation(), store, None, parent, None)
+    calls = []
+
+    def submit(*unused, **kwargs):
+        calls.append(1)
+        assert len(calls) == 1
+        with pytest.raises(live.StaleRun):
+            live.run_model_session(*args)
+        return "done"
+
+    monkeypatch.setattr(live, "run_session", submit)
+    assert live.run_model_session(*args) == "done"
+    store.current = lambda _: SimpleNamespace(run_id="next")
+    with pytest.raises(live.StaleRun):
+        live.run_model_session(*args)
+    assert len(calls) == 1
