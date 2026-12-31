@@ -18,7 +18,7 @@ from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
 from backend.app.orchestration.reuse import snapshot_revision
-from backend.app.orchestration.review_dishes import review_excerpt
+from backend.app.orchestration.review_dishes import dish_highlights, review_excerpt
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
@@ -295,7 +295,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
                  for d in group if d.business_id == business_id for ref in d.evidence_refs}
         info = next((d.allergy for d in rec.pending if d.business_id == business_id), None)
-        excerpts = []
+        excerpts, samples = [], []
         try:
             with src.reader(view.snapshot_id) as reader:
                 row = reader.get_business(view.snapshot_id, business_id)
@@ -307,6 +307,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                     review = reader.get_review(view.snapshot_id, e.review_id)
                     if not review or review["business_id"] != business_id:
                         raise HTTPException(409, "review_owner_mismatch")
+                    samples.append((e.review_id, review["content"]))
                     excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
                                   time_ms=review["time_ms"], excerpt=review_excerpt(review["content"], info, e.review_id),
                                   cited=e.evidence_id in cited))
@@ -319,6 +320,8 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if view.reuse and business_id in view.reuse.reused_ids:
             tasks.extend(view.reuse.retained_task_ids)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
+                              address=(row.get("address") or "").strip() or None,
+                              dish_highlights=dish_highlights(row.get("dishes"), samples),
                               reviews=excerpts, task_ids=tasks)
 
     return api

@@ -7,7 +7,8 @@ from pathlib import Path
 from statistics import mean
 
 from backend.tests.legacy_allergy import menu_only
-from backend.app.orchestration.local import dispatch, SNAPSHOT_ID, SCORING
+from backend.app.orchestration.local import dispatch, SNAPSHOT_ID
+from backend.app.orchestration.criteria import LEGACY as SCORING, legacy_replay
 from backend.app.orchestration.sampling import SessionSearch
 from backend.app.orchestration.followup import question
 from backend.app.schemas.api import AgentInput
@@ -26,6 +27,7 @@ CASES = [
 ]
 
 
+@legacy_replay()
 def run(job):
     index, seed = job
     case, text = CASES[index]

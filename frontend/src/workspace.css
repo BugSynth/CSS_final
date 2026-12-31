@@ -101,6 +101,12 @@
 .strategy input:checked + span { color: #803928; background: #f7e8de; border-color: #e5bca8; font-weight: 700; }
 .strategy input:focus-visible + span { outline: 3px solid #e9ab56; outline-offset: 2px; }
 .strategy input:disabled + span { opacity: .6; cursor: default; }
+.sample-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.sample-heading .sample-title { margin: 0 auto 0 0; }
+.sample-heading span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.local .sample-heading button { min-height: 32px; padding: 4px 8px; gap: 5px; font-size: 13px; color: var(--brand); border: 0; background: transparent; }
+.local .sample-heading button:hover { background: #f8eae2; }
+.sample-heading svg { width: 14px; height: 14px; }
 .samples { display: grid; gap: 7px; }
 .local .sample { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; width: 100%; min-height: 61px; justify-items: start; padding: 8px 11px; border: 1px solid var(--line); border-radius: 11px; text-align: left; }
 .sample-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #91402f; background: #f8eae2; }
@@ -208,3 +214,43 @@
 .dish-clues aside {margin-top:12px;font-size:13px;overflow-wrap:anywhere}
 .dish-clues blockquote {background:white}
 .local .dish-source {display:inline-block;margin-top:5px;width:fit-content}
+
+.ranking-note,.score-caption {display:block;color:#725b4b;font-size:12px;line-height:1.65;margin:6px 0 10px}
+.dining-scores {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.5vw,22px);margin:10px 0 12px}
+.dining-metric {--ink:#20644e;display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;min-width:0;color:#62564c;font-size:12px;line-height:1.45}
+.dining-metric:nth-child(2) {--ink:#4a6395}
+.dining-metric:nth-child(3) {--ink:#92502d}
+.dining-metric b {font:700 17px/1.35 "Segoe UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.dining-track {height:4px;flex:0 0 100%;border-radius:4px;overflow:hidden;background:#eeeae4}
+.dining-track i {display:block;height:100%;background:var(--ink);border-radius:4px}
+.score-detail {background:#faf8f4;padding:14px 16px;border:1px solid #e9dfd3;border-radius:12px}
+.score-detail h3 {margin:0}
+.score-detail p {color:#62564c}
+.quality-line {display:grid;grid-template-columns:1fr 2fr auto;gap:10px;margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.quality-line span:nth-child(2) {color:#6c625c}
+.local .card {container-type:inline-size}
+@container (max-width:365px) {
+  .dining-metric {display:grid;grid-template-columns:1fr}
+}
+
+.choice-summary, .dish-highlights div { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap }
+.choice-summary { margin:12px 0 5px; color:var(--muted); font-size:13px }
+.choice-summary strong { color:var(--green-text); font-size:15px }
+.local .choice-summary button { font-size:12px; min-height:30px; padding:4px 8px; margin-left:auto }
+.fit-tag, .recommend-facts b, .dish-highlights span { font-size:12px; font-weight:600; padding:3px 7px; border-radius:6px }
+.fit-tag { flex-shrink:0; background:var(--amber-bg); color:var(--amber-text) }
+.fit-tag.full, .recommend-facts [data-state="PASS"] b { background:var(--green-bg); color:var(--green-text) }
+.fit-tag.tradeoff, .recommend-facts [data-state="FAIL"] b { background:#fae9e2; color:#923627 }
+.recommend-facts { display:grid; gap:6px; margin-top:10px; font-size:13px; color:#463a34; line-height:1.6; overflow-wrap:anywhere }
+.recommend-facts small, .budget-line, .quality-tip { color:var(--muted); font-size:12px }
+.recommend-facts b { margin-right:7px; background:var(--amber-bg); color:var(--amber-text) }
+.check-first, .allergen-line { border-radius:10px; padding:10px 12px; background:var(--amber-bg); color:#774519; line-height:1.6 }
+.check-first { font-size:13px; margin-bottom:12px }
+.check-first strong { font-size:15px }
+.check-first p { margin:5px 0 0 }
+.dish-highlights { margin:12px 0 18px }
+.dish-highlights div { margin:8px 0 }
+.dish-highlights span { background:#f7eee3; color:#673b2c }
+.shop-address svg { vertical-align:middle }
+.top-comparison { display:block; margin:10px 0 4px; padding:9px 11px; border-radius:9px; background:#eff6f1; color:#275844; font-size:13px; line-height:1.65 }
+.top-comparison b { display:block; font-size:12px; margin-bottom:2px }

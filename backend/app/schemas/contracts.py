@@ -182,10 +182,16 @@ class Decision(Contract):
     evidence_refs: list[str] = Field(default_factory=list)
 
 
+class ScoredDecision(Decision):
+    quality_score: float | None = Field(ge=0, le=100)
+    composite_score: float | None = Field(ge=0, le=100)
+    quality_fields: dict[Literal["flavor", "service", "environment"], float | None]
+
+
 class RecommendationSet(Contract):
     scoring_config_version: str
-    ranking: list[Decision]
-    pending: list[Decision]
+    ranking: list[ScoredDecision | Decision]
+    pending: list[ScoredDecision | Decision]
     rejected: list[Decision]
 
 

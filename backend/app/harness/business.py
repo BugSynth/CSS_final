@@ -3,6 +3,7 @@ import json
 import secrets
 import sqlite3
 from contextlib import contextmanager
+from contextvars import copy_context
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Thread
@@ -76,7 +77,7 @@ def bridge(turn):
             self.wfile.write(body)
 
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
-        thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+        thread = Thread(target=copy_context().run, args=(server.serve_forever, 0.05), daemon=True)
         thread.start()
         try:
             yield {"DINING_TOKEN": token, "DINING_URL": f"http://127.0.0.1:{server.server_port}",

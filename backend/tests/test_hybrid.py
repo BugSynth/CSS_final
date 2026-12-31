@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 from backend.app.orchestration.local import SNAPSHOT_ID, SCORING
+from backend.app.orchestration.criteria import legacy_replay, V2
 from backend.app.orchestration.sampling import SessionSearch
 from backend.app.schemas.contracts import GroupRequest, Member
 from backend.app.services.search import _digest
@@ -102,7 +103,7 @@ def test_explicit_beats_quality_and_budget_never_relaxes(client):
 
 
 @pytest.mark.parametrize("case,size", [("full20",20), ("full40",40), ("partial",300),
-                                       ("unserved",320), ("conflict",320)])
+                                       ("unserved",320), ("conflict",320), ("three",60)])
 def test_stopping_boundaries(snapshot, case, size):
     ids = sorted((str(i) for i in range(340)), key=lambda k: (_digest(SNAPSHOT_ID, 0, k), k))
     with closing(sqlite3.connect(snapshot)) as db, db:
@@ -113,8 +114,8 @@ def test_stopping_boundaries(snapshot, case, size):
         at = {"full20": 19, "full40": 39, "unserved": 300, "conflict": 300}.get(case)
         reviews = []
         for i,k in enumerate(ids):
-            if i==at or (case=="conflict" and i<300):
-                word = "安静" if i==at else "特别吵"
+            if i==at or (case=="conflict" and i<300) or (case=="three" and i in (19,39,40)):
+                word = "安静" if i==at or case=="three" else "特别吵"
                 reviews.extend([(i*2+2,k,1,"大厅"+word), (i*2+3,k,2,"就餐环境"+word)])
         db.executemany("INSERT INTO review VALUES(?,?,?,?)", reviews)
     prefs = {"本帮菜": 1, "安静": 1}
@@ -124,6 +125,11 @@ def test_stopping_boundaries(snapshot, case, size):
     request = GroupRequest(city="上海", original_text="上海聚餐", members=members)
     search = SessionSearch(request, SNAPSHOT_ID, snapshot)
     sample = search.finish(search.first())
+    if case.startswith("full"):
+        with legacy_replay(V2):
+            old = SessionSearch(request, SNAPSHOT_ID, snapshot)
+            assert old.finish(old.first()).sampling_manifest.selected_ids == ids[:size]
+        size = 300  # Only one full option. End the additional search at the checkpoint.
     assert sample.sampling_manifest.selected_ids == ids[:size]
     assert len(set(e.evidence_id for e in sample.evidence)) == len(sample.evidence)
 
@@ -159,4 +165,38 @@ def test_target_only_changes_reference_score(client):
     assert view["request"]["target_avg_cost_cny"] == 60
     best = view["recommendation"]["ranking"][0]
     assert best["business_id"] == "s80" and best["group_score"] == 100
-    assert "同分参考分" in best["reason"]
+    assert "期望人均匹配 75.0%" in best["reason"]
+    assert best["quality_score"] == 25 and best["composite_score"] == 70
+
+
+@pytest.mark.parametrize("field", ["quality_score", "composite_score", "quality_fields"])
+def test_three_scores_round_trip_and_tampering(client, field):
+    v = run(client, "上海两人聚餐，甲喜欢本帮菜和安静，人均最多120元。")
+    rec = v["recommendation"]
+    top = rec["ranking"][0]
+    assert set(top["quality_fields"]) == {"flavor", "service"}
+    assert top["composite_score"] == pytest.approx(.6*top["group_score"] + .4*top["quality_score"])
+    assert client.get(f"/api/sessions/{v['session_id']}").json()["recommendation"] == rec
+    top[field] = {"service": 25} if field == "quality_fields" else 1
+    assert probe(client, v, recommendation=rec) == "FAIL"
+
+
+def test_allergy_only_orders_by_quality_without_clearing_restrictions(client):
+    v = run(client, "上海两人聚餐，甲花生过敏，人均最多120元。")
+    rec = v["recommendation"]
+    assert not rec["ranking"]
+    best, second, unknown = rec["pending"]
+    assert best["business_id"] == "s100" and best["quality_score"] > second["quality_score"]
+    assert best["group_score"] is None and best["composite_score"] is None
+    assert "quality_fields" not in unknown
+    best["quality_score"] = 1
+    assert probe(client, v, recommendation=rec) == "FAIL"
+
+
+def test_dish_highlights_sources():
+    from backend.app.orchestration.review_dishes import dish_highlights
+    assert dish_highlights("{汤=2,茶=3, 汤=1,鱼=0}", []) == [
+        {"name":"茶","count":3,"source":"dishes"}, {"name":"汤","count":2,"source":"dishes"}]
+    reviews = [(1,"点了宫保鸡丁"), (2,"点了宫保鸡丁"), (3,"宫保鸡丁很好吃")]
+    assert not dish_highlights(None, reviews[:2])
+    assert dish_highlights(None, reviews) == [{"name":"宫保鸡丁","count":2,"source":"reviews"}]

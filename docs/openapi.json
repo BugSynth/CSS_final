@@ -1075,6 +1075,35 @@
         ],
         "title": "DishAlert"
       },
+      "DishHighlight": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Count"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "dishes",
+              "reviews"
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "count",
+          "source"
+        ],
+        "title": "DishHighlight"
+      },
       "EventPage": {
         "properties": {
           "run_id": {
@@ -1106,6 +1135,24 @@
       },
       "EvidenceDetail": {
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "dish_highlights": {
+            "items": {
+              "$ref": "#/components/schemas/DishHighlight"
+            },
+            "type": "array",
+            "title": "Dish Highlights"
+          },
           "run_id": {
             "type": "string",
             "title": "Run Id"
@@ -1609,14 +1656,28 @@
           },
           "ranking": {
             "items": {
-              "$ref": "#/components/schemas/Decision-Input"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScoredDecision-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Decision-Input"
+                }
+              ]
             },
             "type": "array",
             "title": "Ranking"
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/Decision-Input"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScoredDecision-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Decision-Input"
+                }
+              ]
             },
             "type": "array",
             "title": "Pending"
@@ -1647,14 +1708,28 @@
           },
           "ranking": {
             "items": {
-              "$ref": "#/components/schemas/Decision-Output"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScoredDecision-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Decision-Output"
+                }
+              ]
             },
             "type": "array",
             "title": "Ranking"
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/Decision-Output"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScoredDecision-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Decision-Output"
+                }
+              ]
             },
             "type": "array",
             "title": "Pending"
@@ -2078,6 +2153,252 @@
           "truncated"
         ],
         "title": "SamplingManifest"
+      },
+      "ScoredDecision-Input": {
+        "properties": {
+          "allergy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAllergyNotice"
+              },
+              {
+                "$ref": "#/components/schemas/AllergyNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allergy"
+          },
+          "business_id": {
+            "type": "string",
+            "title": "Business Id"
+          },
+          "constraints": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "FAIL",
+                "UNKNOWN"
+              ]
+            },
+            "type": "object",
+            "title": "Constraints"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/MemberScore"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "group_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "quality_fields": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "flavor",
+                "service",
+                "environment"
+              ]
+            },
+            "type": "object",
+            "title": "Quality Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "business_id",
+          "constraints",
+          "reason",
+          "quality_score",
+          "composite_score",
+          "quality_fields"
+        ],
+        "title": "ScoredDecision"
+      },
+      "ScoredDecision-Output": {
+        "properties": {
+          "allergy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAllergyNotice"
+              },
+              {
+                "$ref": "#/components/schemas/AllergyNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allergy"
+          },
+          "business_id": {
+            "type": "string",
+            "title": "Business Id"
+          },
+          "constraints": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "FAIL",
+                "UNKNOWN"
+              ]
+            },
+            "type": "object",
+            "title": "Constraints"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/MemberScore"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "group_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "quality_fields": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "flavor",
+                "service",
+                "environment"
+              ]
+            },
+            "type": "object",
+            "title": "Quality Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "business_id",
+          "constraints",
+          "reason",
+          "quality_score",
+          "composite_score",
+          "quality_fields"
+        ],
+        "title": "ScoredDecision"
       },
       "SessionView": {
         "properties": {

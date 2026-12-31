@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from backend.app.orchestration import local
+from backend.app.orchestration.criteria import LEGACY, legacy_replay
 from backend.app.orchestration.store import SessionStore
 from backend.app.schemas.api import AgentInput, LocalSession, UserMessage
 from backend.app.schemas.contracts import TaskContext
@@ -28,6 +29,7 @@ def cold(request):
     return args["insights"], args["recommendation"], check.data
 
 
+@legacy_replay()
 def replay():
     rows, controls = [], {}
     with TemporaryDirectory() as tmp:
@@ -66,7 +68,7 @@ def main():
     args = parser.parse_args()
     with DB.open("rb") as stream:
         snapshot = hashlib.file_digest(stream, "sha256").hexdigest()
-    doc = dict(snapshot=local.SNAPSHOT_ID, database_sha256=snapshot, scoring=local.SCORING,
+    doc = dict(snapshot=local.SNAPSHOT_ID, database_sha256=snapshot, scoring=LEGACY,
                inputs=[INITIAL, *CHANGES], runs=replay())
     blob = json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=2).encode()
     if args.output:

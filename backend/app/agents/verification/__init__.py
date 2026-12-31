@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from math import fsum, isclose
 
 from backend.app.agents.verification.hybrid import TieAudit
-from backend.app.orchestration.criteria import QUALITY, VERSION as HYBRID
+from backend.app.orchestration.criteria import QUALITY, HYBRID_VERSIONS
 from backend.app.agents.verification.evidence import FIELDS, audit_evidence, distance
 from backend.app.orchestration.allergy import allergies, warning
 from backend.app.agents.verification.allergy import audit_notice
@@ -83,11 +83,11 @@ def member_scores(req, key, matches, refs, target, cost):
 
 
 def check_decisions(req, data, rec, matches, issue, provider):
-    projected = rec.scoring_config_version == HYBRID or bool(data.candidates)
+    projected = rec.scoring_config_version in HYBRID_VERSIONS or bool(data.candidates)
     pairs = allergies(req) if projected else []
     sampled = {c.business_id for c in data.candidates}
     pending_scores = {}
-    audit = TieAudit(req, data, matches, provider) if rec.scoring_config_version == HYBRID else None
+    audit = TieAudit(req, data, matches, provider, rec.scoring_config_version) if rec.scoring_config_version in HYBRID_VERSIONS else None
     if not audit and rec.scoring_config_version != VERSION:
         issue("scoring_config_version", None, VERSION, rec.scoring_config_version)
     decisions = {}
@@ -145,7 +145,7 @@ def check_decisions(req, data, rec, matches, issue, provider):
 
         compare("bucket", expected, actual)
         compare("constraints", checks, d.constraints)
-        if audit and (expected == "ranking" or (score_pending and group is not None)):
+        if audit and (expected == "ranking" or (score_pending and (group is not None or audit.quality_only))):
             refs[key].update(secondary_refs[key])
         compare("evidence_refs", sorted(refs[key]), sorted(d.evidence_refs))
         compare("scores", sorted(scores), sorted(s.member_id for s in d.scores))
@@ -176,6 +176,12 @@ def check_decisions(req, data, rec, matches, issue, provider):
                                      for k, v in checks.items() if v == status and k != "restrictions")
         if audit and expected != "rejected":
             reason += audit.check(key, group, expected == "ranking")
+        detail = audit.details.get(key) if audit else None
+        if detail is not None:
+            for field, value in detail.items():
+                compare(field, value, getattr(d, field, None))
+        elif hasattr(d, "quality_fields"):
+            issue("quality_fields", key, "unscored", "unexpected")
         compare("reason", (warning(info) + " " if info else "") + reason, d.reason)
     if pairs or audit:
         if audit:
@@ -223,7 +229,7 @@ def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: 
         shop = SimpleNamespace(city=row["city"].strip(), cuisine=row["cuisine"].strip(),
                                avg_cost_cny=price if price and price > 0 else None,
                                distance_m=distance(request.origin, version, row))
-        checks = constraints(request, shop, projected=recommendation.scoring_config_version == HYBRID or bool(insights.candidates))
+        checks = constraints(request, shop, projected=recommendation.scoring_config_version in HYBRID_VERSIONS or bool(insights.candidates))
         if key in filtered:
             item = filtered[key]
             if item.name != row["name"].strip() or any(getattr(item, k) != v for k, v in vars(shop).items()):
@@ -234,7 +240,7 @@ def verify(request: GroupRequest, insights: RestaurantInsights, recommendation: 
                 continue
         if "FAIL" in checks.values() or "UNKNOWN" not in checks.values():
             issue("pending_ids", key, "unknown eligibility", checks)
-    matches = audit_evidence(request, insights, provider, issue, hybrid=recommendation.scoring_config_version == HYBRID)
+    matches = audit_evidence(request, insights, provider, issue, hybrid=recommendation.scoring_config_version in HYBRID_VERSIONS)
     # Do not attribute cascading scoring differences to Agent 3 when inputs are untrustworthy.
     if not issues:
         role = "recommendation"

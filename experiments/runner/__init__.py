@@ -11,6 +11,7 @@ from time import perf_counter_ns
 from backend.app.harness import dsh
 from backend.app.harness.llm import MODEL_CODES, ModelError
 from backend.app.orchestration import local
+from backend.app.orchestration.criteria import LEGACY, legacy_replay
 from backend.app.orchestration.store import SessionStore
 from backend.app.schemas.api import AgentInput, LocalSession, UserMessage
 from backend.app.schemas.contracts import TaskContext
@@ -65,7 +66,7 @@ def cold_match(view, path):
 
 def validate(plan):
     controls = dict(protocol="day8-v1", snapshot_id="synthetic-cn-v1", seed=0,
-                    scoring=local.SCORING, strategies=["dynamic", "fixed"],
+                    scoring=LEGACY, strategies=["dynamic", "fixed"],
                     cache="empty_per_case_and_strategy", dsh=dsh.MODEL_SETTINGS, tools=dsh.TOOLS)
     if any(plan.get(k) != v for k, v in controls.items()):
         raise ValueError("Incompatible experiment controls")
@@ -195,6 +196,7 @@ def run_case(store, path, plan, case, strategy, mode):
     return result, dict(**key, turns=costs, **totals)
 
 
+@legacy_replay()
 def replay(mode="local", *, allow_paid=False, cross_store_only=False):
     plan = json.loads(PLAN.read_text(encoding="utf8"))
     validate(plan)

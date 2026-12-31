@@ -10,13 +10,14 @@ from backend.app.schemas.api import AgentInput
 
 from backend.app.orchestration.allergy import allergies, preference_request
 from backend.app.services.reviews import preference_weights
-from backend.app.orchestration.criteria import directed_votes
+from backend.app.orchestration.criteria import VERSION, directed_votes, scoring_version
 from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, exclusive, matches_cuisine
 from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
 from backend.app.services.reviews import analyze_reviews
 from backend.app.services.search import eligible_pool, sample_pool
 
 SOFT_LIMIT = 300
+FULL_OPTIONS = 3
 
 
 def stratify(ordered, pool, wanted):
@@ -79,6 +80,7 @@ def fit(request, matches):
 class SessionSearch:
     def __init__(self, request, snapshot, path, seed=0, *, cache=None):
         self.cache = cache
+        self.options = FULL_OPTIONS if scoring_version() == VERSION else 1
         self.reused, self.analyzed = set(), set()
         if request.required_inputs() or request.pending_questions:
             raise ValueError("Unresolved requirement")
@@ -165,17 +167,21 @@ class SessionSearch:
             if self.conflict:
                 return all(any(matches_cuisine(shop.cuisine, c) for shop in selected.values())
                            for c in self.conflict)
-            return "full" in support.values() or (len(selected) >= SOFT_LIMIT and "partial" in support.values())
+            full = sum(status == "full" for status in support.values())
+            return full >= self.options or (len(selected) >= SOFT_LIMIT and
+                                            (full > 0 or "partial" in support.values()))
 
         with closing(self.connect()) as db:
             accept(sample, db, True)
-            if not enough() and self.refresh:
+            # Once we have a full match, spend the extra search on alternatives.
+            # Keep the evidence for that match stable instead of resampling it.
+            if not enough() and self.refresh and (self.options == 1 or "full" not in support.values()):
                 accept(self.sample(db, self.refresh, 50), db)
             for focused, keys in ((True, self.focus), (False, self.general)):
                 # A non-target cuisine cannot improve a conflict-free partial result
                 # once all target cuisines have been examined.
                 if not focused and self.wanted:
-                    if "partial" in support.values():
+                    if "partial" in support.values() or "full" in support.values():
                         break
                     # No remaining restaurant could satisfy even one preference of this member.
                     if any(m.preferences and all(p in self.wanted for p, w in preference_weights(m).items() if w)

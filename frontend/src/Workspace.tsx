@@ -1,18 +1,26 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowUp, BookOpen, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
+import { ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
-import { appendEvents, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
 const initialMode = new URLSearchParams(location.search).get("mode")==="deepseek" ? "dsh" : "local";
 const examples = [
-  ["朋友聚餐", "上海两人聚餐，甲喜欢本帮菜权重2和安静权重1，乙喜欢本帮菜，人均最多80元。"],
-  ["偏好不同", "上海两人聚餐，甲喜欢火锅，乙不喜欢火锅，人均最多120元。"],
-  ["过敏与忌口", "上海两人聚餐，甲花生过敏，乙不吃火锅，人均最多120元。"],
-];
+  ["朋友聚餐", "上海两人聚餐，甲喜欢本帮菜权重2和安静权重1，乙喜欢本帮菜，人均最多80元。", Users],
+  ["同事午餐", "我们三个人在成都吃午饭，小林想吃川菜，小周喜欢性价比高，小陈喜欢服务好，每人最多60元。", Wallet],
+  ["周末约会", "北京两个人约会，想吃西餐，喜欢环境好和安静，人均不超过180元。", Heart],
+  ["一家三口", "成都三人家庭聚餐，小林爱吃川菜，小陈喜欢环境好，小周喜欢服务好，人均最多100元。", House],
+  ["下班聚一聚", "北京四个人下班聚餐，大家都想吃烧烤，总预算400元，四人平摊。", Flame],
+  ["过敏与忌口", "上海两人聚餐，甲花生过敏，乙不吃火锅，人均最多120元。", ShieldCheck],
+  ["生日聚餐", "上海四个人过生日，大家想吃粤菜，喜欢环境好和服务好，人均最多160元。", Cake],
+  ["老友叙旧", "北京两人聚餐，小李喜欢安静，小张喜欢味道好，期望人均80元，最高120元。", MessagesSquare],
+  ["旅行尝鲜", "我们两个人来成都旅游，都想吃火锅，喜欢性价比高，人均最多100元。", Soup],
+] as const;
+const samplePageSize = 3;
+const samplePages = Math.ceil(examples.length / samplePageSize);
 const names = { dynamic: "动态调度", fixed: "固定轮询" };
 const statuses = { completed: "已完成", waiting: "等你补充", failed: "执行失败", cancelled: "已取消", running: "执行中" };
 const icons = [Users, ScanSearch, ChartNoAxesCombined, ShieldCheck];
@@ -39,6 +47,56 @@ function Dialog({title, close, children}: {title:string; close:()=>void; childre
     <div className="inside"><div className="heading"><h2 id={titleId}>{title}</h2><button aria-label="关闭" onClick={close}><X/></button></div>
     {children}</div>
   </dialog>;
+}
+
+function ScorePanel({row,detail=false}:{row:Decision;detail?:boolean}) {
+  const scores=scoreSummary(row);
+  if(!scores) return null;
+  const metrics=[["偏好分",scores.primary],["质量分",scores.quality],["综合分",scores.combined]] as const;
+  const strip=<span className="dining-scores">
+    {metrics.map(([label,value])=><span className="dining-metric" key={label}>
+      <span>{label}</span><b>{value==null?"—":score(value)}</b>
+      <span className="dining-track" aria-hidden="true">{value!=null&&<i style={{width:value+"%"}}/>}</span>
+    </span>)}
+  </span>;
+  if(!detail) return <>{strip}{scores.fallback&&<span className="score-caption">质量项均已计入偏好，沿用原排序</span>}</>;
+  return <section className="score-detail">
+    <h3>评分依据</h3>{strip}
+    {scores.fallback?<p>口味、服务和环境均已纳入偏好。质量分不再单算，综合分沿用偏好分，同分沿用原排序。</p>:<>
+      <p>{scores.primary==null?"未设置个人偏好，仅展示质量分。":
+        "综合分 = 偏好分 × 60% + 质量分 × 40%。按未舍入数值计算，优先满足偏好，同等条件下才比较综合分。"}</p>
+      <strong>质量分 · 同城百分位</strong>
+      {scores.fields.map(f=><div key={f.name} className="quality-line"><span>{f.name}</span>
+        <span>权重 {score(f.weight*100)}%</span><b>{f.value==null?"缺数据":score(f.value)}</b></div>)}
+      {!!scores.excluded.length&&<p>已从质量分剔除{scores.excluded.join("、")}，避免重复计算。安静也归入环境。</p>}
+      {!!scores.missing.length&&<p>{scores.missing.join("、")}缺少数据，按下界 0 计入，其他项权重不变。</p>}
+    </>}
+  </section>;
+}
+
+function RecommendationFacts({view,row,shop}:{view:Session;row:Decision;shop?:Shop}) {
+  const facts=matchFacts(view,row);
+  const allergy=row.allergy;
+  const metrics=scoreSummary(row)?.fields.filter(f=>f.value!=null).sort((a,b)=>b.value!-a.value!);
+  const strongest=metrics?.[0];
+  const hits=allergy?.alerts.flatMap(a=>[...a.explicit,...a.possible])??[];
+  const mentioned=Object.keys(allergy?.ingredient_mentions??{});
+  return <span className="recommend-facts">
+    <span className="budget-line">{costNote(view,shop)}</span>
+    {facts.map((f,i)=><span key={i} data-state={f.state}>
+      <b>{f.state==="PASS"?"符合":f.state==="FAIL"?"不符":"待确认"}</b>
+      {f.who} · {f.label}{f.source && <small> · {f.source}</small>}
+    </span>)}
+    {strongest && <span className="quality-tip">{strongest.name}在同城第 {score(strongest.value!)} 百分位</span>}
+    {allergy && <span className="allergen-line">
+      {allergy.review_count?"评论提取":"历史推荐菜"} · {allergy.dish_count} 道
+      {hits.length>0?"，需核对 "+Array.from(new Set(hits)).join("、"):
+        allergy.dish_count?"，菜名未命中，配料仍未知":"，缺少菜名依据"}
+      {!!mentioned.length && "。评论另提及 "+mentioned.join("、")}
+      {"。请核实 "+Array.from(new Set(allergy.alerts.map(a=>a.allergen||"过敏原"))).join("、")+" 及交叉接触。"}
+    </span>}
+    {!facts.length && !allergy && !strongest && <span>{row.reason}</span>}
+  </span>;
 }
 
 function Evidence({view, row, shop, sampled, cache, close}: {
@@ -86,6 +144,14 @@ function Evidence({view, row, shop, sampled, cache, close}: {
   return <Dialog title={shop?.name || row.business_id} close={close}>
     <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
       <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
+    {detail?.address && <p className="shop-address"><MapPin size={15}/> {detail.address}</p>}
+    {sampled && <p>{costNote(view,shop)}，按历史人均估算。</p>}
+    {!!detail?.dish_highlights?.length && <section className="dish-highlights">
+      <h3>{detail.dish_highlights[0].source==="reviews"?"抽样评论多次提到的菜":"历史推荐菜"}</h3>
+      <div>{detail.dish_highlights.map(d=><span key={d.name}>{d.name} · {d.count}{d.source==="reviews"?" 条评论":" 次"}</span>)}</div>
+      <small>历史记录不保证当前在售。{row.allergy?"菜名无法确认配料，不能据此判断过敏风险。":""}</small>
+    </section>}
+    <ScorePanel row={row} detail/>
     <p className="decision-reason">{row.reason}</p>
     {row.allergy && <p>{dishSummary(row.allergy)}</p>}
     {!!info?.review_count && entries.length>0 && <section className="dish-clues">
@@ -136,6 +202,7 @@ const Results = memo(function Results({view}: {view:Session}) {
   const rec = verified(view);
   const [tab,setTab] = useState<Bucket>(()=>firstBucket(rec));
   const [page,setPage] = useState(0);
+  const [includeTradeoffs,showTradeoffs] = useState(false);
   const [selected,select] = useState<Decision>();
   const cache = useRef(new Map<string, Detail>());
   const candidates = view.insights?.candidates;
@@ -149,18 +216,40 @@ const Results = memo(function Results({view}: {view:Session}) {
     return index;
   }, [candidates, filtered]);
   if (!rec) return <div className="empty">{view.status==="waiting"?"补充信息后再检索餐厅。":"暂无通过核验的结果。"}</div>;
-  const rows = rec[tab], pages = Math.ceil(rows.length/pageSize);
+  const preferred = rec.ranking.filter(d=>matchTier(d)!=="tradeoff");
+  const full = preferred.filter(d=>matchTier(d)==="full").length;
+  const others = rec.ranking.length-preferred.length;
+  const allergy = rec.pending.find(d=>d.allergy)?.allergy;
+  const rows = tab==="ranking" && preferred.length && !includeTradeoffs ? preferred : rec[tab];
+  const pages = Math.ceil(rows.length/pageSize);
+  const comparison = tab==="ranking" && !page && preferred.length>=2 ?
+    compareTop(view,preferred,shops.get(preferred[0].business_id)?.shop,shops.get(preferred[1].business_id)?.shop) : "";
   return <>
     {view.request.preference_conflicts.length>0 && <div className="diff"><strong>偏好冲突</strong><p>{view.request.preference_conflicts.join("；")}</p>
       {rec.ranking[0] && <p>首选取舍 · {rec.ranking[0].scores.map(s=>s.member_id+" "+score(s.lower)+" 分").join("，")}</p>}</div>}
-    {!rec.ranking.length && !!rec.pending.length && <div className="diff">暂无正式推荐。请逐店核实下列事项，待核实餐厅尚未确认符合全部要求。</div>}
+    {!rec.ranking.length && !!rec.pending.length && (allergy ? <aside className="check-first">
+      <strong>有 {rec.pending.length} 家待核实，尚不能确认过敏要求</strong>
+      <p>以下门店仅供联系核实。菜名和评论不能确认配料，分数也不反映过敏风险。</p>
+      <p>可询问商家：“有人对{Array.from(new Set(allergy.alerts.map(a=>a.allergen||"相关食材"))).join("、")}过敏，菜品、酱料或用油里是否含有？备餐时是否会共用锅具或厨具？”</p>
+    </aside> : <div className="diff">暂无正式推荐。请逐店核实下列事项，待核实餐厅尚未确认符合全部要求。</div>)}
+    {!rec.ranking.length && !rec.pending.length && <div className="diff">当前硬性条件下没有合适的餐厅。可在已排除列表查看原因。</div>}
     <div className="tabs" role="group" aria-label="结果分类">{buckets.map((key, i) => {
       const Icon = bucketIcons[key];
       return <button key={key} data-bucket={key} className={tab === key ? "active" : ""} aria-pressed={tab === key}
         onClick={() => { setTab(key); setPage(0); }}>
-        <Icon/><span className="tab-label">{groups[i]}</span><span className="count">{rec[key].length}</span>
+        <Icon/><span className="tab-label">{key==="ranking" && !preferred.length && others ? "需取舍" : groups[i]}</span><span className="count">{key==="ranking" && preferred.length && !includeTradeoffs ? preferred.length : rec[key].length}</span>
       </button>;
     })}</div>
+    {tab==="ranking" && rec.ranking.length>0 && <div className="choice-summary">
+      <strong>{full ? full+" 家偏好全部匹配" : preferred.length ? "符合硬性条件" : "暂未找到能兼顾每个人的餐厅"}</strong>
+      {preferred.length>full && preferred.some(d=>matchTier(d)==="partial") && <span>另有 {preferred.length-full} 家部分匹配</span>}
+      {!!others && !!preferred.length && <button className="faint" aria-pressed={includeTradeoffs}
+        onClick={()=>{showTradeoffs(!includeTradeoffs);setPage(0);}}>
+        {includeTradeoffs?"收起需取舍的餐厅":"查看另 "+others+" 家需取舍的餐厅"}</button>}
+    </div>}
+    {rows.some(d=>d.quality_fields&&d.group_score!=null)&&<p className="ranking-note">
+      优先满足每个人的偏好，同等条件下再看综合分。{tab==="pending"?"分数不代表已满足限制。":"点击查看菜品和评论依据。"}
+    </p>}
     <div className="result-list" data-bucket={tab}>
       {rows.slice(page * pageSize, (page + 1) * pageSize).map((d, i) => {
         const shop = shops.get(d.business_id)?.shop;
@@ -170,11 +259,15 @@ const Results = memo(function Results({view}: {view:Session}) {
           <span className="info">
             <span className="row">
               <strong className="shop-name">{shop?.name || d.business_id}</strong>
-              {d.group_score != null && <span className="score">{score(d.group_score)}<small>偏好分</small></span>}
+              {tab==="ranking" && matchTier(d)!=="neutral" && <span className={"fit-tag "+matchTier(d)}>
+                {matchTier(d)==="full"?"偏好全匹配":matchTier(d)==="partial"?"部分匹配":"需取舍"}</span>}
+              {!d.quality_fields && d.group_score != null && <span className="score">{score(d.group_score)}<small>偏好分</small></span>}
             </span>
             <span className="meta">{shop?.cuisine && <span>{shop.cuisine}</span>}<span><Wallet/>{price(shop)}</span></span>
-            {!!d.allergy?.review_count&&<span className="dish-source">评论补充 · {d.allergy.dish_count} 个候选菜名</span>}
-            <span className="reason">{d.reason}</span>
+            <ScorePanel row={d}/>
+            {tab==="ranking" || (d.allergy && shops.get(d.business_id)?.sampled) ?
+              <RecommendationFacts view={view} row={d} shop={shop}/> : <span className="reason">{d.reason}</span>}
+            {comparison && !i && <span className="top-comparison"><b>为什么排第一</b>{comparison}</span>}
             <span className="detail"><BookOpen/>{tab === "ranking" ? "查看依据" : tab === "pending" ? "查看待确认事项" : "查看排除原因"}<ChevronRight/></span>
           </span>
         </button>;
@@ -242,6 +335,8 @@ export function Workspace() {
   const [frames,setFrames]=useState<Progress[]>();
   const online=mode==="dsh";
   useEffect(()=>{void api.model().then(setReady).catch(()=>setReady(false));},[]);
+  const [samplePage,setSamplePage] = useState(0);
+  const sampleStart = samplePage * samplePageSize;
   const [strategy,setStrategy]=useState<Strategy>("dynamic");
   const [text,write]=useState("");
   const [error,warn]=useState("");
@@ -383,10 +478,16 @@ export function Workspace() {
                   </label>)}
                 </div>
               </fieldset>
-              <h3 className="sample-title">试试这些需求</h3>
-              <div className="samples">
-                {examples.map(([name, msg], i) => {
-                  const Icon = [Users, MessagesSquare, ShieldCheck][i];
+              <div className="sample-heading">
+                <h3 className="sample-title">试试这些需求</h3>
+                <span aria-live="polite">第 {samplePage+1} / {samplePages} 组</span>
+                <button type="button" disabled={busy} aria-controls="request-samples"
+                  onClick={() => setSamplePage(page => (page+1) % samplePages)}>
+                  <RefreshCw aria-hidden="true"/>换一组
+                </button>
+              </div>
+              <div className="samples" id="request-samples">
+                {examples.slice(sampleStart, sampleStart + samplePageSize).map(([name, msg, Icon]) => {
                   return <button className="sample" disabled={busy} key={name} onClick={() => {
                     write(msg);
                     composer.current?.focus();

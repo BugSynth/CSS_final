@@ -125,7 +125,15 @@ class ReviewExcerpt(Contract):
     cited: bool
 
 
+class DishHighlight(Contract):
+    name: str
+    count: int = Field(gt=0)
+    source: Literal["dishes", "reviews"]
+
+
 class EvidenceDetail(Contract):
+    address: str | None = None
+    dish_highlights: list[DishHighlight] = Field(default_factory=list)
     run_id: str
     snapshot_id: str
     business: CandidateRestaurant

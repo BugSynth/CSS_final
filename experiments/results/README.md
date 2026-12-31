@@ -2,6 +2,9 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| v3 多家备选与推荐理由 | [对照报告与复现](score6040/options.md) | [80 组及网页示例](score6040/options.json) |
+| v2 偏好优先三分排序 | [规则与复现](score6040/production.md) | [80 组核验](score6040/production.json) |
+| 60/40 去重计权试验 | [方法、结论和复现](score6040/README.md) | [80 组明细](score6040/paired.csv) · [汇总](score6040/summary.json) |
 | 评分模型初步对照 | [评分模型对照报告](scoring-pilot/评分模型对照报告.md) | [配对结果](scoring-pilot/评分模型配对结果.csv) |
 | 折中排序与追问 | [探索试验](scoring-pilot/折中排序与追问试验.md) | [80 组试算](scoring-pilot/折中推荐80组结果.csv) |
 | 双策略对照 | [Day 9 报告](../../docs/第9天双策略对照与独立验收.md) | [汇总](day9/Day9汇总.csv) · [原始分组报告](day9/) |

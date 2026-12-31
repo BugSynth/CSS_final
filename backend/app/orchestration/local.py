@@ -9,7 +9,7 @@ from backend.app.harness.business import run_business
 from backend.app.harness.dsh import TOOLS
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.allergy import mark_pending, preference_request
-from backend.app.orchestration.criteria import VERSION as SCORING
+from backend.app.orchestration.criteria import VERSION as SCORING, scoring_version
 from backend.app.orchestration.followup import question
 from backend.app.orchestration.hybrid import rank
 from backend.app.orchestration.reuse import ShopCache, plan_reuse, snapshot_revision
@@ -187,7 +187,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
     view = SessionView(mode=mode, strategy=strategy, usage=usage, snapshot_revision=snapshot_revision(path),
                        **ctx.model_dump(exclude={"task_id", "attempt"}),
                        parent_run_id=previous.run_id if previous else None,
-                       scoring_config_version=SCORING, request=parsed.data,
+                       scoring_config_version=scoring_version(), request=parsed.data,
                        completed_tasks=[ctx.task_id], status="waiting" if waiting else "running",
                        stop_reason="ask_user" if waiting else None)
     cache = None

@@ -5,8 +5,9 @@ from contextlib import closing
 from math import fsum
 
 from backend.app.services.reviews import preference_weights
-from backend.app.orchestration.criteria import directed_votes
-from backend.app.orchestration.criteria import QUALITY, VERSION, dimensions, exclusive, matches_cuisine
+from backend.app.schemas.contracts import ScoredDecision
+from backend.app.orchestration.criteria import directed_votes, residual_weights, scoring_version, score_note
+from backend.app.orchestration.criteria import LEGACY, QUALITY, VERSION, dimensions, exclusive, matches_cuisine
 from backend.app.orchestration.followup import PRIORITY
 
 
@@ -30,7 +31,7 @@ def city_quality(path, snapshot, city, keys):
 
 
 def rank(request, data, rec, path):
-    rec.scoring_config_version = VERSION
+    rec.scoring_config_version = scoring_version()
     shops = {c.business_id: c for c in data.candidates}
     if not shops:
         return
@@ -45,11 +46,15 @@ def rank(request, data, rec, path):
     for ref in data.evidence:
         if ref.field in QUALITY:
             sources[ref.business_id].append(ref.evidence_id)
+    remaining = residual_weights(active)
     order = {}
     for group in (rec.ranking, rec.pending):
-        for item in group:
+        for i, item in enumerate(group):
             key = item.business_id
-            if key not in shops or (item.group_score is None and (active or group is rec.pending)):
+            # A sampled allergy-only request can compare restaurants on quality,
+            # without claiming a preference score or clearing the restriction.
+            quality_only = rec.scoring_config_version == VERSION and item.allergy and not active
+            if key not in shops or (item.group_score is None and (active or (group is rec.pending and not quality_only))):
                 order[key] = (1, 0, 0, 0, key)
                 continue
             item.evidence_refs = sorted(set(item.evidence_refs + sources[key]))
@@ -59,6 +64,24 @@ def rank(request, data, rec, path):
             cost = shops[key].avg_cost_cny
             if request.target_avg_cost_cny and cost:
                 values["price"] = 100 * min(1, request.target_avg_cost_cny / cost)
+            failures = sum(votes[key].get(pair) == "FAIL" for pair in active)
+            priority = int(bool(choice and not matches_cuisine(shops[key].cuisine, choice)))
+            insufficient = group is rec.ranking and bool(failures or any(s.lower == 0 for s in item.scores))
+            if rec.scoring_config_version != LEGACY:
+                fields = {field: values[field] for field in remaining}
+                q = (fsum(w * (fields[f] or 0) for f, w in remaining.items()) / sum(remaining.values())
+                     if remaining else None)
+                p = item.group_score
+                combined = p if q is None or p is None else (3 * p + 2 * q) / 5
+                item = group[i] = ScoredDecision(**item.model_dump(), quality_fields=fields,
+                                                 quality_score=q, composite_score=combined)
+                item.reason += score_note(failures, request.target_avg_cost_cny, cost)
+                if remaining and p is not None:
+                    # The target is a separate tie preference; the cap is only a hard constraint.
+                    order[key] = (int(insufficient), -round(p, 10), priority, failures,
+                                  -values.get("price", 0), -round(combined, 10), key)
+                    continue
+            # Preserve the exact v1 order if no independent quality dimension or no P exists.
             personal = []
             for member, weights in specs:
                 parts = []
@@ -76,14 +99,11 @@ def rank(request, data, rec, path):
             secondary = None
             if len(personal) == len(specs):
                 secondary = (min(personal) + fsum(personal) / len(personal)) / 2
-            failures = sum(votes[key].get(pair) == "FAIL" for pair in active)
-            label = "证据不足" if secondary is None else f"{secondary:.4f}"
-            if request.target_avg_cost_cny and cost is None:
-                item.reason += "。人均消费（未知）"
-            item.reason += f"。明确冲突 {failures} 项，同分参考分 {label}"
-            priority = int(bool(choice and not matches_cuisine(shops[key].cuisine, choice)))
-            # A usable alternative must precede an option that leaves a member out.
-            insufficient = group is rec.ranking and bool(failures or any(s.lower == 0 for s in item.scores))
+            if rec.scoring_config_version == LEGACY:
+                label = "证据不足" if secondary is None else f"{secondary:.4f}"
+                if request.target_avg_cost_cny and cost is None:
+                    item.reason += "。人均消费（未知）"
+                item.reason += f"。明确冲突 {failures} 项，同分参考分 {label}"
             order[key] = (int(insufficient), -(item.group_score or 0), priority, failures,
                           -round(secondary, 10) if secondary is not None else 1, key)
         group.sort(key=lambda item: order[item.business_id])

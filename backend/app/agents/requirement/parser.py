@@ -347,7 +347,11 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
                         member.dislikes = known_member.dislikes
                 for disliked in member.dislikes:
                     member.preferences.pop(disliked, None)
-                for item in known[member.member_id].restrictions:
+                # The model may return the bare cuisine while local parsing
+                # preserves the user's explicit 不吃. Keep one restriction.
+                for item in known_member.restrictions:
+                    if item.startswith("不吃") and item[2:] in member.restrictions:
+                        member.restrictions.remove(item[2:])
                     if item not in member.restrictions:
                         member.restrictions.append(item)
         if any(m.restrictions and m.member_id not in {x.member_id for x in members} for m in local.members):

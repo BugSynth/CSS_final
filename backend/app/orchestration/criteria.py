@@ -1,5 +1,7 @@
 """Versioned vocabulary and weights. Shared by the scorer and independent audit."""
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from backend.app.services.reviews import _ALIASES, _CUISINES
 
 
@@ -12,7 +14,43 @@ def directed_votes(request, matches):
         yield match, pair, reverse[raw] if pair in dislikes else raw
 
 
-VERSION = "hybrid-explicit-first-v1"
+LEGACY = "hybrid-explicit-first-v1"
+V2 = "hybrid-explicit-first-v2"
+VERSION = "hybrid-explicit-first-v3"
+HYBRID_VERSIONS = (LEGACY, V2, VERSION)
+_scoring = ContextVar("scoring_config", default=VERSION)
+
+
+def scoring_version():
+    return _scoring.get()
+
+
+@contextmanager
+def legacy_replay(version=LEGACY):
+    """Pin archived experiments without changing production defaults or other requests."""
+    token = _scoring.set(version)
+    try:
+        yield
+    finally:
+        _scoring.reset(token)
+
+
+QUALITY_WEIGHTS = {"flavor": 20, "service": 10, "environment": 10}
+OVERLAP = {"口味": "flavor", "服务": "service", "环境": "environment", "安静": "environment"}
+
+
+def residual_weights(active):
+    excluded = {OVERLAP.get(_ALIASES.get(p, p)) for _, p in active}
+    return {field: w for field, w in QUALITY_WEIGHTS.items() if field not in excluded}
+
+
+def score_note(failures, target, cost):
+    note = f"。明确冲突 {failures} 项" if failures else ""
+    if target:
+        note += "。人均消费（未知）" if not cost else f"。期望人均匹配 {min(1, target / cost):.1%}"
+    return note
+
+
 QUALITY = ("flavor", "service", "environment")
 SIGNAL = re.compile("安静|清静|不吵(?:闹)?|不嘈杂")
 LIMITED = re.compile(

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 from backend.app.orchestration.local import SNAPSHOT_ID
+from backend.app.orchestration.criteria import legacy_replay
 from backend.app.services.dianping import DB
 from backend.app.schemas.contracts import RecommendationSet
 from backend.tests.legacy_allergy import menu_only
@@ -62,8 +63,11 @@ def test_multiple_members_and_unmatched_names(client):
     view = create(client, "上海三人聚餐，甲虾过敏，乙花生过敏，丙牛奶过敏，人均最多80元。")
     rec = view["recommendation"]
     assert not rec["ranking"] and all(d["group_score"] is None for d in rec["pending"])
-    assert [d["business_id"] for d in rec["pending"]] == ["s0", "s80"]
-    info = rec["pending"][1]["allergy"]
+    # Prefer the sampled shop with a verified price to one missing the hard cap evidence.
+    assert [d["business_id"] for d in rec["pending"]] == ["s80", "s0"]
+    assert rec["pending"][0]["composite_score"] is None
+    assert "quality_fields" not in rec["pending"][1]
+    info = rec["pending"][0]["allergy"]
     assert info["explicit_count"] == 2
     assert {a["member_id"]: a["status"] for a in info["alerts"]} == {
         "甲": "explicit", "乙": "explicit", "丙": "no_match"}
@@ -92,6 +96,7 @@ def test_verifier_rejects_tampering(client, fault):
 
 
 @pytest.mark.skipif(not DB.is_file(), reason="Requires dianping-cn-v1")
+@legacy_replay()
 def test_real_snapshot_replay(tmp_path):
     with TestClient(create_app(session_path=tmp_path / "sessions.db")) as api:
         results = [create(api)["recommendation"] for _ in range(3)]

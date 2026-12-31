@@ -3,7 +3,12 @@ export type Shop = {
   business_id: string; name: string; cuisine: string;
   avg_cost_cny: number | null; distance_m: number | null;
 };
+export const qualityNames = {flavor:"口味", service:"服务", environment:"环境"};
+export type QualityField = keyof typeof qualityNames;
 export type Decision = {
+  quality_score?: number | null;
+  composite_score?: number | null;
+  quality_fields?: Partial<Record<QualityField,number|null>>;
   business_id: string; reason: string; group_score: number | null;
   constraints: Record<string, string>;
   scores: { member_id: string; lower: number; upper: number; coverage: number }[];
@@ -44,6 +49,11 @@ export function usageText(usage: Usage) {
   ].join(" · ");
 }
 
+type Match = {
+  business_id: string; member_id: string; preference: string;
+  verdict: "PASS" | "UNKNOWN" | "FAIL"; evidence_refs: string[];
+};
+
 export type Session = {
   parent_run_id?: string | null; usage?: RunUsage | null;
   session_id: string; run_id: string; request_version: number; snapshot_id: string;
@@ -55,11 +65,13 @@ export type Session = {
     members: {member_id: string; preferences: Record<string, number>; dislikes: string[]; restrictions: string[]}[];
     preference_conflicts: string[]; pending_questions: string[];
   };
-  insights: {candidates: Shop[]; filtered?: Shop[]; evidence: unknown[]} | null;
+  insights: {matches?: Match[]; candidates: Shop[]; filtered?: Shop[]; evidence: unknown[]} | null;
   verification: ReviewReport | null; recommendation: Recommendation | null; repair_history: ReviewReport[];
   reuse: {reused_ids: string[]; analyzed_ids: string[]} | null;
 };
 export type Detail = {
+  address?: string | null;
+  dish_highlights?: {name:string; count:number; source:"dishes"|"reviews"}[];
   business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
   reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean }[];
 };
@@ -67,6 +79,93 @@ export type Detail = {
 export function verified(view: Session) {
   return ["completed", "waiting"].includes(view.status) && view.verification?.verdict === "PASS"
     ? view.recommendation : null;
+}
+
+export function scoreSummary(d: Decision) {
+  if (!d.quality_fields) return null;
+  const fields = (Object.keys(qualityNames) as QualityField[]).filter(k=>k in d.quality_fields!);
+  const missing = fields.filter(k=>d.quality_fields![k]==null);
+  const weight = (f:QualityField)=>f==="flavor"?2:1;
+  const total=fields.reduce((n,k)=>n+weight(k),0);
+  return {
+    fields:fields.map(k=>({name:qualityNames[k],value:d.quality_fields![k],weight:weight(k)/total})),
+    missing:missing.map(k=>qualityNames[k]),
+    excluded:(Object.keys(qualityNames) as QualityField[]).filter(k=>!fields.includes(k)).map(k=>qualityNames[k]),
+    fallback:!fields.length,
+    primary:d.group_score,
+    quality:d.quality_score,
+    combined:d.composite_score
+  };
+}
+
+// Use the same verified references as the decision. Repeated wishes share a
+// single observation count, even when the whole party wants the same thing.
+export function matchFacts(view:Session, d:Decision) {
+  const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string}>();
+  for (const m of view.insights?.matches ?? []) {
+    if (m.business_id !== d.business_id) continue;
+    const person = view.request.members.find(p=>p.member_id===m.member_id);
+    if (!person) continue;
+    const negative = person.dislikes.includes(m.preference);
+    if (!negative && !person.preferences[m.preference]) continue;
+    const raw = m.evidence_refs.length ? m.verdict : "UNKNOWN";
+    const state = negative && raw!=="UNKNOWN" ? (raw==="PASS"?"FAIL":"PASS") : raw;
+    const label = (negative?"避开":"")+m.preference;
+    const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
+    const source = state==="UNKNOWN" ? "" : count ? count+" 条评论" :
+      m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签";
+    const key = JSON.stringify([label,state,source]);
+    const group = byWish.get(key) ?? {people:[] as string[],label,state,source};
+    group.people.push(m.member_id);
+    byWish.set(key,group);
+  }
+  return Array.from(byWish.values()).map(f=>({
+    ...f, who:f.people.length===view.request.members.length && f.people.length>1?"全员":f.people.join("、")
+  }));
+}
+
+export function matchTier(d:Decision) {
+  if (!d.scores.length) return "neutral";
+  if (d.scores.every(s=>s.lower===100)) return "full";
+  if (d.scores.some(s=>s.lower===0 || s.upper<100)) return "tradeoff";
+  return "partial";
+}
+
+export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:Shop) {
+  const [a,b]=rows;
+  if (!a || !b || !first || !second || a.business_id!==first.business_id ||
+      b.business_id!==second.business_id || a.group_score==null || b.group_score==null ||
+      matchTier(a)==="tradeoff" || matchTier(b)==="tradeoff") return "";
+  const x=first.avg_cost_cny, y=second.avg_cost_cny, target=view.request.target_avg_cost_cny;
+  const diff=x!=null && y!=null ? Number((x-y).toFixed(2)) : null;
+  const price=diff==null ? "" : diff===0 ? "两家历史人均相同。" :
+    "首选人均"+(diff>0?"多花":"少花")+" ¥"+Math.abs(diff)+"。";
+  const num=(n:number)=>Number(n.toFixed(2));
+  let reason="";
+  if (num(a.group_score)>num(b.group_score)) {
+    const gap=matchFacts(view,b).filter(f=>f.state==="UNKNOWN").find(f=>
+      matchFacts(view,a).some(g=>g.label===f.label && g.who===f.who && g.state==="PASS"));
+    reason=gap ? "首选有证据支持「"+gap.label+"」，第二家还无法确认。" :
+      "首选偏好分更高（"+num(a.group_score)+" 对 "+num(b.group_score)+"）。";
+  } else if (a.group_score===b.group_score && matchTier(a)==="full" && matchTier(b)==="full") {
+    if (target!=null && x!=null && y!=null && x<y && y>target && a.quality_score!=null) {
+      reason="两家都满足偏好，首选更符合期望人均 ¥"+target+"。";
+    } else if (a.quality_score!=null && b.quality_score!=null && num(a.quality_score)>num(b.quality_score)) {
+      reason="两家都满足偏好，首选质量分更高（"+num(a.quality_score)+" 对 "+num(b.quality_score)+"）。";
+    }
+  }
+  return reason ? "与"+second.name+"相比，"+reason+price : "";
+}
+
+export function costNote(view:Session, shop?:Shop) {
+  const price = shop?.avg_cost_cny;
+  if (price==null) return "历史人均未知";
+  const {members,max_avg_cost_cny:cap,target_avg_cost_cny:target} = view.request;
+  const amount = (n:number)=>Number(n.toFixed(2));
+  const notes = [members.length+" 人约 ¥"+amount(price*members.length)];
+  if (cap!=null && price<=cap) notes.push(price===cap?"刚好达到上限":"人均比上限低 ¥"+amount(cap-price));
+  if (target!=null) notes.push(price>target?"人均超过期望 ¥"+amount(price-target):"符合期望人均");
+  return notes.join(" · ");
 }
 
 export function dishSummary(info: Decision["allergy"]) {

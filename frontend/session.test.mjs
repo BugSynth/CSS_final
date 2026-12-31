@@ -156,3 +156,50 @@ test("评论补充标明来源，单列食材不冒充菜品",()=>{
   assert.match(dishSummary({review_count:3,dish_count:2,explicit_count:1,possible_count:1}),/评论候选菜名 2 个，明确命中 1 个，可能命中 1 个/);
   assert.match(dishSummary({review_count:3,dish_count:0,ingredient_mentions:{"花生":[2]}}),/未识别到可靠菜名/);
 });
+
+import {scoreSummary} from "./src/session.ts";
+test("三分卡片只展示服务端核验值，区分缺项、零分、旧会话和无剩余项",()=>{
+  assert.equal(scoreSummary({group_score:75}),null);
+  const row={group_score:75,quality_score:60,composite_score:69,quality_fields:{flavor:90,service:null}};
+  const data=scoreSummary(row);
+  assert.deepEqual(data.excluded,["环境"]);
+  assert.deepEqual(data.missing,["服务"]);
+  assert.equal(data.fields[0].weight,2/3);
+  assert.equal(data.combined,69);
+  const fallback=scoreSummary({group_score:0,quality_score:null,composite_score:0,quality_fields:{}});
+  assert.equal(fallback.quality,null);
+  assert.equal(fallback.combined,0);
+  assert.equal(fallback.fallback,true);
+});
+
+
+test("推荐依据按店、成员和喜恶方向核对，区分证据不足和明确不符",async()=>{
+  const {matchFacts,matchTier,costNote}=await import("./src/session.ts");
+  const match={business_id:"s",preference:"安静",verdict:"PASS",evidence_refs:["d:s:content:1","d:s:content:2"]};
+  const view={request:{members:["甲","乙"].map(member_id=>({member_id,preferences:{"安静":1},dislikes:[]})),
+    target_avg_cost_cny:80,max_avg_cost_cny:120},insights:{matches:[{...match,member_id:"甲"},{...match,member_id:"乙"},
+    {...match,member_id:"甲",business_id:"other"}]}};
+  const row={business_id:"s",scores:[{lower:100,upper:100}]};
+  assert.equal(matchTier(row),"full");
+  assert.equal(matchTier({scores:[{lower:75,upper:100}]}),"partial");
+  assert.equal(matchTier({scores:[{lower:75,upper:75}]}),"tradeoff");
+  assert.equal(matchFacts(view,row).length,1);
+  assert.equal(matchFacts(view,row)[0].source,"2 条评论");
+  view.request.members[1].dislikes=["安静"];
+  assert.equal(matchFacts(view,row)[1].state,"FAIL");
+  assert.equal(costNote(view,{avg_cost_cny:85}),"2 人约 ¥170 · 人均比上限低 ¥35 · 人均超过期望 ¥5");
+});
+
+
+test("首选对比限定为同榜已知的两家，预算和质量区分解释",async()=>{
+  const {compareTop}=await import("./src/session.ts");
+  const view={request:{target_avg_cost_cny:80}};
+  const a={business_id:"a",name:"首店",avg_cost_cny:75};
+  const b={business_id:"b",name:"备选",avg_cost_cny:95};
+  const rows=[a,b].map((s,i)=>({...s,scores:[{lower:100,upper:100}],group_score:100,quality_score:90-i}));
+  assert.match(compareTop(view,rows,a,b),/符合期望人均.*少花 ¥20/);
+  view.request.target_avg_cost_cny=null;
+  assert.match(compareTop(view,rows,a,b),/质量分更高/);
+  assert.equal(compareTop(view,rows,b,a),"");
+  assert.equal(compareTop(view,rows.slice(0,1),a,b),"");
+});

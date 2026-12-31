@@ -3,7 +3,7 @@ import hashlib
 from collections import defaultdict
 from pathlib import Path
 
-from backend.app.orchestration.criteria import QUALITY, VERSION
+from backend.app.orchestration.criteria import QUALITY, scoring_version
 from backend.app.schemas.api import AnalysisReuse
 
 
@@ -33,7 +33,7 @@ def plan_reuse(previous, view):
     if (not previous or previous.status not in ("completed", "waiting")
             or not previous.verification or previous.verification.verdict != "PASS"
             or not previous.insights or not previous.recommendation
-            or previous.scoring_config_version != VERSION
+            or previous.scoring_config_version != scoring_version()
             or not view.snapshot_revision or previous.snapshot_revision != view.snapshot_revision
             or previous.snapshot_id != view.snapshot_id or previous.insights.sampling_manifest.seed != 0
             or dependency_key(previous.request) != dependency_key(view.request)):

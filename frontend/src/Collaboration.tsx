@@ -72,6 +72,7 @@ function DecisionFacts({view}:{view:Session}){
   const shop=view.insights?.candidates.find(s=>s.business_id===top.business_id);
   return <div className="decision-facts">
     <strong>首选 · {shop?.name??top.business_id}</strong>
+    {top.quality_fields&&<p>偏好分 {top.group_score?.toFixed(2)??"—"} · 质量分 {top.quality_score?.toFixed(2)??"—"} · 综合分 {top.composite_score?.toFixed(2)??"—"}</p>}
     {top.scores.map(s=><div key={s.member_id}>
       <span>{s.member_id}</span>
       <progress max="100" value={s.lower} aria-label={s.member_id+" 的匹配分下界"}/>

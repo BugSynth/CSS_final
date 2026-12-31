@@ -48,6 +48,23 @@ def extract(reviews, allergens):
     return len(seen), dict(sorted(dishes.items())), dict(sorted(ingredients.items()))
 
 
+def dish_highlights(raw, reviews, limit=5):
+    """Historical votes first. Otherwise show names repeated in distinct sampled reviews."""
+    counts = {}
+    for entry in (raw or "").strip("{}").split(","):
+        name, _, votes = entry.strip().rpartition("=")
+        name = name.strip()
+        if name and len(votes) <= 9 and votes.isascii() and votes.isdigit() and int(votes):
+            counts[name] = max(counts.get(name, 0), int(votes))
+    source = "dishes"
+    if not counts:
+        source = "reviews"
+        _, names, _ = extract(reviews, ())
+        counts = {name: len(ids) for name, ids in names.items() if len(ids) >= 2}
+    return [{"name": name, "count": counts[name], "source": source}
+            for name in sorted(counts, key=lambda n: (-counts[n], n))[:limit]]
+
+
 def review_notice(base, count, dishes, mentions, snapshot, key):
     return ReviewAllergyNotice(**(base.model_dump() | {
         "version": base.version + "+" + VERSION,

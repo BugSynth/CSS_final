@@ -191,3 +191,14 @@ def test_named_replacement_preserves_others_and_opposing_tastes():
     assert second.members[1].preferences == {"清淡": 1, "安静": 3}
     assert not second.preference_conflicts
     assert ask("人均80元", second).data.members == second.members
+
+
+def test_dsh_merges_cuisine_restriction_once(monkeypatch):
+    from backend.app.agents.requirement import parser
+    details = parser.Details(city="上海", members=[
+        parser.Member(member_id="甲", restrictions=["花生过敏"]),
+        parser.Member(member_id="乙", restrictions=["火锅"])])
+    monkeypatch.setattr(parser, "call_model", lambda *args, **kwargs: details)
+    msg = "上海两人聚餐，甲花生过敏，乙不吃火锅，人均最多120元。"
+    result = parse(AgentInput(context=CTX, message=msg), use_model=True)
+    assert [m.restrictions for m in result.data.members] == [["花生过敏"], ["不吃火锅"]]
