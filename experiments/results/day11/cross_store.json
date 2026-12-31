@@ -1,0 +1,92 @@
+{
+  "controls": {
+    "cache": "empty_per_case_and_strategy",
+    "dsh": {
+      "maxTokens": 1200,
+      "model": "deepseek-flash",
+      "provider": "deepseek-official"
+    },
+    "max_tasks_per_turn": 20,
+    "mode": "dsh",
+    "plan_sha256": "a688156673d48abf007e161226dde12731849e71bd0373254d21e17efb91b560",
+    "protocol": "day8-v1",
+    "scope": "cross_store_retest",
+    "scoring": "hybrid-explicit-first-v1",
+    "seed": 0,
+    "snapshot_id": "synthetic-cn-v1",
+    "strategies": [
+      "dynamic",
+      "fixed"
+    ],
+    "tools": {
+      "recommendation": [
+        "score_restaurants"
+      ],
+      "requirement": [],
+      "restaurant": [
+        "search_restaurants",
+        "analyze_reviews"
+      ],
+      "verification": [
+        "verify_recommendation"
+      ]
+    }
+  },
+  "report_sha256": "96cbcf2ce2b30f0cfae9a04d4074c10733d8d8ee2a3c8ec9ee5216b25ee0711b",
+  "runs": [
+    {
+      "business_sha256": "352e54b32ec91c6a574e964723b52555b2c1f8798277627428b9ac68ba07eb5b",
+      "checks": {
+        "budget": true,
+        "candidates": true,
+        "cold_match": true,
+        "explanations": true,
+        "requirements": true,
+        "top": true,
+        "verified": true
+      },
+      "detected": true,
+      "first": "s100",
+      "passed": true,
+      "propagated": false,
+      "repairs": 1,
+      "strategy": "dynamic",
+      "tasks": 7,
+      "usage": {
+        "elapsed_ms": 56998,
+        "input_tokens": 3204,
+        "model_calls": 15,
+        "output_tokens": 1265,
+        "tool_calls": 8,
+        "wall_ms": 57193
+      }
+    },
+    {
+      "business_sha256": "352e54b32ec91c6a574e964723b52555b2c1f8798277627428b9ac68ba07eb5b",
+      "checks": {
+        "budget": true,
+        "candidates": true,
+        "cold_match": true,
+        "explanations": true,
+        "requirements": true,
+        "top": true,
+        "verified": true
+      },
+      "detected": true,
+      "first": "s100",
+      "passed": true,
+      "propagated": false,
+      "repairs": 1,
+      "strategy": "fixed",
+      "tasks": 8,
+      "usage": {
+        "elapsed_ms": 72399,
+        "input_tokens": 3265,
+        "model_calls": 16,
+        "output_tokens": 1084,
+        "tool_calls": 8,
+        "wall_ms": 72671
+      }
+    }
+  ]
+}

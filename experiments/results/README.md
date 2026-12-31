@@ -2,6 +2,7 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| Day 11 合并后实测 | [实验口径、用量与复现](day11/README.md) | [跨店双策略](day11/cross_store.json) · [上海四角色](day11/workspace.json) |
 | v3 多家备选与推荐理由 | [对照报告与复现](score6040/options.md) | [80 组及网页示例](score6040/options.json) |
 | v2 偏好优先三分排序 | [规则与复现](score6040/production.md) | [80 组核验](score6040/production.json) |
 | 60/40 去重计权试验 | [方法、结论和复现](score6040/README.md) | [80 组明细](score6040/paired.csv) · [汇总](score6040/summary.json) |
@@ -11,4 +12,4 @@
 | 网页联调 | [桌面浏览器验收](../../docs/桌面浏览器验收.md) | [验收清单](../../docs/课程验收与A侧复现.md) |
 | 评论补充与正式版回放 | [方法与复现](../../docs/评论补充菜品与复现.md) | [覆盖率](review-dishes-v1/coverage.json) · [80 组正式回放](review-dishes-v1/hybrid.json) |
 
-早期探索报告保留当时的结论和命令，其中提及的独立试验包未随报告上传。当前版本的离线复现请使用仓库内的 `python -m backend.tests.replay_hybrid` 和 `python -m backend.tests.replay_review_dishes`。校验文件摘要时使用 LF 换行。
+早期探索报告保留当时的结论和命令，其中提及的独立试验包未随报告上传。当前排序回放使用 [v3 复现命令](score6040/options.md#复现)，旧版群聊和评论菜品覆盖率分别使用 `python -m backend.tests.replay_hybrid` 和 `python -m backend.tests.replay_review_dishes`。校验文件摘要时使用 LF 换行。

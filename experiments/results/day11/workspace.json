@@ -1,0 +1,84 @@
+{
+  "dsh": {
+    "checks": {
+      "attempts": true,
+      "calls": true,
+      "evidence": true,
+      "ownership": true,
+      "progress": true,
+      "receipts": true,
+      "roles": true,
+      "verified": true,
+      "version": true
+    },
+    "citations": 9,
+    "first": "564544",
+    "mode": "dsh",
+    "passed": true,
+    "phases": [
+      "start",
+      "finish",
+      "start",
+      "call",
+      "receipt",
+      "call",
+      "receipt",
+      "finish",
+      "start",
+      "call",
+      "receipt",
+      "finish",
+      "start",
+      "call",
+      "receipt",
+      "finish",
+      "result"
+    ],
+    "ranked": 300,
+    "ranking_sha256": "7c50cfcde16b88c4f36207d4d9513cadf0f4704ca9647036fff90872e0766c2b",
+    "review_citations": 3,
+    "status": 201,
+    "usage": {
+      "elapsed_ms": 41645,
+      "input_tokens": 1589,
+      "model_calls": 8,
+      "output_tokens": 984,
+      "tool_calls": 4
+    }
+  },
+  "local": {
+    "checks": {
+      "attempts": true,
+      "evidence": true,
+      "ownership": true,
+      "verified": true,
+      "version": true
+    },
+    "citations": 9,
+    "first": "564544",
+    "mode": "local",
+    "passed": true,
+    "ranked": 300,
+    "ranking_sha256": "7c50cfcde16b88c4f36207d4d9513cadf0f4704ca9647036fff90872e0766c2b",
+    "review_citations": 3,
+    "status": 201,
+    "usage": {
+      "elapsed_ms": 5540,
+      "input_tokens": 0,
+      "model_calls": 0,
+      "output_tokens": 0,
+      "tool_calls": 0
+    }
+  },
+  "message": "上海两人聚餐，甲喜欢本帮菜权重2和安静权重1，乙喜欢本帮菜，人均最多80元。",
+  "model": {
+    "maxTokens": 1200,
+    "model": "deepseek-flash",
+    "provider": "deepseek-official"
+  },
+  "passed": true,
+  "same_ranking": true,
+  "scoring": "hybrid-explicit-first-v3",
+  "snapshot": "dianping-cn-v1",
+  "strategy": "dynamic"
+}
