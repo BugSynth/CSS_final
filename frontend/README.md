@@ -62,6 +62,8 @@ corepack pnpm@11.28.5 dev --host 127.0.0.1 --port 5177 --strictPort
 
 [三城复现步骤](../experiments/results/day12/README.md#复现)使用 Chrome 和 Playwright。先在 frontend 目录构建，再从仓库根目录运行 `python -m experiments.desktop_errors` 即可检查超时、限流和断流，不需要后端或密钥。三城对照使用 `experiments.desktop_cities`，默认只执行本地组，按轮保存脱敏结果。课堂演示可按[换输入清单](../docs/课堂演示与换输入.md)进行。
 
+从项目根目录给 `experiments.desktop_errors` 传入 `--backend-python .venv/Scripts/python.exe` 可追加第二轮超时、断流和过期版本冲突，详见[多轮验收](../docs/桌面浏览器验收.md)。
+
 ## 前端验证
 
 ```powershell

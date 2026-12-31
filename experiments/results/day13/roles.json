@@ -1,0 +1,254 @@
+[
+  {
+    "actual": {
+      "action": "restaurant",
+      "cap": 80.0,
+      "city": "上海",
+      "members": {
+        "乙": {
+          "安静": 1
+        },
+        "甲": {
+          "本帮菜": 1
+        }
+      },
+      "missing": []
+    },
+    "expected": {
+      "action": "restaurant",
+      "cap": 80,
+      "city": "上海",
+      "members": {
+        "乙": {
+          "安静": 1
+        },
+        "甲": {
+          "本帮菜": 1
+        }
+      },
+      "missing": []
+    },
+    "input_key": "80",
+    "input_sha256": "ee1327acc489329d7d43d3bf4bc74575b15acf0f8a9b4dfcb963ba25793a60f9",
+    "passed": true,
+    "role": "requirement",
+    "variant": false
+  },
+  {
+    "actual": {
+      "action": "ask_user",
+      "cap": 80.0,
+      "city": "上海",
+      "members": {
+        "乙": {
+          "安静": 1
+        },
+        "甲": {
+          "本帮菜": 1
+        }
+      },
+      "missing": [
+        "origin"
+      ]
+    },
+    "expected": {
+      "action": "ask_user",
+      "cap": 80,
+      "city": "上海",
+      "members": {
+        "乙": {
+          "安静": 1
+        },
+        "甲": {
+          "本帮菜": 1
+        }
+      },
+      "missing": [
+        "origin"
+      ]
+    },
+    "input_key": "80",
+    "input_sha256": "ce4b1508c3a63257feae29fad93eb81b90891a0b402bc1c1b41650c9933d74a3",
+    "passed": true,
+    "role": "requirement",
+    "variant": true
+  },
+  {
+    "actual": {
+      "filtered": [
+        "s100",
+        "s130"
+      ],
+      "reviews": {
+        "s80": [
+          2,
+          3
+        ]
+      }
+    },
+    "expected": {
+      "filtered": [
+        "s100",
+        "s130"
+      ],
+      "reviews": {
+        "s80": [
+          2,
+          3
+        ]
+      }
+    },
+    "input_key": "80",
+    "input_sha256": "b4ce29e641072dc8df87b132abb5d09585c1504e0b4fa2cc89c250a2dc17a48b",
+    "passed": true,
+    "role": "restaurant",
+    "variant": false
+  },
+  {
+    "actual": {
+      "filtered": [
+        "s130"
+      ],
+      "reviews": {
+        "s100": [
+          4,
+          5
+        ],
+        "s80": [
+          2,
+          3
+        ]
+      }
+    },
+    "expected": {
+      "filtered": [
+        "s130"
+      ],
+      "reviews": {
+        "s100": [
+          4,
+          5
+        ],
+        "s80": [
+          2,
+          3
+        ]
+      }
+    },
+    "input_key": "120",
+    "input_sha256": "32c484aa2f1f65d6e3ce2a9a579be219cade2a16e09298054c8f2b02a97cd291",
+    "passed": true,
+    "role": "restaurant",
+    "variant": false
+  },
+  {
+    "actual": {
+      "pending": [],
+      "ranking": [
+        "s80"
+      ],
+      "rejected": [
+        "s100",
+        "s130"
+      ],
+      "scores": [
+        100.0
+      ]
+    },
+    "expected": {
+      "pending": [],
+      "ranking": [
+        "s80"
+      ],
+      "rejected": [
+        "s100",
+        "s130"
+      ],
+      "scores": [
+        100
+      ]
+    },
+    "input_key": "80",
+    "input_sha256": "4ed20c1ffa56e47ac49b2478fbcc8667b3efe53f74936aeda1f88c5d7794570f",
+    "passed": true,
+    "role": "recommendation",
+    "variant": false
+  },
+  {
+    "actual": {
+      "pending": [],
+      "ranking": [
+        "s100",
+        "s80"
+      ],
+      "rejected": [
+        "s130"
+      ],
+      "scores": [
+        100.0,
+        100.0
+      ]
+    },
+    "expected": {
+      "pending": [],
+      "ranking": [
+        "s100",
+        "s80"
+      ],
+      "rejected": [
+        "s130"
+      ],
+      "scores": [
+        100,
+        100
+      ]
+    },
+    "input_key": "120",
+    "input_sha256": "63ddebd88efe18462b051370fb18c3f4e7b3c74bdaf40717242d32b795574f2a",
+    "passed": true,
+    "role": "recommendation",
+    "variant": false
+  },
+  {
+    "actual": {
+      "conflicts": [],
+      "verdict": "PASS"
+    },
+    "expected": {
+      "conflicts": [],
+      "verdict": "PASS"
+    },
+    "input_key": "120",
+    "input_sha256": "7874e3d19e13378c47be5ccdb28d22dcd070a7e6bcb40020c01c41ff1471b69b",
+    "passed": true,
+    "role": "verification",
+    "variant": false
+  },
+  {
+    "actual": {
+      "conflicts": [
+        [
+          "s80",
+          "s100",
+          "restaurant"
+        ]
+      ],
+      "verdict": "FAIL"
+    },
+    "expected": {
+      "conflicts": [
+        [
+          "s80",
+          "s100",
+          "restaurant"
+        ]
+      ],
+      "verdict": "FAIL"
+    },
+    "input_key": "120",
+    "input_sha256": "c72d4ac4dfe70ca4987a29ece78535da1411105dac365eed0c9c47a15f8475a9",
+    "passed": true,
+    "role": "verification",
+    "variant": true
+  }
+]

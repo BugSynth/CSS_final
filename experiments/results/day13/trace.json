@@ -1,0 +1,641 @@
+{
+  "calls": [
+    {
+      "produced": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+      "received": {
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "restaurant",
+      "task": 2
+    },
+    {
+      "produced": "2609ffe21ccdeba3b8accfd439af5c2a84e75324f712391104ea0ad5096cd7b8",
+      "received": {
+        "insights": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "recommendation",
+      "task": 3
+    },
+    {
+      "produced": "a5099d6f46249219408290d5929f5383884c5573c76e396f2c82e72245289143",
+      "received": {
+        "insights": "5f8f33fd5f4bb695b623ebd598a4aceea25387cae110916a28a99852ff77ecc9",
+        "recommendation": "2609ffe21ccdeba3b8accfd439af5c2a84e75324f712391104ea0ad5096cd7b8",
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "verification",
+      "task": 4
+    },
+    {
+      "produced": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+      "received": {
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "restaurant",
+      "task": 5
+    },
+    {
+      "produced": "2609ffe21ccdeba3b8accfd439af5c2a84e75324f712391104ea0ad5096cd7b8",
+      "received": {
+        "insights": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "recommendation",
+      "task": 6
+    },
+    {
+      "produced": "679a6a9edbd4e284b6be994b8f0823353a8ca0664e01c6b85f1a49b42a9d6cb9",
+      "received": {
+        "insights": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+        "recommendation": "2609ffe21ccdeba3b8accfd439af5c2a84e75324f712391104ea0ad5096cd7b8",
+        "request": "6ce71c357e92ce1353482de2dd51ba802cb962f663293384460569d679e2ee19"
+      },
+      "role": "verification",
+      "task": 7
+    }
+  ],
+  "checks": {
+    "delivered": true,
+    "intervention": true,
+    "order": true,
+    "ownership": true,
+    "rejected": true,
+    "repaired": true,
+    "role_order": true,
+    "same_request": true,
+    "same_search": true,
+    "verified": true
+  },
+  "events": [
+    {
+      "action": "restaurant",
+      "disposition": "accepted",
+      "recipient": "restaurant",
+      "result_ref": "request",
+      "sender": "requirement",
+      "seq": 1,
+      "status": "completed",
+      "trigger": "user_request"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "restaurant",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 2,
+      "status": "running",
+      "trigger": "request_ready"
+    },
+    {
+      "action": "recommendation",
+      "disposition": "accepted",
+      "recipient": "recommendation",
+      "result_ref": "insights",
+      "sender": "restaurant",
+      "seq": 3,
+      "status": "completed",
+      "trigger": "request_ready"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "recommendation",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 4,
+      "status": "running",
+      "trigger": "insights_ready"
+    },
+    {
+      "action": "verification",
+      "disposition": "accepted",
+      "recipient": "verification",
+      "result_ref": "recommendation",
+      "sender": "recommendation",
+      "seq": 5,
+      "status": "completed",
+      "trigger": "insights_ready"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "verification",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 6,
+      "status": "running",
+      "trigger": "recommendation_ready"
+    },
+    {
+      "action": "restaurant",
+      "disposition": "rejected",
+      "recipient": "restaurant",
+      "result_ref": "repair_history/0",
+      "sender": "verification",
+      "seq": 7,
+      "status": "completed",
+      "trigger": "recommendation_ready"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "restaurant",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 8,
+      "status": "running",
+      "trigger": "verification_failed"
+    },
+    {
+      "action": "recommendation",
+      "disposition": "accepted",
+      "recipient": "recommendation",
+      "result_ref": "insights",
+      "sender": "restaurant",
+      "seq": 9,
+      "status": "completed",
+      "trigger": "verification_failed"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "recommendation",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 10,
+      "status": "running",
+      "trigger": "insights_ready"
+    },
+    {
+      "action": "verification",
+      "disposition": "accepted",
+      "recipient": "verification",
+      "result_ref": "recommendation",
+      "sender": "recommendation",
+      "seq": 11,
+      "status": "completed",
+      "trigger": "insights_ready"
+    },
+    {
+      "action": "dispatch",
+      "disposition": "accepted",
+      "recipient": "verification",
+      "result_ref": null,
+      "sender": "scheduler",
+      "seq": 12,
+      "status": "running",
+      "trigger": "recommendation_ready"
+    },
+    {
+      "action": "complete",
+      "disposition": "accepted",
+      "recipient": "user",
+      "result_ref": "verification",
+      "sender": "verification",
+      "seq": 13,
+      "status": "completed",
+      "trigger": "recommendation_ready"
+    }
+  ],
+  "final": {
+    "pending": [],
+    "ranking": [
+      {
+        "allergy": null,
+        "business_id": "s100",
+        "composite_score": 80.0,
+        "constraints": {
+          "city": "PASS",
+          "max_avg_cost_cny": "PASS"
+        },
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:avg_cost_cny:0",
+          "synthetic-cn-v1:s100:city:0",
+          "synthetic-cn-v1:s100:content:4",
+          "synthetic-cn-v1:s100:content:5",
+          "synthetic-cn-v1:s100:cuisine:0",
+          "synthetic-cn-v1:s100:environment:0",
+          "synthetic-cn-v1:s100:flavor:0",
+          "synthetic-cn-v1:s100:service:0"
+        ],
+        "group_score": 100.0,
+        "quality_fields": {
+          "flavor": 50.0,
+          "service": 50.0
+        },
+        "quality_score": 50.0,
+        "reason": "甲 本帮菜（支持），匹配区间 100.00–100.00，覆盖率 100.0%。乙 安静（支持），匹配区间 100.00–100.00，覆盖率 100.0%",
+        "scores": [
+          {
+            "coverage": 1.0,
+            "lower": 100.0,
+            "member_id": "甲",
+            "upper": 100.0
+          },
+          {
+            "coverage": 1.0,
+            "lower": 100.0,
+            "member_id": "乙",
+            "upper": 100.0
+          }
+        ]
+      },
+      {
+        "allergy": null,
+        "business_id": "s80",
+        "composite_score": 66.66668,
+        "constraints": {
+          "city": "PASS",
+          "max_avg_cost_cny": "PASS"
+        },
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:avg_cost_cny:0",
+          "synthetic-cn-v1:s80:city:0",
+          "synthetic-cn-v1:s80:content:2",
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:cuisine:0",
+          "synthetic-cn-v1:s80:environment:0",
+          "synthetic-cn-v1:s80:flavor:0",
+          "synthetic-cn-v1:s80:service:0"
+        ],
+        "group_score": 100.0,
+        "quality_fields": {
+          "flavor": 16.6667,
+          "service": 16.6667
+        },
+        "quality_score": 16.6667,
+        "reason": "甲 本帮菜（支持），匹配区间 100.00–100.00，覆盖率 100.0%。乙 安静（支持），匹配区间 100.00–100.00，覆盖率 100.0%",
+        "scores": [
+          {
+            "coverage": 1.0,
+            "lower": 100.0,
+            "member_id": "甲",
+            "upper": 100.0
+          },
+          {
+            "coverage": 1.0,
+            "lower": 100.0,
+            "member_id": "乙",
+            "upper": 100.0
+          }
+        ]
+      }
+    ],
+    "rejected": [
+      {
+        "allergy": null,
+        "business_id": "s130",
+        "constraints": {
+          "city": "PASS",
+          "max_avg_cost_cny": "FAIL"
+        },
+        "evidence_refs": [],
+        "group_score": null,
+        "reason": "未满足硬约束 人均消费上限",
+        "scores": []
+      }
+    ],
+    "scoring_config_version": "hybrid-explicit-first-v3"
+  },
+  "independent": {
+    "candidates": [
+      {
+        "avg_cost_cny": 80.0,
+        "business_id": "s80",
+        "city": "上海",
+        "cuisine": "本帮菜",
+        "distance_m": null,
+        "name": "合成小馆东店"
+      },
+      {
+        "avg_cost_cny": 100.0,
+        "business_id": "s100",
+        "city": "上海",
+        "cuisine": "本帮菜",
+        "distance_m": null,
+        "name": "合成小馆西店"
+      }
+    ],
+    "evidence": [
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:city:0",
+        "field": "city",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:cuisine:0",
+        "field": "cuisine",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:avg_cost_cny:0",
+        "field": "avg_cost_cny",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:content:3",
+        "field": "content",
+        "review_id": 3,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:content:2",
+        "field": "content",
+        "review_id": 2,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:flavor:0",
+        "field": "flavor",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:service:0",
+        "field": "service",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s80",
+        "evidence_id": "synthetic-cn-v1:s80:environment:0",
+        "field": "environment",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:city:0",
+        "field": "city",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:cuisine:0",
+        "field": "cuisine",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:avg_cost_cny:0",
+        "field": "avg_cost_cny",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:content:4",
+        "field": "content",
+        "review_id": 4,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:content:5",
+        "field": "content",
+        "review_id": 5,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:flavor:0",
+        "field": "flavor",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:service:0",
+        "field": "service",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      },
+      {
+        "business_id": "s100",
+        "evidence_id": "synthetic-cn-v1:s100:environment:0",
+        "field": "environment",
+        "review_id": null,
+        "snapshot_id": "synthetic-cn-v1",
+        "source_type": "synthetic"
+      }
+    ],
+    "filtered": [
+      {
+        "avg_cost_cny": 130.0,
+        "business_id": "s130",
+        "city": "上海",
+        "cuisine": "本帮菜",
+        "distance_m": null,
+        "name": "合成小馆北店"
+      }
+    ],
+    "matches": [
+      {
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:cuisine:0"
+        ],
+        "member_id": "甲",
+        "preference": "本帮菜",
+        "verdict": "PASS"
+      },
+      {
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "member_id": "乙",
+        "preference": "安静",
+        "verdict": "PASS"
+      },
+      {
+        "business_id": "s100",
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:cuisine:0"
+        ],
+        "member_id": "甲",
+        "preference": "本帮菜",
+        "verdict": "PASS"
+      },
+      {
+        "business_id": "s100",
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:content:4",
+          "synthetic-cn-v1:s100:content:5"
+        ],
+        "member_id": "乙",
+        "preference": "安静",
+        "verdict": "PASS"
+      }
+    ],
+    "pending_ids": [],
+    "review_features": [
+      {
+        "aspect": "安静",
+        "business_id": "s80",
+        "end_ms": 1310000000000,
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "sample_size": 2,
+        "start_ms": 1300000000000,
+        "verdict": "PASS"
+      },
+      {
+        "aspect": "服务",
+        "business_id": "s80",
+        "end_ms": 1310000000000,
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "sample_size": 2,
+        "start_ms": 1300000000000,
+        "verdict": "PASS"
+      },
+      {
+        "aspect": "安静",
+        "business_id": "s100",
+        "end_ms": 1330000000000,
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:content:4",
+          "synthetic-cn-v1:s100:content:5"
+        ],
+        "sample_size": 2,
+        "start_ms": 1320000000000,
+        "verdict": "PASS"
+      },
+      {
+        "aspect": "口味",
+        "business_id": "s100",
+        "end_ms": 1320000000000,
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:content:4"
+        ],
+        "sample_size": 1,
+        "start_ms": 1320000000000,
+        "verdict": "UNKNOWN"
+      },
+      {
+        "aspect": "服务",
+        "business_id": "s100",
+        "end_ms": 1330000000000,
+        "evidence_refs": [
+          "synthetic-cn-v1:s100:content:5"
+        ],
+        "sample_size": 1,
+        "start_ms": 1330000000000,
+        "verdict": "UNKNOWN"
+      }
+    ],
+    "sampling_manifest": {
+      "eligible_count": 2,
+      "limit": 20,
+      "pool_ref": "sha256:cb4ea4c4dfae0628a9bdb0b7006435befccc6d7e0f5589c848b33a7cffcde33c",
+      "seed": 0,
+      "selected_ids": [
+        "s80",
+        "s100"
+      ],
+      "snapshot_id": "synthetic-cn-v1",
+      "truncated": false
+    }
+  },
+  "independent_sha256": "482e046106aa2128e16a2969e4331ff0df58d56ac47b7793914621cd55a82bb5",
+  "intervention": {
+    "foreign_owner": "s100",
+    "foreign_review": 4,
+    "original_review": 2,
+    "shop": "s80"
+  },
+  "mode": "local",
+  "passed": true,
+  "rejected": {
+    "issues": [
+      {
+        "action": "回查原始快照并修正证据",
+        "actual": "s100",
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:4"
+        ],
+        "expected": "s80",
+        "field": "review.business_id",
+        "repair_role": "restaurant"
+      },
+      {
+        "action": "回查原始快照并修正证据",
+        "actual": "('PASS', 2)",
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "expected": "('UNKNOWN', 1)",
+        "field": "review_features.安静",
+        "repair_role": "restaurant"
+      },
+      {
+        "action": "回查原始快照并修正证据",
+        "actual": "('PASS', 2)",
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "expected": "('UNKNOWN', 1)",
+        "field": "review_features.服务",
+        "repair_role": "restaurant"
+      },
+      {
+        "action": "回查原始快照并修正证据",
+        "actual": "('PASS', ['synthetic-cn-v1:s80:content:3', 'synthetic-cn-v1:s80:content:2'])",
+        "business_id": "s80",
+        "evidence_refs": [
+          "synthetic-cn-v1:s80:content:3",
+          "synthetic-cn-v1:s80:content:2"
+        ],
+        "expected": "('UNKNOWN', ['synthetic-cn-v1:s80:content:3'])",
+        "field": "matches.安静",
+        "repair_role": "restaurant"
+      }
+    ],
+    "verdict": "FAIL"
+  },
+  "request": "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多120元。",
+  "scoring": "hybrid-explicit-first-v3",
+  "snapshot": "synthetic-cn-v1",
+  "stop": "complete",
+  "verdict": "PASS"
+}

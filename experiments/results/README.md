@@ -2,6 +2,7 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| Day 13 课程抽测与追溯 | [设计与实验报告](../../docs/设计与实验报告.md) | [独立角色结果](day13/roles.json) · [单项到群聊](day13/trace.json) |
 | Day 12 三城桌面验收 | [多轮结果、异常与复现](day12/README.md) | [本地及 DeepSeek 五轮对照](day12/desktop.json) · [演示清单](../../docs/课堂演示与换输入.md) |
 | Day 11 合并后实测 | [实验口径、用量与复现](day11/README.md) | [跨店双策略](day11/cross_store.json) · [上海四角色](day11/workspace.json) |
 | v3 多家备选与推荐理由 | [对照报告与复现](score6040/options.md) | [80 组及网页示例](score6040/options.json) |

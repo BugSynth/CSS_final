@@ -11,6 +11,12 @@
 | 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
+## Day 13 课程验收入口
+
+[设计与实验报告](docs/设计与实验报告.md) · [任务书逐项核对](docs/课程验收与A侧复现.md) · [十分钟演示](docs/课堂演示与换输入.md) · [单项到群聊的运行记录](experiments/results/day13/trace.json)
+
+在项目 Python 环境中运行 `python -m experiments.defense --role verification --changed`，可单独核验跨店错引。再运行 `python -m experiments.defense` 查看完整纠偏记录。两条命令只使用合成数据，无需 API 密钥。
+
 ## Day 12 三城桌面验收
 
 [三城与多轮记录](experiments/results/day12/README.md) · [课堂演示与换输入](docs/课堂演示与换输入.md)
