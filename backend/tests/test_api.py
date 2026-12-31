@@ -175,7 +175,41 @@ def test_invalid_requests_and_frontend_preflight(app):
             "Access-Control-Request-Headers": "content-type"})
         assert preflight.headers["access-control-allow-origin"] == origin
         spec = client.get("/openapi.json").json()
-        assert len(spec["paths"]) == 7
+        assert len(spec["paths"]) == 8
         assert "/api/runs/{run_id}/evidence/{business_id}" in spec["paths"]
         exported = Path(__file__).resolve().parents[2] / "docs/openapi.json"
         assert spec == json.loads(exported.read_text(encoding="utf8"))
+
+
+def test_workbench_credentials(app, monkeypatch):
+    import asyncio
+    import httpx
+    from backend.app.harness import dsh
+
+    monkeypatch.setenv("ENABLE_DSH", "0")
+    monkeypatch.setattr(dsh, "CLI", Path(__file__))
+    monkeypatch.setattr(dsh, "workbench_key", None)
+    monkeypatch.setattr(dsh, "local_key", lambda: "fixture-local")
+    origin = "http://127.0.0.1:5177"
+    headers = {"origin": origin, "sec-fetch-site": "same-origin", "x-hexi-settings": "1"}
+    url = "/api/settings/deepseek?action="
+
+    async def exercise():
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50123))
+        async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
+            bad = dict(headers, origin="http://example.org")
+            assert (await client.post(url+"local", headers=bad)).status_code == 403
+            invalid = await client.post(url+"temporary", headers=headers, content="bad-key")
+            assert invalid.status_code == 400 and "bad-key" not in invalid.text
+            result = await client.post(url+"temporary", headers=headers, content="fixture-temporary")
+            assert result.json() == {"enabled": True}
+            assert dsh.api_key() == "fixture-temporary"
+            assert (await client.get("/api/health")).headers["x-hexi-model"] != "off"
+            assert (await client.post(url+"local", headers=headers)).json() == {"enabled": True}
+            assert dsh.workbench_key is None and dsh.api_key() == "fixture-local"
+            await client.post(url+"temporary", headers=headers, content="fixture-temporary")
+            assert (await client.post(url+"disable", headers=headers)).json() == {"enabled": False}
+            assert dsh.workbench_key is None
+            assert (await client.get("/api/health")).headers["x-hexi-model"] == "off"
+
+    asyncio.run(exercise())

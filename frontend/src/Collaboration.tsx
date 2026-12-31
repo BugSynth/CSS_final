@@ -9,7 +9,7 @@ import {toolNames as tools,triggers as starts,actions as next} from "./trace";
 const icons=[Users,ScanSearch,ChartNoAxesCombined,ShieldCheck];
 const instructions=[
   "识别每位成员的口味、预算上限与饮食限制",
-  "从三城快照筛选餐厅，提取评论和菜品依据",
+  "从三城筛选餐厅，提取评论和菜品依据",
   "计算个人匹配度与群体得分，标出需要核实的餐厅",
   "独立回查评论归属与评分，决定交付、追问或返工"
 ];

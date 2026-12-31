@@ -71,6 +71,7 @@ export type Session = {
 };
 export type Detail = {
   address?: string | null;
+  latitude?: number | null; longitude?: number | null;
   dish_highlights?: {name:string; count:number; source:"dishes"|"reviews"}[];
   business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
   reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean }[];
@@ -113,7 +114,7 @@ export function matchFacts(view:Session, d:Decision) {
     const label = (negative?"避开":"")+m.preference;
     const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
     const source = state==="UNKNOWN" ? "" : count ? count+" 条评论" :
-      m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签";
+      m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "门店标签";
     const key = JSON.stringify([label,state,source]);
     const group = byWish.get(key) ?? {people:[] as string[],label,state,source};
     group.people.push(m.member_id);
@@ -138,7 +139,7 @@ export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:S
       matchTier(a)==="tradeoff" || matchTier(b)==="tradeoff") return "";
   const x=first.avg_cost_cny, y=second.avg_cost_cny, target=view.request.target_avg_cost_cny;
   const diff=x!=null && y!=null ? Number((x-y).toFixed(2)) : null;
-  const price=diff==null ? "" : diff===0 ? "两家历史人均相同。" :
+  const price=diff==null ? "" : diff===0 ? "两家人均消费相同。" :
     "首选人均"+(diff>0?"多花":"少花")+" ¥"+Math.abs(diff)+"。";
   const num=(n:number)=>Number(n.toFixed(2));
   let reason="";
@@ -159,7 +160,7 @@ export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:S
 
 export function costNote(view:Session, shop?:Shop) {
   const price = shop?.avg_cost_cny;
-  if (price==null) return "历史人均未知";
+  if (price==null) return "人均消费未知";
   const {members,max_avg_cost_cny:cap,target_avg_cost_cny:target} = view.request;
   const amount = (n:number)=>Number(n.toFixed(2));
   const notes = [members.length+" 人约 ¥"+amount(price*members.length)];

@@ -35,6 +35,7 @@ def test_offline_evidence_and_gate(sample, monkeypatch):
     url = "/api/runs/" + v["run_id"] + "/evidence/"
     assert client.get(url+"s100").status_code == 404
     detail = client.get(url+"s80").json()
+    assert (detail["longitude"], detail["latitude"]) == (121.47, 31.23)
     assert detail["task_ids"] == v["completed_tasks"]
     assert [e["review_id"] for e in detail["reviews"] if e["cited"]] == [2, 3]
     with closing(sqlite3.connect(path)) as db, db:

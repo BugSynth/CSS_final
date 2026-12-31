@@ -132,6 +132,8 @@ class DishHighlight(Contract):
 
 
 class EvidenceDetail(Contract):
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     address: str | None = None
     dish_highlights: list[DishHighlight] = Field(default_factory=list)
     run_id: str

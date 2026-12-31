@@ -6,6 +6,29 @@
     "version": "0.8.0"
   },
   "paths": {
+    "/api/settings/deepseek": {
+      "post": {
+        "summary": "Configure Deepseek",
+        "description": "Local desktop only. POST a temporary key, enable local credentials or disable DSH.",
+        "operationId": "configure_deepseek_api_settings_deepseek_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Configure Deepseek Api Settings Deepseek Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -1135,6 +1158,32 @@
       },
       "EvidenceDetail": {
         "properties": {
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
           "address": {
             "anyOf": [
               {

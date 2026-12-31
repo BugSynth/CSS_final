@@ -254,3 +254,25 @@
 .shop-address svg { vertical-align:middle }
 .top-comparison { display:block; margin:10px 0 4px; padding:9px 11px; border-radius:9px; background:#eff6f1; color:#275844; font-size:13px; line-height:1.65 }
 .top-comparison b { display:block; font-size:12px; margin-bottom:2px }
+
+.model-settings { margin-top: 20px; }
+.model-settings label { display: block; margin-top: 20px; font-weight: 600; }
+.model-settings input {
+  display: block; width: 100%; margin-top: 7px; padding: 12px;
+  border-radius: 10px; border: 1px solid #cfbfb4; font: inherit; font-weight: normal;
+}
+.model-settings > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.model-settings [role=status] { min-height: 1.6em; color: #843a28; }
+.shop-map { display: grid; gap: 4px; margin: 8px 0 16px; }
+.shop-map a { color: #843a28; width: fit-content; text-underline-offset: 3px; }
+.shop-map small { color: #6d5c52; }
+@media (min-width: 851px) {
+  .workspace-header .wrap, .wrap.local { width: min(1440px, 94%); }
+  .workspace-header .nav { height: 62px; }
+  .local .workspace-hero { margin: 14px 0 18px; min-height: 110px; padding: 12px 26px; }
+  .local h1 { font-size: 34px; margin: 4px 0; }
+  .local .grid { gap: 20px; }
+  .local .right:has(.intro) { align-self: stretch; display: flex; flex-direction: column; }
+  .local .intro { flex: 1; min-height: 350px; }
+  .local footer { text-align: right; }
+}

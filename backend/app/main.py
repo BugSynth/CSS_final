@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.agents.requirement.parser import parse
+from backend.app.harness import dsh
 from backend.app.live import MEDIA_TYPE, configured_model, stream_session
 from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
@@ -142,6 +143,37 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
         except (ValueError, ArithmeticError):
             raise HTTPException(422, "invalid_local_input") from None
+
+    @api.post("/api/settings/deepseek", response_model=dict[str, bool])
+    async def configure_deepseek(request: Request):
+        """Local desktop only. POST a temporary key, enable local credentials or disable DSH."""
+        host = request.headers.get("host", "")
+        if (not request.client or request.client.host not in ("127.0.0.1", "::1")
+                or request.url.hostname not in ("127.0.0.1", "localhost", "::1")
+                or request.headers.get("origin") != "http://" + host
+                or request.headers.get("sec-fetch-site") != "same-origin"
+                or request.headers.get("x-hexi-settings") != "1"):
+            raise HTTPException(403, "local_only")
+        action = request.query_params.get("action")
+        key = None
+        if action == "temporary":
+            # Read raw bytes so validation errors cannot return submitted input.
+            raw = (await request.body()).strip()
+            if not 12 <= len(raw) <= 256 or not all(33 <= b <= 126 for b in raw):
+                raise HTTPException(400, "invalid_key")
+            key = raw.decode("ascii")
+        elif action == "local":
+            try:
+                dsh.local_key()
+            except (RuntimeError, OSError, ValueError):
+                raise HTTPException(400, "missing_key") from None
+        elif action != "disable":
+            raise HTTPException(400, "invalid_action")
+        if action != "disable" and not dsh.CLI.is_file():
+            raise HTTPException(503, "missing_runtime")
+        dsh.workbench_key = key
+        os.environ["ENABLE_DSH"] = "0" if action == "disable" else "1"
+        return {"enabled": action != "disable"}
 
     @api.get("/api/health")
     async def health() -> Health:
@@ -320,6 +352,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if view.reuse and business_id in view.reuse.reused_ids:
             tasks.extend(view.reuse.retained_task_ids)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
+                              latitude=row.get("latitude"), longitude=row.get("longitude"),
                               address=(row.get("address") or "").strip() or None,
                               dish_highlights=dish_highlights(row.get("dishes"), samples),
                               reviews=excerpts, task_ids=tasks)

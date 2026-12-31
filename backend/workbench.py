@@ -142,7 +142,7 @@ def start(signal, args):
     print("合席工作台已就绪", URL)
     print("DeepSeek 可选，发送时会计费。" if model != "off" else "当前为本地模式。")
     if args.deepseek and model == "off":
-        print("未启用 DeepSeek。请检查本机配置，关闭后带 --deepseek 重新启动。")
+        print("未启用 DeepSeek。请打开工作台右上角的设置，检查本机配置或输入临时密钥。")
     if not args.no_browser:
         os.startfile(URL)
 

@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
+import { Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, CircleMinus, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
@@ -49,6 +49,56 @@ function Dialog({title, close, children}: {title:string; close:()=>void; childre
   </dialog>;
 }
 
+function ModelSettings({ready, update, close}:{ready?:boolean; update:(value:boolean)=>void; close:()=>void}) {
+  const input=useRef<HTMLInputElement>(null);
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState("");
+  async function configure(action:"temporary"|"local"|"disable") {
+    setSaving(true);
+    setMessage("");
+    const body=action==="temporary" ? input.current?.value.trim() : undefined;
+    if(input.current) input.current.value="";
+    try {
+      const response=await fetch("/api/settings/deepseek?action="+action,{
+        method:"POST", cache:"no-store", redirect:"error", headers:{"X-Hexi-Settings":"1"}, body
+      });
+      const result=await response.json();
+      if(!response.ok || typeof result.enabled!=="boolean") {
+        const problems:Record<string,string>={
+          local_only:"请使用本机工作台地址打开设置。",
+          missing_runtime:"缺少 DeepSeek 运行组件，请先安装项目依赖。",
+          missing_key:"未找到本机密钥，请在上方输入。",
+          invalid_key:"密钥格式有误，请重新输入完整的 API Key。"
+        };
+        setMessage(problems[result.detail] || "设置失败，请检查本机服务。");
+        return;
+      }
+      update(result.enabled);
+      setMessage(action==="disable" ? "已停用并清除临时密钥。" :
+        (action==="local"?"已使用本机配置。":"已保存临时密钥。")+"新聚餐可选择 DeepSeek 模式。");
+    } catch {
+      setMessage("无法确认设置结果，请刷新工作台检查。");
+    } finally { setSaving(false); }
+  }
+  return <Dialog title="模型设置" close={close}>
+    <form className="model-settings" onSubmit={e=>{e.preventDefault();void configure("temporary");}}>
+      <strong>DeepSeek Flash · {ready===undefined?"检查中":ready?"已启用":"已停用"}</strong>
+      <p>临时密钥仅在本机服务运行期间有效，所有连接此服务的页面共用。重启后清除，不改写 .env。</p>
+      <label>DeepSeek API Key
+        <input type="password" autoComplete="off" ref={input} required disabled={saving}
+          placeholder="输入新密钥，已配置的密钥不会回显"/>
+      </label>
+      <p>保存时不验证余额或连通性。选择 DeepSeek 并发送需求后按量计费。</p>
+      <div>
+        <button className="primary" disabled={saving}>保存并启用</button>
+        <button type="button" className="faint" disabled={saving} onClick={()=>configure("local")}>使用本机配置</button>
+        <button type="button" className="faint" disabled={saving||!ready} onClick={()=>configure("disable")}>停用并清除临时密钥</button>
+      </div>
+      <p role="status">{saving?"保存中…":message}</p>
+    </form>
+  </Dialog>;
+}
+
 function ScorePanel({row,detail=false}:{row:Decision;detail?:boolean}) {
   const scores=scoreSummary(row);
   if(!scores) return null;
@@ -89,7 +139,7 @@ function RecommendationFacts({view,row,shop}:{view:Session;row:Decision;shop?:Sh
     </span>)}
     {strongest && <span className="quality-tip">{strongest.name}在同城第 {score(strongest.value!)} 百分位</span>}
     {allergy && <span className="allergen-line">
-      {allergy.review_count?"评论提取":"历史推荐菜"} · {allergy.dish_count} 道
+      {allergy.review_count?"评论提取":"推荐菜"} · {allergy.dish_count} 道
       {hits.length>0?"，需核对 "+Array.from(new Set(hits)).join("、"):
         allergy.dish_count?"，菜名未命中，配料仍未知":"，缺少菜名依据"}
       {!!mentioned.length && "。评论另提及 "+mentioned.join("、")}
@@ -145,11 +195,18 @@ function Evidence({view, row, shop, sampled, cache, close}: {
     <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
       <span><Wallet/>{price(shop)}</span><span>门店 {business_id}</span></div>
     {detail?.address && <p className="shop-address"><MapPin size={15}/> {detail.address}</p>}
-    {sampled && <p>{costNote(view,shop)}，按历史人均估算。</p>}
+    {detail?.latitude!=null && detail.longitude!=null && <div className="shop-map">
+      <a target="_blank" rel="noopener noreferrer"
+        href={`https://uri.amap.com/marker?position=${detail.longitude},${detail.latitude}&name=${encodeURIComponent(detail.business.name)}&callnative=0`}>
+        {detail.longitude}°E，{detail.latitude}°N · 高德地图查看 ↗
+      </a>
+      <small>原始坐标系未标明，定位可能偏移，请核对地址。</small>
+    </div>}
+    {sampled && <p>{costNote(view,shop)}。</p>}
     {!!detail?.dish_highlights?.length && <section className="dish-highlights">
-      <h3>{detail.dish_highlights[0].source==="reviews"?"抽样评论多次提到的菜":"历史推荐菜"}</h3>
+      <h3>{detail.dish_highlights[0].source==="reviews"?"抽样评论多次提到的菜":"推荐菜"}</h3>
       <div>{detail.dish_highlights.map(d=><span key={d.name}>{d.name} · {d.count}{d.source==="reviews"?" 条评论":" 次"}</span>)}</div>
-      <small>历史记录不保证当前在售。{row.allergy?"菜名无法确认配料，不能据此判断过敏风险。":""}</small>
+      {row.allergy && <small>菜名无法确认配料，不能据此判断过敏风险。</small>}
     </section>}
     <ScorePanel row={row} detail/>
     <p className="decision-reason">{row.reason}</p>
@@ -184,7 +241,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
     </section>}
     <h3>评论依据</h3>
     {!sampled ? <p>该店在硬约束检查阶段已分流，未抽取评论。</p> : error ? <p role="alert">{error}</p> :
-      !detail ? <p role="status">正在回查原始快照…</p> : <>
+      !detail ? <p role="status">正在查询门店信息…</p> : <>
         <p>已引用 {cited.length} 条，共抽样 {detail.reviews.length} 条</p>
         {cited.map(review)}
         {remaining > 0 && <details onToggle={e => expand(e.currentTarget.open)}>
@@ -332,9 +389,21 @@ export function Workspace() {
   const [view,setView]=useState<Session>();
   const [mode,setMode]=useState<"dsh"|"local">(initialMode);
   const [ready,setReady]=useState<boolean>();
+  const [settings,setSettings]=useState(false);
   const [frames,setFrames]=useState<Progress[]>();
   const online=mode==="dsh";
-  useEffect(()=>{void api.model().then(setReady).catch(()=>setReady(false));},[]);
+  useEffect(()=>{
+    // Other tabs share the service. Ignore stale probes after a settings change.
+    let version=0;
+    function refresh() {
+      const current=++version;
+      void api.model().catch(()=>false).then(value=>{if(current===version) setReady(value);});
+    }
+    if(settings) return;
+    refresh();
+    window.addEventListener("focus",refresh);
+    return ()=>{++version;window.removeEventListener("focus",refresh);};
+  },[settings]);
   const [samplePage,setSamplePage] = useState(0);
   const sampleStart = samplePage * samplePageSize;
   const [strategy,setStrategy]=useState<Strategy>("dynamic");
@@ -430,6 +499,7 @@ export function Workspace() {
     <header className="workspace-header"><div className="wrap nav">
       <div className="brand"><b><Soup/></b>合席</div><span className="sub">多人聚餐助手</span>
       <a className="link" href="?demo">模拟演示</a>
+      <button className="local-history" disabled={busy} aria-label="设置" onClick={()=>setSettings(true)}><Settings/><span>设置</span></button>
       {recent.length>0 && <button className="local-history" aria-label="最近会话" disabled={busy}
         onClick={()=>showHistory(true)}><History/><span>最近会话</span></button>}
       <button className="primary" disabled={busy && online} onClick={reset}><Plus/>新建聚餐</button>
@@ -437,7 +507,7 @@ export function Workspace() {
     <main className="wrap local">
       <section className="hero workspace-hero">
         <div className="hero-copy">
-          <div className="over"><span/>{online?"DeepSeek Flash · 历史快照":"本地历史快照"}<em>/</em>{names[strategy]}</div>
+          <div className="over"><span/>{online?"DeepSeek Flash":"本地模式"}<em>/</em>{names[strategy]}</div>
           <h1>{q?.city && q.members.length ? q.city + " · " + q.members.length + " 人聚餐" : "这顿饭，一起选"}</h1>
           {q ? <div className="chips">
             {q.city && <span><MapPin/>{q.city}</span>}
@@ -462,7 +532,7 @@ export function Workspace() {
             </div>}
           </div>
           {online && <div className="model-note">
-            {ready===false ? <strong role="alert">DeepSeek 未配置，请检查后端并刷新页面。</strong> :
+            {ready===false ? <strong role="alert">请在右上角「设置」中启用 DeepSeek。</strong> :
              ready===undefined ? "检查本机配置中…" : <>
               <strong>按量计费</strong> 需求、历史需求和工具摘要会发给 DeepSeek，原始评论留在本机。
              </>}
@@ -532,7 +602,7 @@ export function Workspace() {
           {view ? <>
             {(busy || frames) && rec && <p className="updating" role="status">{busy?"正在处理请求，当前显示上次核验结果。":"本轮未完成，以下为上次核验结果。"}</p>}
             <Results key={view.run_id + "/" + view.status} view={view}/>
-          </> : online ? null : busy ? <div className="empty">正在读取快照与核验结果…</div> :
+          </> : online ? null : busy ? <div className="empty">正在读取核验结果…</div> :
             <div className="panel intro">
               <div className="intro-icon"><ListChecks/></div>
               <h3>提交需求后查看推荐</h3>
@@ -544,10 +614,11 @@ export function Workspace() {
                 })}
               </div>
             </div>}
-          <footer>历史快照仅供课程研究 · 价格与营业信息需另行确认</footer>
         </section>
       </div>
+      <footer>数据来自大众点评三城历史快照，仅供课程研究。价格、菜品与营业状态以门店为准。</footer>
     </main>
+    {settings && <ModelSettings ready={ready} update={setReady} close={()=>setSettings(false)}/>}
     {history && <Dialog title="最近会话" close={()=>showHistory(false)}>
       <p>保留当前标签页最近 10 次聚餐，打开时读取最新版本。</p>
       {recent.map(r=><button className="recent" key={r.id} onClick={()=>{

@@ -32,7 +32,17 @@ PROMPTS = {
 }
 
 
+# A workbench override never enters the parent process environment or the project files.
+workbench_key: str | None = None
+
+
 def api_key() -> str:
+    if workbench_key:
+        return workbench_key
+    return local_key()
+
+
+def local_key() -> str:
     key = os.getenv("DEEPSEEK_API_KEY", "").strip()
     path = ROOT / ".env"
     if not key and path.is_file():
