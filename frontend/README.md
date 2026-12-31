@@ -12,6 +12,10 @@ corepack pnpm@11.28.5 install --frozen-lockfile --ignore-scripts
 
 前端以桌面浏览器为开发和验收范围。保留现有窄屏适配，后续无需同步维护或验收移动端。
 
+## Windows 演示
+
+在 frontend 目录构建后，回到仓库根目录执行 `python -m backend.workbench start`。该入口在 5177 同时提供静态页面和 API。关闭命令是 `python -m backend.workbench stop`。详见[启动说明](../docs/Windows启停与独立复现.md)。以下开发方式需要先释放 5177。
+
 ## 本地会话
 
 在集成仓库根目录用项目 Python 环境启动服务，确认 data/processed/dianping.sqlite3 存在。

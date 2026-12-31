@@ -11,6 +11,10 @@
 | 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
+## Windows 工作台
+
+前端构建和三城快照就绪后，在仓库根目录运行 `python -m backend.workbench start`。浏览器打开 [合席工作台](http://127.0.0.1:5177/)，默认本地模式。结束演示运行 `python -m backend.workbench stop`。详见[启停与独立环境复现](docs/Windows启停与独立复现.md)。开发热更新仍按下方两个终端的方式启动。
+
 ## Day 13 课程验收入口
 
 [设计与实验报告](docs/设计与实验报告.md) · [任务书逐项核对](docs/课程验收与A侧复现.md) · [十分钟演示](docs/课堂演示与换输入.md) · [单项到群聊的运行记录](experiments/results/day13/trace.json)
