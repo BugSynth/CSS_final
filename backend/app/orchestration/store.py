@@ -1,5 +1,7 @@
 """Versioned local runs. Each write compares the session head inside one transaction."""
 import sqlite3
+from hashlib import sha256
+from threading import Lock
 from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -29,6 +31,33 @@ class _RunLog(BaseModel):
         return self
 
 
+class EvidenceIndex:
+    """Read-only projection of one verified run. Never cache review text or a user transcript."""
+
+    def __init__(self, view):
+        self.snapshot_id = view.snapshot_id
+        self.snapshot_revision = view.snapshot_revision
+        self.shops = {c.business_id: c for c in view.insights.candidates}
+        self.tasks = [key for key in view.completed_tasks if key not in view.invalidated_tasks]
+        self.reuse = view.reuse
+        self.reviews = {}
+        self.aspects = {}
+        self.cited = {}
+        rec = view.recommendation
+        self.allergy = {d.business_id: d.allergy for d in rec.pending if d.allergy}
+        for group in (rec.ranking, rec.pending, rec.rejected):
+            for decision in group:
+                if decision.business_id in self.shops:
+                    self.cited.setdefault(decision.business_id, set()).update(decision.evidence_refs)
+        for e in view.insights.evidence:
+            if e.field == "content" and e.review_id is not None:
+                self.reviews.setdefault(e.business_id, []).append(e)
+        for feature in view.insights.review_features:
+            for ref in feature.evidence_refs:
+                if ref in self.cited.get(feature.business_id, ()):
+                    self.aspects.setdefault((feature.business_id, ref), set()).add(feature.aspect)
+
+
 class StaleRun(Exception):
     def __init__(self, current):
         self.current = current
@@ -37,6 +66,8 @@ class StaleRun(Exception):
 class SessionStore:
     def __init__(self, path=SESSION_DB):
         self.path = Path(path)
+        self._index_lock = Lock()
+        self._index = None
 
     @contextmanager
     def transaction(self):
@@ -48,7 +79,7 @@ class SessionStore:
                 UNIQUE(session_id, version))""")
             yield db
 
-    def _read(self, query, key, model=SessionView):
+    def _body(self, query, key):
         if not self.path.exists():
             return None
         with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as db:
@@ -56,9 +87,32 @@ class SessionStore:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone():
                 return None
             row = db.execute(query, (key,)).fetchone()
-        if not row:
+        return row[0] if row else None
+
+    def evidence(self, run_id):
+        # Compare the committed body even on a cache hit. A probe or status update
+        # may change it without changing the run id. No lock is held during SQL.
+        body = self._body("SELECT CAST(body AS BLOB) FROM runs WHERE run_id=?", run_id)
+        if body is None:
             return None
-        result = model.model_validate_json(row[0])
+        key = (run_id, sha256(body).digest())
+        with self._index_lock:
+            if self._index and self._index[0] == key:
+                return self._index[1]
+            view = SessionView.model_validate_json(body)
+            if (view.run_id != run_id or not view.insights or not view.recommendation
+                    or view.status not in ("completed", "waiting") or not view.verification
+                    or view.verification.verdict != "PASS"):
+                return None
+            index = EvidenceIndex(view)
+            self._index = (key, index)
+            return index
+
+    def _read(self, query, key, model=SessionView):
+        body = self._body(query, key)
+        if body is None:
+            return None
+        result = model.model_validate_json(body)
         # Older interrupted sessions may still have a draft in the stored body.
         if isinstance(result, SessionView) and result.recommendation is not None and (
                 result.status not in ("completed", "waiting") or not result.verification

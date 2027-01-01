@@ -322,49 +322,38 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     @api.get("/api/runs/{run_id}/evidence/{business_id}")
     def evidence_detail(run_id: str, business_id: str, request: Request) -> EvidenceDetail:
         """仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。"""
-        view = store.run(run_id)
-        if not view or not view.insights or not view.recommendation or not view.verification or (
-                view.status not in ("completed", "waiting") or view.verification.verdict != "PASS"):
+        view = store.evidence(run_id)
+        if not view:
             raise HTTPException(404, "verified_run_not_found")
         request.state.snapshot_id = view.snapshot_id
-        shop = next((c for c in view.insights.candidates if c.business_id == business_id), None)
+        shop = view.shops.get(business_id)
         if not shop:
             raise HTTPException(404, "not_in_sample")
         src = DianpingSnapshotProvider(snapshot_path)
-        rec = view.recommendation
-        cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
-                 for d in group if d.business_id == business_id for ref in d.evidence_refs}
-        info = next((d.allergy for d in rec.pending if d.business_id == business_id), None)
-        aspects = {}
-        for feature in view.insights.review_features:
-            if feature.business_id == business_id:
-                for ref in feature.evidence_refs:
-                    if ref in cited:
-                        aspects.setdefault(ref, set()).add(feature.aspect)
+        cited = view.cited.get(business_id, ())
+        info = view.allergy.get(business_id)
         excerpts, samples = [], []
         try:
             with src.reader(view.snapshot_id) as reader:
                 row = reader.get_business(view.snapshot_id, business_id)
                 if not row or row["name"].strip() != shop.name:
                     raise HTTPException(409, "snapshot_changed")
-                for e in view.insights.evidence:
-                    if e.business_id != business_id or e.field != "content" or e.review_id is None:
-                        continue
+                for e in view.reviews.get(business_id, ()):
+                    aspects = view.aspects.get((business_id, e.evidence_id))
                     review = reader.get_review(view.snapshot_id, e.review_id)
                     if not review or review["business_id"] != business_id:
                         raise HTTPException(409, "review_owner_mismatch")
                     samples.append((e.review_id, review["content"]))
                     excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
                                   time_ms=review["time_ms"], excerpt=review_excerpt(review["content"], info, e.review_id),
-                                  signals=review_signals(review["content"], aspects[e.evidence_id])
-                                  if e.evidence_id in aspects else {},
+                                  signals=review_signals(review["content"], aspects) if aspects else {},
                                   cited=e.evidence_id in cited))
             if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
                 raise HTTPException(409, "snapshot_changed")
         except (ValueError, sqlite3.Error, OSError):
             raise HTTPException(503, "snapshot_unavailable") from None
         excerpts.sort(key=lambda item: (not item.cited, item.review_id))
-        tasks = [key for key in view.completed_tasks if key not in view.invalidated_tasks]
+        tasks = list(view.tasks)
         if view.reuse and business_id in view.reuse.reused_ids:
             tasks.extend(view.reuse.retained_task_ids)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,

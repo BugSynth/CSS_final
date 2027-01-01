@@ -156,3 +156,17 @@ def test_evidence_uses_one_snapshot_connection(paths, monkeypatch):
         monkeypatch.setattr(sqlite3, "connect", track)
         detail = client.get(f"/api/runs/{v['run_id']}/evidence/s80").json()
         assert len(detail["reviews"]) >= 2 and len(opens) == 1
+
+
+def test_evidence_index_is_scoped_to_committed_body(paths):
+    store = SessionStore(paths["session_path"])
+    view = local.run_session(store, LocalSession(mode="local", message=MSG), path=paths["snapshot_path"])
+    first = store.evidence(view.run_id)
+    assert first is not None and first is store.evidence(view.run_id)
+    assert not hasattr(first, "request")
+    assert store.evidence("unknown") is None
+    view.status = "failed"
+    with store.transaction() as db:
+        db.execute("UPDATE runs SET body=?", (view.model_dump_json(),))
+        assert store.evidence(view.run_id) is first
+    assert store.evidence(view.run_id) is None
