@@ -47,13 +47,14 @@ def apply_update(prior: GroupRequest, text: str, update: Update) -> list[Member]
             if action == "remove":
                 leave = (name + r"(?:今天|这次|临时|今晚|明天)?(?:不来|不去|不参加|不吃了|退出|来不了)"
                          + r"|(?:移除|去掉|删除)" + name + r"(?=$|[，,。；;！!\s])")
-                if who not in people or not re.search(leave, edit.quote) or not re.search(leave, text):
+                if (who not in people or not re.search(leave, edit.quote) or not re.search(leave, text)
+                        or re.search(r"(?:不要|别|不能|不想|不)(?:移除|去掉|删除)" + name, text)):
                     raise ValueError("unconfirmed_exit")
                 del people[who]
             else:
                 join = (r"(?:加入|新增|再加|带上|加上)(?:一位|一个)?" + name
                         + r"|" + name + r"(?:也来|也去|参加|加入|一起[来去])")
-                if who in people or not re.search(join, edit.quote):
+                if who in people or not re.search(join, edit.quote) or re.search(r"^(?:他|她|那位|一位|一个人)$", who):
                     raise ValueError("unconfirmed_add")
                 people[who] = Member(member_id=who)
             continue
@@ -65,6 +66,8 @@ def apply_update(prior: GroupRequest, text: str, update: Update) -> list[Member]
         others = [re.escape(key) for key in people if key != who]
         if others:
             scope = re.split("|".join(others), scope, maxsplit=1)[0]
+        if action == "forget" and re.search(r"(?:取消|撤销|删除|去掉)" + re.escape(who + "的" + value + "偏好"), edit.quote):
+            scope = "取消" + value
         if action == "restrict" and re.search("不过敏|没有过敏|不忌口|没有忌口", scope):
             raise ValueError("negated_restriction")
         if action != "restrict":
@@ -89,7 +92,7 @@ def apply_update(prior: GroupRequest, text: str, update: Update) -> list[Member]
             item = value.removeprefix("不吃").removesuffix("过敏")
             if value.endswith("过敏") and "过敏" not in edit.quote:
                 raise ValueError("unconfirmed_allergy")
-            if not item or item not in scope or not re.search("过敏|忌|不吃|不能吃|素食|吃素|禁食|清真", scope):
+            if not item or item not in scope or not re.search("过敏|忌|不吃|不能吃|素食|吃素|纯素|蛋奶素|禁食|清真", scope):
                 raise ValueError("unconfirmed_restriction")
             if value not in person.restrictions:
                 person.restrictions.append(value)
@@ -107,3 +110,25 @@ def apply_update(prior: GroupRequest, text: str, update: Update) -> list[Member]
     if not 1 <= len(people) <= 100:
         raise ValueError("invalid_roster")
     return [Member.model_validate(p.model_dump()) for p in people.values()]
+
+
+def check_coverage(prior, text, proposed, local):
+    """Fail closed on explicit changes missing from a partially correct model batch."""
+    original = {m.member_id: m for m in prior.members}
+    actual = {m.member_id: m for m in proposed}
+    expected = {m.member_id: m for m in local}
+    if expected.keys() != actual.keys():
+        raise ValueError("missed_roster")
+    for key, member in expected.items():
+        if key not in text or key not in actual:
+            continue
+        before = original.get(key, Member(member_id=key))
+        after = actual[key]
+        for wish in set(before.preferences) | set(before.dislikes) | set(member.preferences) | set(member.dislikes):
+            if wish not in text and wish not in before.preferences and wish not in before.dislikes:
+                continue
+            old = before.preferences.get(wish), wish in before.dislikes
+            want = member.preferences.get(wish), wish in member.dislikes
+            got = after.preferences.get(wish), wish in after.dislikes
+            if old != want and got != want:
+                raise ValueError("missed_wish")

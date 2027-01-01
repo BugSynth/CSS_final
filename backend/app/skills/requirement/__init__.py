@@ -22,7 +22,7 @@ def select(text: str, prior: GroupRequest | None):
     if prior:
         names.append(NAMES[1])
     names.append(NAMES[2])
-    if (re.search("过敏|忌|素食|吃素|不吃|不能吃|禁食|清真|乳糖|麸质|蛋奶|海鲜", text)
+    if (re.search("过敏|忌|素食|纯素|吃素|不吃|不能吃|禁食|清真|乳糖|麸质|蛋奶|海鲜", text)
             or prior and any(m.restrictions for m in prior.members)):
         names.append(NAMES[3])
     return tuple(names)
