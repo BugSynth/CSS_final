@@ -121,6 +121,14 @@ def test_native_resume_and_tool_isolation(tmp_path, monkeypatch):
             result = parse(body, use_model=True)
             assert result.data.members[0].preferences == {"清淡": 1}
             assert result.missing_fields == ["budget"]
+            monkeypatch.setenv("HEXI_REQUIREMENT_PROFILE", "skills")
+            server.reply = json.dumps({"operations": [
+                {"action": "like", "member": "乙", "value": "安静", "quote": "乙喜欢安静"}]})
+            follow = AgentInput(context=sample["context"], request=result.data, message="按人数均摊，乙喜欢安静")
+            updated = parse(follow, use_model=True)
+            assert updated.data.members[1].preferences == {"安静": 1}
+            assert updated.data.max_avg_cost_cny == 100
+            assert "conversation-update" in json.dumps(server.requests[-1]["messages"])
             with pytest.raises(TimeoutError):
                 dsh.run_agent("requirement", "timeout", timeout=0.01)
         finally:

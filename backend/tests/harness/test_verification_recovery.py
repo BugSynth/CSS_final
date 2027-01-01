@@ -146,8 +146,10 @@ def test_paired_repair_with_both_summaries_lost(monkeypatch):
                     verdicts.append(response.json()["verdict"])
                     events_out.extend(frames_for(response.json()))
                     raise TimeoutError("lost after receipt")
-                frames.extend([{"type": "tool/call", "data": {"name": tool}},
-                               {"type": "tool/result", "data": {"message": {"isError": False}}}])
+                call, receipt = frames_for(response.json())[1:]
+                call["data"].update(name=tool, callId=tool)
+                receipt["data"]["message"]["toolCallId"] = tool
+                frames.extend([call, receipt])
         return "ok", frames
 
     monkeypatch.setattr(dsh, "run_agent", respond)

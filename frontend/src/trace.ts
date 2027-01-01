@@ -6,7 +6,7 @@ export const toolNames: Record<string,string> = {
   score_restaurants:"计算群体分", verify_recommendation:"回查证据与评分"
 };
 export const triggers: Record<string,string> = {
-  user_request:"收到新需求", user_reply:"收到补充条件", request_ready:"需求已确认",
+  evidence_gap:"同店证据不足，扩大样本", user_request:"收到新需求", user_reply:"收到补充条件", request_ready:"需求已确认",
   insights_ready:"餐厅分析就绪", insights_reused:"沿用上轮餐厅分析",
   recommendation_ready:"草稿待核验", verification_failed:"核验未通过，重新执行",
   retry:"上次执行失败，重试", prior_verified:"使用上一轮已核验数据",

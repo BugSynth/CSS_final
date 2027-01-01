@@ -6,7 +6,7 @@ from math import fsum, isclose
 
 from backend.app.agents.verification.hybrid import TieAudit
 from backend.app.orchestration.criteria import QUALITY, HYBRID_VERSIONS
-from backend.app.agents.verification.evidence import FIELDS, audit_evidence, distance
+from backend.app.agents.verification.evidence import FIELDS, audit_evidence, category_hit, distance
 from backend.app.orchestration.allergy import allergies, warning
 from backend.app.agents.verification.allergy import audit_notice
 from backend.app.orchestration.routing import after_verification
@@ -22,8 +22,7 @@ VERSION = "equal-mean-min-v1"
 def constraints(req, shop, *, projected=True):
     checks = {"city": "PASS" if req.city == shop.city else "FAIL"}
     if req.required_cuisines:
-        ok = (shop.cuisine in req.required_cuisines or
-              "火锅" in req.required_cuisines and shop.cuisine.endswith("火锅"))
+        ok = any(category_hit(shop.cuisine, name) for name in req.required_cuisines)
         checks["required_cuisines"] = "UNKNOWN" if shop.cuisine in {"", "未知", "其他", "其它"} else ("PASS" if ok else "FAIL")
     for field, value in (("max_avg_cost_cny", shop.avg_cost_cny), ("max_distance_m", shop.distance_m)):
         limit = getattr(req, field)
@@ -36,7 +35,7 @@ def constraints(req, shop, *, projected=True):
             category = text.removeprefix("不吃").strip()
             state = "UNKNOWN"
             if category in CUISINES and shop.cuisine not in ("", "未知", "其他", "其它"):
-                if category == shop.cuisine or (category == "火锅" and shop.cuisine.endswith(category)):
+                if category_hit(shop.cuisine, category):
                     state = "FAIL"
                 elif category != "海鲜":
                     state = "PASS"

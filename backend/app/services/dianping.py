@@ -6,7 +6,7 @@ import os
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkstemp
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = json.loads((ROOT / "data/manifests/dianping.json").read_text(encoding="utf8"))
@@ -94,11 +94,18 @@ def build(raw):
             if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                 raise ValueError(f"Wrong input version: {name}")
     DB.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=DB.parent) as tmp:
-        target = Path(tmp) / DB.name
+    # On Windows, moving a database out of a private temporary directory
+    # retains that directory's protected ACL. Stage beside the final file
+    # so the data directory's own permissions govern the published snapshot.
+    fd, staging = mkstemp(prefix=DB.name + ".", suffix=".tmp", dir=DB.parent)
+    os.close(fd)
+    target = Path(staging)
+    try:
         with closing(sqlite3.connect(target)) as db, db:
             populate(db, raw)
         target.replace(DB)
+    finally:
+        target.unlink(missing_ok=True)
 
 
 class SnapshotReader:

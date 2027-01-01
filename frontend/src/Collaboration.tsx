@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {Users, ScanSearch, ChartNoAxesCombined, ShieldCheck, ChevronDown, Check, Clock3, Activity} from "lucide-react";
 import {roles,titles,modelFailure,type Progress,type Role} from "./client";
-import type {Session,RunUsage} from "./session";
+import {judgmentText,type Judgment,type Session,type RunUsage} from "./session";
 import "./collaboration.css";
 import {RunJournal} from "./RunJournal";
 import {toolNames as tools,triggers as starts,actions as next} from "./trace";
@@ -9,11 +9,11 @@ import {toolNames as tools,triggers as starts,actions as next} from "./trace";
 const icons=[Users,ScanSearch,ChartNoAxesCombined,ShieldCheck];
 const instructions=[
   "识别每位成员的口味、预算上限与饮食限制",
-  "从三城快照筛选餐厅，提取评论和菜品依据",
+  "从三城筛选餐厅，提取评论和菜品依据",
   "计算个人匹配度与群体得分，标出需要核实的餐厅",
   "独立回查评论归属与评分，决定交付、追问或返工"
 ];
-type Step={role:Role; trigger:string; action?:string; rejected?:boolean; failed?:boolean; warning?:boolean;
+type Step={judgment?:Judgment|null; role:Role; trigger:string; action?:string; rejected?:boolean; failed?:boolean; warning?:boolean;
   usage?:RunUsage["attempts"][number]; calls:{tool:string;ok?:boolean}[]; info?:string};
 const sec=(ms:number)=>(ms/1000).toFixed(1)+" 秒";
 
@@ -60,7 +60,7 @@ function replay(v:Session):Step[]{
       usage.role==="recommendation" && v.recommendation ? "正式推荐 "+v.recommendation.ranking.length+" 家，待核实 "+v.recommendation.pending.length+" 家" :
       usage.role==="verification" && v.verification ? "核验 "+v.verification.verdict+" · "+v.verification.issues.length+" 项问题" : undefined;
     return {role:usage.role as Role,trigger:events.find(e=>e.action==="dispatch")?.trigger??end?.trigger??"",
-      action:end?.action,rejected:end?.disposition==="rejected",usage,calls,info,failed,
+      judgment:end?.judgment,action:end?.action,rejected:end?.disposition==="rejected",usage,calls,info,failed,
       warning:events.some(e=>e.trigger==="dsh/summary/missing")};
   });
 }
@@ -130,6 +130,11 @@ export function Collaboration({view,frames,version,interrupted=false}:{
             </div>
             {!preview && starts[s.trigger] && <small>{starts[s.trigger]}{s.action && next[s.action]?" → "+next[s.action]:""}</small>}
             <p>{s.info??instructions[k]}</p>
+            {s.judgment && <div className="crew-decision">
+              <p>{judgmentText(s.judgment)}</p>
+              {s.judgment.refs.length>0 && <small>依据 · {s.judgment.refs.join(" / ")}</small>}
+              {s.action && next[s.action] && <small>调度 → {next[s.action]}</small>}
+            </div>}
             {s.calls.length>0 && <div className="crew-tools">{s.calls.map((c,j)=><span key={j}>
               {c.ok===true?<Check size={13}/>:c.ok===false?"失败 · ":working?"调用中 · ":"未确认 · "}{tools[c.tool]??"未识别工具"}
             </span>)}</div>}

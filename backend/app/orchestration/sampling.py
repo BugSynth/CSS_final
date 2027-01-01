@@ -12,7 +12,7 @@ from backend.app.orchestration.allergy import allergies, preference_request
 from backend.app.services.reviews import preference_weights
 from backend.app.orchestration.criteria import VERSION, directed_votes, scoring_version
 from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, direct_reviews, exclusive, matches_cuisine
-from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
+from backend.app.schemas.contracts import EvidenceRecord, Judgment, RestaurantInsights
 from backend.app.services.reviews import analyze_reviews
 from backend.app.services.search import eligible_pool, sample_pool
 
@@ -80,6 +80,7 @@ def fit(request, matches):
 class SessionSearch:
     def __init__(self, request, snapshot, path, seed=0, *, cache=None):
         self.cache = cache
+        self.expand_shop = None
         self.options = FULL_OPTIONS if scoring_version() == VERSION else 1
         self.reused, self.analyzed = set(), set()
         if request.required_inputs() or request.pending_questions:
@@ -196,6 +197,11 @@ class SessionSearch:
                     step = min(20, gap) if gap > 0 else 20
                     accept(self.sample(db, keys[offset:offset+step], 50), db)
                     offset += step
+            if self.expand_shop in selected:
+                # Replace one shop with a larger deterministic prefix before recomputing quality.
+                key = self.expand_shop
+                self.reused.discard(key)
+                accept(self.sample(db, [key], 100), db)
             quality_refs(db, self.snapshot, self.source, rows)
         size = max(20, len(selected))
         manifest = sample.sampling_manifest.model_copy(update={
@@ -208,6 +214,7 @@ class SessionSearch:
 
 class ScheduledInput(AgentInput):
     # Internal only. HTTP callers cannot supply or select cached results.
+    _handoff: Judgment | None = PrivateAttr(default=None)
     _search: SessionSearch | None = PrivateAttr(default=None)
 
 

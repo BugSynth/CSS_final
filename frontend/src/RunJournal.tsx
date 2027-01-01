@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Users,ScanSearch,ChartNoAxesCombined,ShieldCheck,Download,ListTree,Pause,Play,X,ChevronLeft,ChevronRight,ArrowRight} from "lucide-react";
 import {httpClient,roles,titles,type Progress} from "./client";
-import {usageText,verified,type Session} from "./session";
+import {skillText,usageText,verified,type Session} from "./session";
 import {auditLines,streamLines,checkedEvents,versions,handoffs,triggers,type Line} from "./trace";
 import "./journal.css";
 
@@ -109,6 +109,7 @@ function Inspector({lines,live,version,id,view,interrupted,initial}:{
           <small>事件 {fmt(item.seq)}　{item.route}</small>
           <h3>{item.title}</h3>
           {roleInfo&&<p>{roleInfo}</p>}
+          {!!item.usage?.skills?.length && <p>已加载技能 · {skillText(item.usage.skills)}</p>}
           {item.usage&&<p>{item.usage.elapsed_ms} ms · {usageText(item.usage)}</p>}
           {selected&&<details className="journal-raw"><summary>查看事件字段与任务编号</summary><dl>
             <dt>触发</dt><dd>{selected.trigger}</dd>
@@ -125,7 +126,7 @@ function Inspector({lines,live,version,id,view,interrupted,initial}:{
           {view.insights&&<p>抽样 {view.insights.candidates.length} 家 · 收集 {view.insights.evidence.length} 条依据</p>}
           {view.reuse&&<p>复用 {view.reuse.reused_ids.length} 家 · 重新分析 {view.reuse.analyzed_ids.length} 家</p>}
           {!!view.repair_history.length&&<p>退回 {view.repair_history.length} 次 · 失效任务 {view.invalidated_tasks.length} 个</p>}
-          {rec&&<p>推荐 {rec.ranking.length} · 待核实 {rec.pending.length} · 已排除 {rec.rejected.length}</p>}
+          {rec&&<p>推荐 {rec.ranking.length} · 待核实 {rec.pending.length}</p>}
           {view.stop_reason&&<small>{view.stop_reason}</small>}
         </div>}
         <p>{id?"按记录顺序回放，每步约 1 秒。仅查看日志，不调用模型。":interrupted?"连接中断，仅保留当前页已收到的进度。":"正在接收实时进度，完成后载入完整日志。"}</p>
@@ -178,7 +179,7 @@ export function RunJournal({view,frames,interrupted,version}:{
       onClose={()=>{show(false);select(undefined);}} onClick={e=>{if(e.target===dialog.current)dialog.current.close();}}>
       {open&&<div className="journal-wrap">
         <header><h2>完整流程与日志</h2>
-          {view&&<span>{modes[view.strategy]} · {view.mode==="dsh"?"DeepSeek":"本地"}</span>}
+          {view&&<span>{modes[view.strategy]} · {view.mode==="dsh"?"AI 多智能体":"离线规则"}</span>}
           {options.length>1?<select aria-label="日志版本" value={past?.version??version}
             onChange={e=>{setInitial(undefined);select(+e.target.value);}}>{options.map(o=><option key={o.id} value={o.version}>需求 V{o.version}{o.version===version?" · 当前":""}</option>)}</select>:
             <span>需求 V{version}</span>}

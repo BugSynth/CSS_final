@@ -1,4 +1,4 @@
-import type {Session, RunUsage, Strategy} from "./session.ts";
+import {usageText, type Session, type RunUsage, type Strategy} from "./session.ts";
 
 export type Progress =
   | { phase:"start"; role:Role; trigger:string }
@@ -18,6 +18,21 @@ export function modelFailure(code?:string) {
     case "invalid_local_input": return "请检查人数、预算和距离。";
     default: return "本轮未完成，请核对执行记录或后端配置。";
   }
+}
+
+export function runFailure(view:Session) {
+  switch(view.stop_reason) {
+    case "snapshot_changed": return "处理期间餐厅快照发生变化，本轮推荐已撤回。请重新提交需求。";
+    case "repair_limit": return "返工后仍未通过核验，已撤回草稿。请在流程日志中查看退回原因。";
+    case "task_limit": return "本轮已达到任务次数上限，暂时没有可交付的推荐。";
+    case "requirement_drift": return "重新解析的需求与原条件不一致。请核对成员、限制和预算后再提交。";
+  }
+  const end=[...view.events].reverse().find(e=>e.status==="failed" && e.trigger!=="single_agent" && !e.trigger.startsWith("dsh/"));
+  if(end?.trigger==="snapshot_unreadable") return "无法打开餐厅快照。请检查数据库文件是否存在、当前账户能否读取，再重新提交。";
+  if(end?.trigger==="search_unavailable" || end?.trigger==="scoring_snapshot_unavailable")
+    return "餐厅数据读取或校验失败。请检查快照版本和完整性。";
+  if(view.mode==="dsh") return modelFailure(end?.trigger);
+  return "本轮未通过核验，请查看流程日志中的异常与返工记录。";
 }
 
 async function live(path:string, body:object, onProgress:(step:Progress)=>void):Promise<Session> {
@@ -95,6 +110,7 @@ export function httpClient(base = "/api") {
       if (path.includes("mode=dsh") && response.status!==409) {
         const data = await response.json().catch(()=>null);
         message = response.status===422 ? "当前缺少角色输入，请先补充需求。" : modelFailure(data?.detail);
+        if(data?.usage) message += "\n"+data.usage.elapsed_ms+" ms · "+usageText(data.usage);
       }
       throw Object.assign(Error(message), { status: response.status });
     }
@@ -114,7 +130,8 @@ export function httpClient(base = "/api") {
       call("/runs/" + id(run) + "/events?after_seq=" + after_seq),
     model: async () => {
       const response=await fetch(base+"/health",{cache:"no-store"});
-      return response.ok && response.headers.get("X-Hexi-Model")==="deepseek-flash";
+      if(!response.ok) throw Error("模型状态不可用");
+      return response.headers.get("X-Hexi-Model")==="deepseek-flash";
     },
     live: (message:string, strategy:Strategy, previous:Session|undefined, step:(e:Progress)=>void) =>
       previous ? live(base+"/sessions/"+id(previous.session_id)+"/messages",

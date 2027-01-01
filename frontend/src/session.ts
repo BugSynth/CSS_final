@@ -21,10 +21,20 @@ export type Decision = {
     alerts: { member_id: string; allergen: string; explicit: string[]; possible: string[] }[];
   } | null;
 };
-export const buckets = ["ranking", "pending", "rejected"] as const;
+export const buckets = ["ranking", "pending"] as const;
 export type Bucket = typeof buckets[number];
-export type Recommendation = Record<Bucket, Decision[]>;
+export type Recommendation = Record<Bucket | "rejected", Decision[]>;
+export type Judgment = {
+  action:"focus"|"challenge"|"expand"|"invalid"; basis:string; refs:string[];
+  business_id?:string|null; repair_role?:string|null;
+};
+export function judgmentText(j:Judgment){
+  const label={focus:"关注",challenge:"质疑",expand:"申请同店补证",invalid:"判断未采纳"}[j.action];
+  const target=j.repair_role==="restaurant"?"交检索修复":j.repair_role==="recommendation"?"交推荐修复":null;
+  return [label, j.business_id && "门店 "+j.business_id, j.basis, target].filter(Boolean).join(" · ");
+}
 export type RunEvent = {
+  judgment?: Judgment|null;
   session_id?: string; evidence_refs?: string[]; event_id: string; run_id: string; request_version: number; seq: number;
   action: string; sender: string; recipient: string; trigger: string;
   status: string; disposition: string; task_id: string; attempt: number; result_ref: string | null;
@@ -38,7 +48,7 @@ type Usage = {
   output_tokens: number | null;
 };
 export type RunUsage = Usage & {
-  attempts: (Usage & {task_id: string; role: string; attempt: number})[];
+  attempts: (Usage & {task_id: string; role: string; attempt: number; skills?: string[]})[];
 };
 
 export function usageText(usage: Usage) {
@@ -75,9 +85,10 @@ export type Session = {
 };
 export type Detail = {
   address?: string | null;
+  latitude?: number | null; longitude?: number | null;
   dish_highlights?: {name:string; count:number; source:"dishes"|"reviews"}[];
   business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
-  reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean }[];
+  reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean; signals?: Record<string,"positive"|"negative"|"mixed"|"limited"> }[];
 };
 
 export function verified(view: Session) {
@@ -121,6 +132,7 @@ function reviewNote(f?:ReviewFeature) {
 export function matchFacts(view:Session, d:Decision) {
   const features = new Map((view.insights?.review_features??[])
     .filter(f=>f.business_id===d.business_id).map(f=>[f.aspect,f]));
+  const cited = new Set(d.evidence_refs);
   const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string}>();
   for (const m of view.insights?.matches ?? []) {
     if (m.business_id !== d.business_id) continue;
@@ -128,12 +140,13 @@ export function matchFacts(view:Session, d:Decision) {
     if (!person) continue;
     const negative = person.dislikes.includes(m.preference);
     if (!negative && !person.preferences[m.preference]) continue;
-    const raw = m.evidence_refs.length ? m.verdict : "UNKNOWN";
+    const grounded = m.evidence_refs.length && m.evidence_refs.every(ref=>cited.has(ref));
+    const raw = grounded ? m.verdict : "UNKNOWN";
     const state = negative && raw!=="UNKNOWN" ? (raw==="PASS"?"FAIL":"PASS") : raw;
     const label = (negative?"避开":"")+m.preference;
     const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
-    const note = reviewNote(features.get(aspects[m.preference]??m.preference));
-    const source = note || (state==="UNKNOWN" ? (count ? count+" 条评论，证据不足或有分歧" : "无有效证据") :
+    const note = grounded && reviewNote(features.get(aspects[m.preference]??m.preference));
+    const source = !grounded ? "" : note || (state==="UNKNOWN" ? (count ? count+" 条评论，证据不足或有分歧" : "无有效证据") :
       count ? count+" 条评论" : m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签");
     const key = JSON.stringify([label,state,source]);
     const group = byWish.get(key) ?? {people:[] as string[],label,state,source};
@@ -167,10 +180,11 @@ export function diningChoices(view:Session) {
   const quality=first.quality_score;
   const choices=[{row:first,shop:base,title:"偏好优先",note:matchTier(first)==="full" ?
     "每位成员的明确偏好都有依据" : "仍需确认部分偏好"}];
+  const cited=new Map(ranking.map(r=>[r.business_id,new Set(r.evidence_refs)]));
   const wishes=new Map<string,Set<string>>();
   for (const m of view.insights?.matches??[]) {
     const person=view.request.members.find(p=>p.member_id===m.member_id);
-    if (!person || !m.evidence_refs.length) continue;
+    if (!person || !m.evidence_refs.length || !m.evidence_refs.every(r=>cited.get(m.business_id)?.has(r))) continue;
     const dislike=person.dislikes.includes(m.preference);
     if ((!dislike && !person.preferences[m.preference]) || m.verdict!==(dislike?"FAIL":"PASS")) continue;
     const supported=wishes.get(m.business_id)??new Set<string>();
@@ -223,7 +237,7 @@ export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:S
       matchTier(a)==="tradeoff" || matchTier(b)==="tradeoff") return "";
   const x=first.avg_cost_cny, y=second.avg_cost_cny, target=view.request.target_avg_cost_cny;
   const diff=x!=null && y!=null ? Number((x-y).toFixed(2)) : null;
-  const price=diff==null ? "" : diff===0 ? "两家历史人均相同。" :
+  const price=diff==null ? "" : diff===0 ? "两家人均消费相同。" :
     "首选人均"+(diff>0?"多花":"少花")+" ¥"+Math.abs(diff)+"。";
   const num=(n:number)=>Number(n.toFixed(2));
   let reason="";
@@ -244,7 +258,7 @@ export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:S
 
 export function costNote(view:Session, shop?:Shop) {
   const price = shop?.avg_cost_cny;
-  if (price==null) return "历史人均未知";
+  if (price==null) return "人均消费未知";
   const {members,max_avg_cost_cny:cap,target_avg_cost_cny:target} = view.request;
   const amount = (n:number)=>Number(n.toFixed(2));
   const notes = [members.length+" 人约 ¥"+amount(price*members.length)];
@@ -262,6 +276,15 @@ export function dishSummary(info: Decision["allergy"]) {
   }
   if (!info.dish_count) return "没有推荐菜数据，仍需向商家核实。";
   return `推荐菜共 ${info.dish_count} 道，菜名明确命中 ${info.explicit_count} 道，可能命中 ${info.possible_count} 道。菜名不能确认配料。`;
+}
+
+export function exclusionExamples(rows: Decision[]) {
+  const examples = new Map<string, Decision>();
+  for (const row of rows) {
+    if (!examples.has(row.reason)) examples.set(row.reason, row);
+    if (examples.size === 3) break;
+  }
+  return [...examples.values()];
 }
 
 export function firstBucket(rec: Recommendation | null): Bucket {
@@ -285,4 +308,79 @@ export function appendEvents(view: Session, page: {run_id: string; next_seq: num
 export function context(view: Session) {
   const {session_id, run_id, request_version, snapshot_id} = view;
   return { session_id, run_id, request_version, snapshot_id, task_id: "probe-" + crypto.randomUUID() };
+}
+
+
+export function clarificationOptions(questions:string[]) {
+  const options = new Set<string>();
+  for(const q of questions) {
+    if(q.includes("请确认用餐人数和成员名单") || q.includes("本轮加入或退出")) options.add("保留原名单");
+    if(q.includes("请说明新的预算上限")) options.add("保留原预算");
+    if(q.includes("是否接受部分匹配")) options.add("接受部分匹配");
+    if(q.includes("这次优先") && q.includes("两种都可以")) options.add("两种都可以");
+    if(q.includes("距离筛选需要") || q.includes("距离上限是多少")) options.add("取消距离限制");
+    if(q.includes("是否只看历史")) options.add("只看历史");
+    if(q.includes("是否按人数均摊")) options.add("按人数均摊");
+    if(q.includes("是人均预算还是总预算")) {
+      options.add("人均预算");
+      options.add("总预算，按人数均摊");
+    }
+    if(q.includes("必选菜系没有交集") || q.includes("请调整必选菜系")) options.add("取消必选菜系");
+  }
+  return [...options];
+}
+
+export function tradeoffNote(row:Decision) {
+  if(row.group_score==null || row.scores.length<2 || !row.evidence_refs.length) return "";
+  const lows=row.scores.map(s=>s.lower);
+  const min=Math.min(...lows);
+  const mean=lows.reduce((x,y)=>x+y,0)/lows.length;
+  const num=(v:number)=>Number(v.toFixed(2));
+  const summary="成员下界平均 "+num(mean)+" 分，最低 "+num(min)+" 分，群体偏好分 "+num(row.group_score)+"。";
+  if(min===Math.max(...lows)) return summary;
+  const least=row.scores.filter(s=>s.lower===min);
+  return summary+"建议先和"+least.map(s=>s.member_id).join("、")+
+    (least.some(s=>s.upper>s.lower)?"核对缺少证据的偏好。":"确认能否接受这项取舍。");
+}
+
+const skillNames:Record<string,string>={
+  "intent-understanding":"聚餐意图","conversation-update":"多轮修改",
+  "member-management":"成员管理","dietary-restrictions":"饮食限制",
+  "snapshot-search":"快照检索","review-counterexamples":"评论与反例",
+  "group-tradeoff":"多人取舍","grounded-decision":"评分与引用",
+  "independent-audit":"独立回查","dietary-uncertainty":"饮食风险核对"
+};
+
+export function skillText(names:string[]) {
+  return names.map(name=>Object.hasOwn(skillNames,name)?skillNames[name]:"未识别技能").join("、");
+}
+
+type Probe = {
+  judgment?: Judgment|null;
+  agent_name: string; success:boolean; summary_interrupted?:boolean; usage?: RunUsage["attempts"][number];
+  data?: Partial<Session["request"] & NonNullable<Session["insights"]> & Recommendation & ReviewReport> | null;
+};
+
+export function probeSummary(result:Probe) {
+  const {agent_name:role,success,usage,data}=result;
+  const lines:string[]=[];
+  if(!success || !data) lines.push("未能完成，请查看结构化产物中的错误。");
+  else if(role==="requirement") {
+    lines.push([data.city||"城市待确认",(data.members?.length??0)+" 人",
+      data.max_avg_cost_cny!=null?"人均上限 ¥"+data.max_avg_cost_cny:"",
+      data.target_avg_cost_cny!=null?"期望 ¥"+data.target_avg_cost_cny:""].filter(Boolean).join(" · "));
+    lines.push(...(data.pending_questions??[]));
+  } else if(role==="restaurant") {
+    lines.push("抽样 "+data.candidates?.length+" 家，收集 "+data.evidence?.length+" 条依据。");
+  } else if(role==="recommendation") {
+    lines.push("推荐草稿 "+data.ranking?.length+" 家，待核实 "+data.pending?.length+" 家。单独评分未经过本次独立核验。");
+  } else if(role==="verification") {
+    lines.push("核验 "+data.verdict+"，发现 "+data.issues?.length+" 个问题。");
+    for(const issue of data.issues?.slice(0,3)??[]) lines.push(issue.field+" · "+issue.action);
+  }
+  if(result.judgment) lines.push(judgmentText(result.judgment));
+  if(result.summary_interrupted) lines.push("模型摘要中断，已核对工具回执。");
+  if(usage?.skills?.length) lines.push("已加载技能 · "+skillText(usage.skills));
+  if(usage) lines.push(usage.elapsed_ms+" ms · "+usageText(usage));
+  return lines.join("\n");
 }

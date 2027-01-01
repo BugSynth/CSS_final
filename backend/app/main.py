@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+from time import perf_counter_ns
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -12,18 +13,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.agents.requirement.parser import parse
-from backend.app.live import MEDIA_TYPE, configured_model, stream_session
+from backend.app.harness import dsh
+from backend.app.live import (MEDIA_TYPE, change_settings, configured_model, model_worker,
+                              run_model_session, settings_generation, stream_session)
 from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
+from backend.app.orchestration.usage import record
 from backend.app.orchestration.reuse import snapshot_revision
+from backend.app.services.reviews import review_signals
 from backend.app.orchestration.review_dishes import dish_highlights, review_excerpt
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
     LocalSession, EvidenceDetail, ReviewExcerpt,
-    AgentInput, AgentOutput, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
+    AgentInput, AgentOutput, ProbeOutput, RunUsage, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
 )
 from backend.app.schemas.contracts import Role, RunEvent, TaskContext
 
@@ -92,6 +97,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
 
     @api.middleware("http")
     async def snapshot_header(request, call_next):
+        request.state.model_generation = settings_generation()
         response = await call_next(request)
         if request.url.path == "/api/health":
             response.headers["X-Hexi-Model"] = configured_model()
@@ -137,11 +143,45 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         if mode == "dsh" and request.headers.get("accept") == MEDIA_TYPE:
             if configured_model() == "off":
                 raise HTTPException(503, "dsh_disabled")
-            return stream_session(store, body, previous, snapshot_path)
+            return stream_session(store, body, previous, snapshot_path, request.state.model_generation)
         try:
+            if mode == "dsh":
+                return await run_in_threadpool(run_model_session, request.state.model_generation,
+                                               store, body, previous, snapshot_path)
             return await run_in_threadpool(run_session, store, body, previous, path=snapshot_path)
         except (ValueError, ArithmeticError):
             raise HTTPException(422, "invalid_local_input") from None
+
+    @api.post("/api/settings/deepseek", response_model=dict[str, bool])
+    async def configure_deepseek(request: Request):
+        """Local desktop only. POST a temporary key, enable local credentials or disable DSH."""
+        host = request.headers.get("host", "")
+        if (not request.client or request.client.host not in ("127.0.0.1", "::1")
+                or request.url.hostname not in ("127.0.0.1", "localhost", "::1")
+                or request.headers.get("origin") != "http://" + host
+                or request.headers.get("sec-fetch-site") != "same-origin"
+                or request.headers.get("x-hexi-settings") != "1"):
+            raise HTTPException(403, "local_only")
+        action = request.query_params.get("action")
+        key = None
+        if action == "temporary":
+            # Read raw bytes so validation errors cannot return submitted input.
+            raw = (await request.body()).strip()
+            if not 12 <= len(raw) <= 256 or not all(33 <= b <= 126 for b in raw):
+                raise HTTPException(400, "invalid_key")
+            key = raw.decode("ascii")
+        elif action == "local":
+            try:
+                dsh.local_key()
+            except (RuntimeError, OSError, ValueError):
+                raise HTTPException(400, "missing_key") from None
+        elif action != "disable":
+            raise HTTPException(400, "invalid_action")
+        if action != "disable" and (not dsh.CLI.is_file() or not dsh.resolve_node()):
+            raise HTTPException(503, "missing_runtime")
+        if not change_settings(key, action != "disable"):
+            raise HTTPException(409, "model_busy")
+        return {"enabled": action != "disable"}
 
     @api.get("/api/health")
     async def health() -> Health:
@@ -172,7 +212,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             raise HTTPException(422, "origin_requires_local_session")
         return save(build_session(body.message, previous))
 
-    @api.post("/api/agents/{role}/runs", response_model=AgentOutput, responses=CONFLICT)
+    @api.post("/api/agents/{role}/runs", response_model=ProbeOutput, responses=CONFLICT)
     async def single_agent(role: Role, body: AgentInput, request: Request, from_session: bool = False,
                            mode: Literal["fixture", "local", "dsh"] = "fixture"):
         """四个角色均支持 local 和 dsh。模型模式调用外部服务，需显式启用。"""
@@ -215,6 +255,17 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 if role == "verification":
                     body.recommendation = body.recommendation or view.recommendation
 
+        started = perf_counter_ns()
+
+        def metering():
+            usage = RunUsage()
+            record(usage, ctx, role, mode, trace, started)
+            return usage.attempts[0]
+
+        def interrupted(exc):
+            return JSONResponse(status_code=504 if str(exc) == "model_timeout" else 502,
+                                content={"detail": str(exc), "usage": metering().model_dump()})
+
         if mode == "fixture":
             result = run_role(role, body)
         elif role != "requirement":
@@ -224,7 +275,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             if missing:
                 raise HTTPException(422, {"role": role, "missing_fields": missing})
             if mode == "dsh":
-                result = await run_in_threadpool(run_business, role, body, snapshot_path, dispatch, trace)
+                try:
+                    result = await run_in_threadpool(model_worker, request.state.model_generation,
+                                                     run_business, role, body, snapshot_path, dispatch, trace)
+                except ModelError as exc:
+                    return interrupted(exc)
             else:
                 result = await run_in_threadpool(dispatch, role, body, snapshot_path)
         else:
@@ -232,13 +287,17 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 raise HTTPException(422, {"role": role, "missing_fields": ["message"]})
             try:
                 if mode == "dsh":
-                    result = await run_in_threadpool(parse, body, use_model=True, trace=trace)
+                    result = await run_in_threadpool(model_worker, request.state.model_generation,
+                                                     parse, body, use_model=True, trace=trace)
                 else:
                     result = parse(body)
             except ModelError as exc:
-                raise HTTPException(504 if str(exc) == "model_timeout" else 502, str(exc)) from None
+                return interrupted(exc)
             except (ValueError, ArithmeticError):
                 raise HTTPException(422, "请检查人数、成员、金额和距离") from None
+        # Use the validated result directly. Avoid serializing a large graph twice.
+        result = ProbeOutput(**dict(result), usage=metering() if mode != "fixture" else None,
+                             summary_interrupted=any(e["type"] == "summary/missing" for e in trace))
         # A tool call may have yielded while the user edited the session.
         view = await lookup(ctx.session_id)
         if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):
@@ -252,6 +311,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         for seq, item in enumerate(frames, len(history) + 1):
             item.seq = seq
         event = event_for(ctx, result, len(history) + len(frames) + 1, "single_agent")
+        event.judgment = result.judgment
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
         if not result.success:
             event.status, event.disposition = "failed", "rejected"
@@ -282,44 +342,42 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     @api.get("/api/runs/{run_id}/evidence/{business_id}")
     def evidence_detail(run_id: str, business_id: str, request: Request) -> EvidenceDetail:
         """仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。"""
-        view = store.run(run_id)
-        if not view or not view.insights or not view.recommendation or not view.verification or (
-                view.status not in ("completed", "waiting") or view.verification.verdict != "PASS"):
+        view = store.evidence(run_id)
+        if not view:
             raise HTTPException(404, "verified_run_not_found")
         request.state.snapshot_id = view.snapshot_id
-        shop = next((c for c in view.insights.candidates if c.business_id == business_id), None)
+        shop = view.shops.get(business_id)
         if not shop:
             raise HTTPException(404, "not_in_sample")
         src = DianpingSnapshotProvider(snapshot_path)
-        rec = view.recommendation
-        cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
-                 for d in group if d.business_id == business_id for ref in d.evidence_refs}
-        info = next((d.allergy for d in rec.pending if d.business_id == business_id), None)
+        cited = view.cited.get(business_id, ())
+        info = view.allergy.get(business_id)
         excerpts, samples = [], []
         try:
             with src.reader(view.snapshot_id) as reader:
                 row = reader.get_business(view.snapshot_id, business_id)
                 if not row or row["name"].strip() != shop.name:
                     raise HTTPException(409, "snapshot_changed")
-                for e in view.insights.evidence:
-                    if e.business_id != business_id or e.field != "content" or e.review_id is None:
-                        continue
+                for e in view.reviews.get(business_id, ()):
+                    aspects = view.aspects.get((business_id, e.evidence_id))
                     review = reader.get_review(view.snapshot_id, e.review_id)
                     if not review or review["business_id"] != business_id:
                         raise HTTPException(409, "review_owner_mismatch")
                     samples.append((e.review_id, review["content"]))
                     excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
                                   time_ms=review["time_ms"], excerpt=review_excerpt(review["content"], info, e.review_id),
+                                  signals=review_signals(review["content"], aspects, direct=view.direct) if aspects else {},
                                   cited=e.evidence_id in cited))
             if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
                 raise HTTPException(409, "snapshot_changed")
         except (ValueError, sqlite3.Error, OSError):
             raise HTTPException(503, "snapshot_unavailable") from None
         excerpts.sort(key=lambda item: (not item.cited, item.review_id))
-        tasks = [key for key in view.completed_tasks if key not in view.invalidated_tasks]
+        tasks = list(view.tasks)
         if view.reuse and business_id in view.reuse.reused_ids:
             tasks.extend(view.reuse.retained_task_ids)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
+                              latitude=row.get("latitude"), longitude=row.get("longitude"),
                               address=(row.get("address") or "").strip() or None,
                               dish_highlights=dish_highlights(row.get("dishes"), samples),
                               reviews=excerpts, task_ids=tasks)

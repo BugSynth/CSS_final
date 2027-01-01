@@ -1,0 +1,263 @@
+{
+  "provider": "scripted-loopback",
+  "paid_calls": 0,
+  "snapshot": "dianping-cn-v1",
+  "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+  "probes": [
+    {
+      "role": "requirement",
+      "inputs": [
+        "context",
+        "message"
+      ],
+      "field": "request",
+      "digest": "13a57e6d17db57c5573bebe94eef3d636f78eb9612032cf6e045c10a572eb74e",
+      "judgment": null,
+      "usage": {
+        "skills": [
+          "intent-understanding",
+          "member-management"
+        ],
+        "task_id": "probe",
+        "attempt": 1,
+        "role": "requirement",
+        "elapsed_ms": 4178,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "input_tokens": 7,
+        "output_tokens": 4
+      },
+      "checks": {
+        "success": true,
+        "identity": true,
+        "baseline": true,
+        "decision": true,
+        "shared": true
+      },
+      "passed": true
+    },
+    {
+      "role": "restaurant",
+      "inputs": [
+        "context",
+        "request"
+      ],
+      "field": "insights",
+      "digest": "ad308f541fa8c22f24eeb6bea1eff15468d809226fa19ae2ca365c55f0d6b535",
+      "judgment": {
+        "action": "focus",
+        "basis": "乙 · 安静 UNKNOWN · 已抽 11 条",
+        "business_id": "2006764",
+        "refs": [],
+        "repair_role": null
+      },
+      "usage": {
+        "skills": [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        "task_id": "probe",
+        "attempt": 1,
+        "role": "restaurant",
+        "elapsed_ms": 8452,
+        "model_calls": 3,
+        "tool_calls": 2,
+        "input_tokens": 21,
+        "output_tokens": 12
+      },
+      "checks": {
+        "success": true,
+        "identity": true,
+        "baseline": true,
+        "decision": true,
+        "shared": true
+      },
+      "passed": true
+    },
+    {
+      "role": "recommendation",
+      "inputs": [
+        "context",
+        "insights",
+        "request"
+      ],
+      "field": "recommendation",
+      "digest": "06567fe534f254ee0b00d4b4638c43d9f49c1765daca70c14c2cd93ac78172a9",
+      "judgment": {
+        "action": "focus",
+        "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 503916 下限 100",
+        "business_id": "564544",
+        "refs": [
+          "dianping-cn-v1:564544:cuisine:0",
+          "dianping-cn-v1:564544:content:2182380",
+          "dianping-cn-v1:564544:content:2182376",
+          "dianping-cn-v1:564544:content:2182393"
+        ],
+        "repair_role": null
+      },
+      "usage": {
+        "skills": [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        "task_id": "probe",
+        "attempt": 1,
+        "role": "recommendation",
+        "elapsed_ms": 5155,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "input_tokens": 14,
+        "output_tokens": 8
+      },
+      "checks": {
+        "success": true,
+        "identity": true,
+        "baseline": true,
+        "decision": true,
+        "shared": true
+      },
+      "passed": true
+    },
+    {
+      "role": "verification",
+      "inputs": [
+        "context",
+        "insights",
+        "recommendation",
+        "request"
+      ],
+      "field": "verification",
+      "digest": "679a6a9edbd4e284b6be994b8f0823353a8ca0664e01c6b85f1a49b42a9d6cb9",
+      "judgment": {
+        "action": "focus",
+        "basis": "复核甲的区间 100–100，与回查一致",
+        "business_id": "564544",
+        "refs": [
+          "dianping-cn-v1:564544:cuisine:0"
+        ],
+        "repair_role": null
+      },
+      "usage": {
+        "skills": [
+          "independent-audit"
+        ],
+        "task_id": "probe",
+        "attempt": 1,
+        "role": "verification",
+        "elapsed_ms": 6691,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "input_tokens": 14,
+        "output_tokens": 8
+      },
+      "checks": {
+        "success": true,
+        "identity": true,
+        "baseline": true,
+        "decision": true,
+        "shared": true
+      },
+      "passed": true
+    }
+  ],
+  "group": {
+    "status": "completed",
+    "verdict": "PASS",
+    "top": "564544",
+    "shops": 300,
+    "usage": {
+      "attempts": [
+        {
+          "skills": [
+            "intent-understanding",
+            "member-management"
+          ],
+          "task_id": "4d67c057034e4e9880fffa5ca1965ef1:1",
+          "attempt": 1,
+          "role": "requirement",
+          "elapsed_ms": 4851,
+          "model_calls": 1,
+          "tool_calls": 0,
+          "input_tokens": 7,
+          "output_tokens": 4
+        },
+        {
+          "skills": [
+            "snapshot-search",
+            "review-counterexamples"
+          ],
+          "task_id": "4d67c057034e4e9880fffa5ca1965ef1:2",
+          "attempt": 1,
+          "role": "restaurant",
+          "elapsed_ms": 6177,
+          "model_calls": 3,
+          "tool_calls": 2,
+          "input_tokens": 21,
+          "output_tokens": 12
+        },
+        {
+          "skills": [
+            "grounded-decision",
+            "group-tradeoff"
+          ],
+          "task_id": "4d67c057034e4e9880fffa5ca1965ef1:3",
+          "attempt": 1,
+          "role": "recommendation",
+          "elapsed_ms": 4436,
+          "model_calls": 2,
+          "tool_calls": 1,
+          "input_tokens": 14,
+          "output_tokens": 8
+        },
+        {
+          "skills": [
+            "independent-audit"
+          ],
+          "task_id": "4d67c057034e4e9880fffa5ca1965ef1:4",
+          "attempt": 1,
+          "role": "verification",
+          "elapsed_ms": 6852,
+          "model_calls": 2,
+          "tool_calls": 1,
+          "input_tokens": 14,
+          "output_tokens": 8
+        }
+      ],
+      "elapsed_ms": 22316,
+      "model_calls": 8,
+      "tool_calls": 4,
+      "input_tokens": 56,
+      "output_tokens": 32
+    },
+    "decisions": [
+      {
+        "action": "focus",
+        "basis": "乙 · 安静 UNKNOWN · 已抽 11 条",
+        "business_id": "2006764",
+        "refs": [],
+        "repair_role": null
+      },
+      {
+        "action": "focus",
+        "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 503916 下限 100",
+        "business_id": "564544",
+        "refs": [
+          "dianping-cn-v1:564544:cuisine:0",
+          "dianping-cn-v1:564544:content:2182380",
+          "dianping-cn-v1:564544:content:2182376",
+          "dianping-cn-v1:564544:content:2182393"
+        ],
+        "repair_role": null
+      },
+      {
+        "action": "focus",
+        "basis": "复核甲的区间 100–100，与回查一致",
+        "business_id": "564544",
+        "refs": [
+          "dianping-cn-v1:564544:cuisine:0"
+        ],
+        "repair_role": null
+      }
+    ]
+  }
+}

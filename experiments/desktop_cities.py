@@ -57,7 +57,12 @@ def summarize(view, city, version, mode):
                   ownership=bool(refs) and refs <= owned.keys())
     if city == "上海":
         checks["weight"] = weights.get("甲", {}).get("安静") == (4 if version == 3 else 1)
+    safe_errors = {"snapshot_unreadable", "search_unavailable", "scoring_snapshot_unavailable",
+                   "snapshot_changed", "model_rate_limited", "model_timeout", "model_request_rejected"}
+    failures = [e["trigger"] if e.get("trigger") in safe_errors else "role_failed"
+                for e in view.get("events", []) if e["status"] == "failed"]
     return dict(city=city, version=version, mode=mode, checks=checks, first=top.get("business_id"),
+                failures=failures,
                 ranked=len(rows), ranking_sha256=digest(rows), citations=len(refs), comments=len(comments),
                 reused=len((view.get("reuse") or {}).get("reused_ids", [])),
                 roles=[a["role"] for a in usage["attempts"]],
@@ -104,6 +109,36 @@ def submit(page, city, version, message, mode, previous):
     return row, (view["session_id"], view["run_id"])
 
 
+def check_modes(browser, url):
+    # Only the health signal is simulated. Reject every write, including a stray paid request.
+    page = browser.new_page(viewport={"width": 1440, "height": 960})
+    writes = []
+    def intercept(route):
+        if route.request.method != "GET":
+            writes.append(route.request.method)
+            return route.abort()
+        if route.request.url.endswith("/api/health"):
+            return route.fulfill(status=200, headers={"X-Hexi-Model": "deepseek-flash"})
+        route.continue_()
+    page.route("**/*", intercept)
+    page.goto(url)
+    page.locator(".model-note").get_by_text("按量计费").wait_for()
+    assert page.get_by_role("button", name="AI 多智能体").get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="离线规则").click()
+    page.reload()
+    page.get_by_role("button", name="新建聚餐").click()
+    assert page.locator(".engines [aria-pressed=true]").inner_text() == "离线规则"
+    page.goto(url+"/?mode=deepseek")
+    page.locator(".model-note").get_by_text("按量计费").wait_for()
+    page.get_by_role("button", name="离线规则").click()
+    page.reload()
+    assert page.locator(".engines [aria-pressed=true]").inner_text() == "离线规则"
+    page.goto(url+"/?mode=local")
+    assert page.locator(".engines [aria-pressed=true]").inner_text() == "离线规则"
+    assert not writes
+    page.close()
+
+
 def run(browser, url, mode, output, baseline):
     for city, messages in CASES.items():
         page = browser.new_page(base_url=url, viewport={"width":1440, "height":960})
@@ -121,6 +156,15 @@ def run(browser, url, mode, output, baseline):
             print(city, version, row.get("first"), [k for k,v in row["checks"].items() if not v], flush=True)
             if not previous or not row["checks"]["verified"]:
                 break
+        if mode == "local" and previous and city == "北京":
+            # Simulate a later model activation. The stored offline run must remain offline.
+            page.route("**/api/health", lambda route: route.fulfill(
+                status=200, headers={"X-Hexi-Model": "deepseek-flash"}))
+            page.reload()
+            page.locator("button.card").first.wait_for()
+            assert "离线规则" in page.locator(".over").first.inner_text()
+            page.get_by_role("button", name="新建聚餐").click()
+            page.locator(".model-note").get_by_text("按量计费").wait_for()
         page.close()
 
 
@@ -160,6 +204,8 @@ def main():
                 raise RuntimeError("Server unavailable")
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel="chrome", headless=True)
+                if not args.allow_paid:
+                    check_modes(browser, url)
                 run(browser, url, "dsh" if args.allow_paid else "local", args.output, args.baseline)
                 browser.close()
         finally:

@@ -60,6 +60,18 @@ def _signals(text):
                 yield aspect, positive
 
 
+def review_signals(content, aspects, *, direct=False):
+    """Per-comment direction for cited aspects only. A signal alone proves no consensus."""
+    hits = defaultdict(set)
+    for aspect, sign in (scoped_signals if direct else _signals)(content):
+        if aspect in aspects:
+            votes = hits[aspect]
+            if sign is not None:
+                votes.add(sign)
+    return {key: "limited" if not signs else "mixed" if len(signs) > 1 else "positive" if True in signs else "negative"
+            for key, signs in hits.items()}
+
+
 # Avoid treating “性价比” and “比较安静” as comparisons to another venue.
 _OTHER_STORE = re.compile(
     r"其[它他].{0,5}(?:店|餐厅)|(?:(?<!性价)比(?!较)|不如).{0,10}(?:店|餐厅|馆)|隔壁|别家|别的店"

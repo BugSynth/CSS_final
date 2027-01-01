@@ -38,9 +38,12 @@ def dispatch(role, body, path=DB):
             try:
                 search = search_for(body, path)
                 data = search.finish(search.first())
-            except (sqlite3.Error, ValueError, OSError):
+            except (sqlite3.Error, ValueError, OSError) as exc:
+                # Distinguish an unreadable file from an empty search without exposing its path.
+                code = getattr(exc, "sqlite_errorcode", 0)
+                failure = "snapshot_unreadable" if code & 255 == sqlite3.SQLITE_CANTOPEN else "search_unavailable"
                 return AgentOutput(**meta, agent_name=role, success=False,
-                                   errors=["search_unavailable"], next_actions=["unresolved"])
+                                   errors=[failure], next_actions=["unresolved"])
             return AgentOutput(**meta, agent_name=role, success=True, data=data,
                                evidence_refs=[e.evidence_id for e in data.evidence],
                                next_actions=["recommendation"] if data.candidates or data.filtered else ["unresolved"])
@@ -130,9 +133,13 @@ def _invalidate(view, roles):
         view.reuse = None
 
 
-def _repair(view, report, attempted):
+def _repair(view, report, attempted, judgment=None):
     """Withdraw a failed draft. Fixed scheduling restarts the cycle on the same version."""
     target = after_verification(report)
+    if (judgment and judgment.action == "challenge" and judgment.repair_role in ("restaurant", "recommendation")
+            and any(i.repair_role == judgment.repair_role and i.business_id == judgment.business_id
+                    for i in report.issues)):
+        target = judgment.repair_role
     view.repair_history.append(report)
     view.recommendation = None
     cache = None
@@ -218,6 +225,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
     count, attempt = 1, 1
     trigger = "insights_reused" if view.insights else "request_ready"
     attempted = set()
+    expansion = handoff = None
     while view.status == "running":
         if count >= max_tasks:
             view.status, view.stop_reason = "failed", "task_limit"
@@ -232,8 +240,11 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
         emit("start", role=role, trigger=trigger)
         inputs = (requirement_input() if role == "requirement" else ScheduledInput(
             context=ctx, request=view.request, insights=view.insights, recommendation=draft))
+        if role != "requirement":
+            inputs._handoff = handoff
         if role == "restaurant":
             inputs._search = SessionSearch(view.request, ctx.snapshot_id, path, cache=cache)
+            inputs._search.expand_shop = expansion
         if role == "verification" and before_first_verification is not None:
             # The experiment runner alone supplies a callback. Never mutate the stored draft.
             inputs = inputs.model_copy(deep=True)
@@ -268,11 +279,14 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
             setattr(view, OUTPUTS[role], result.data)
         view.completed_tasks.append(ctx.task_id)
         rejected = False
+        judgment = result.judgment
+        if role != "requirement":
+            handoff = judgment if judgment and judgment.action != "invalid" else None
         if role == "verification":
             if result.data.verdict != "PASS":
                 draft = None
                 rejected = True
-                action, cache = _repair(view, result.data, attempted)
+                action, cache = _repair(view, result.data, attempted, judgment)
             else:
                 view.recommendation = draft
                 followup = question(view.request, view.insights, view.recommendation)
@@ -287,14 +301,23 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
                 view.reuse.analyzed_ids = sorted(search.analyzed)
             cache = None
             action = "recommendation"
+            if judgment and judgment.action == "expand" and not expansion:
+                expansion = judgment.business_id
+                cache = ShopCache(view.insights, exclude={expansion})
+                action = "restaurant" if strategy == "dynamic" else "requirement"
+                view.invalidated_tasks.append(ctx.task_id)
+                view.insights = None
         else:
             action = "restaurant" if role == "requirement" else "verification"
         entry = event(ctx, role, action if action in OUTPUTS else "user", trigger, action, "completed",
                       "rejected" if rejected else "accepted", result)
+        entry.judgment = judgment
         if rejected:
             entry.result_ref = f"repair_history/{len(view.repair_history)-1}"
         store.append(view, entry)
         finish_step(view, entry)
         trigger = "verification_failed" if rejected else OUTPUTS[role] + "_ready"
+        if role == "restaurant" and action != "recommendation":
+            trigger = "evidence_gap"
         role, attempt = action, 1
     return view

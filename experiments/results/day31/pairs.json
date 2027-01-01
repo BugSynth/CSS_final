@@ -1,0 +1,1360 @@
+{
+  "provider": "scripted-loopback",
+  "paid_calls": 0,
+  "rows": [
+    {
+      "case": "normal",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s80",
+      "citations": [
+        1,
+        1
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0",
+              "synthetic-cn-v1:s80:content:3",
+              "synthetic-cn-v1:s80:content:2"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 14319,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "normal",
+      "version": 1,
+      "strategy": "fixed",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s80",
+      "citations": [
+        1,
+        1
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0",
+              "synthetic-cn-v1:s80:content:3",
+              "synthetic-cn-v1:s80:content:2"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 15170,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "weight",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多120元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 14353,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "weight",
+      "version": 2,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 0,
+      "message": "乙把安静权重改为4",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "weight": true,
+        "schedule": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "conversation-update",
+          "member-management"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 10,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 16,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 11354,
+        "model_calls": 5,
+        "tool_calls": 2,
+        "input_tokens": 35,
+        "output_tokens": 20
+      }
+    },
+    {
+      "case": "weight",
+      "version": 1,
+      "strategy": "fixed",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多120元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 20421,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "weight",
+      "version": 2,
+      "strategy": "fixed",
+      "profile": "skills",
+      "pick": 0,
+      "message": "乙把安静权重改为4",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "weight": true,
+        "schedule": true,
+        "judgments": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "conversation-update",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 12,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 18,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 24,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 18929,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "cross_store",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多120元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "withdrawn": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "detection": true,
+        "repair_route": true,
+        "judgments": true,
+        "challenge": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "challenge",
+            "basis": "review.business_id · 回查原始快照并修正证据",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:content:4"
+            ],
+            "repair_role": "restaurant"
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "restaurant",
+          "disposition": "rejected"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 31,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 37,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 43,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 31291,
+        "model_calls": 15,
+        "tool_calls": 8,
+        "input_tokens": 105,
+        "output_tokens": 60
+      }
+    },
+    {
+      "case": "cross_store",
+      "version": 1,
+      "strategy": "fixed",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多120元",
+      "checks": {
+        "v3": true,
+        "repair_count": true,
+        "verified": true,
+        "budget": true,
+        "cold": true,
+        "inputs": true,
+        "withdrawn": true,
+        "usage": true,
+        "top": true,
+        "citations": true,
+        "detection": true,
+        "repair_route": true,
+        "judgments": true,
+        "challenge": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s100",
+      "citations": [
+        2,
+        2
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification",
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ],
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "challenge",
+            "basis": "review.business_id · 回查原始快照并修正证据",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:content:4"
+            ],
+            "repair_role": "restaurant"
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "requirement",
+          "disposition": "rejected"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 2 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 35,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100 · 甲在备选 s80 下限 100",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0",
+              "synthetic-cn-v1:s100:content:4",
+              "synthetic-cn-v1:s100:content:5"
+            ],
+            "repair_role": null
+          },
+          "seq": 41,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s100",
+            "refs": [
+              "synthetic-cn-v1:s100:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 47,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 33671,
+        "model_calls": 16,
+        "tool_calls": 8,
+        "input_tokens": 112,
+        "output_tokens": 64
+      }
+    },
+    {
+      "case": "gap",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 0,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "usage": true,
+        "judgments": true,
+        "expanded": true,
+        "verified": true,
+        "result": true,
+        "sample": true
+      },
+      "passed": true,
+      "status": "waiting",
+      "top": null,
+      "citations": [
+        0,
+        0
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "乙 · 安静 UNKNOWN · 已抽 50 条",
+            "business_id": "s80",
+            "refs": [],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "无正式推荐，待核实 1 家",
+            "business_id": null,
+            "refs": [],
+            "repair_role": null
+          },
+          "seq": 17,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "回查 PASS，无待修字段",
+            "business_id": null,
+            "refs": [],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "verification",
+          "action": "ask_user",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 14265,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "gap",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "skills",
+      "pick": 1,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "usage": true,
+        "judgments": true,
+        "expanded": true,
+        "verified": true,
+        "result": true,
+        "sample": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s80",
+      "citations": [
+        1,
+        1
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "expand",
+            "basis": "乙 · 安静 UNKNOWN · 已抽 50 条",
+            "business_id": "s80",
+            "refs": [],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "restaurant",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 100 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 19,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0",
+              "synthetic-cn-v1:s80:content:593",
+              "synthetic-cn-v1:s80:content:560"
+            ],
+            "repair_role": null
+          },
+          "seq": 25,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 31,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 17069,
+        "model_calls": 11,
+        "tool_calls": 6,
+        "input_tokens": 77,
+        "output_tokens": 44
+      }
+    },
+    {
+      "case": "gap",
+      "version": 1,
+      "strategy": "dynamic",
+      "profile": "legacy",
+      "pick": 1,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "usage": true,
+        "judgments": true,
+        "expanded": true,
+        "verified": true,
+        "result": true,
+        "sample": true
+      },
+      "passed": true,
+      "status": "waiting",
+      "top": null,
+      "citations": [
+        0,
+        0
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [],
+        [],
+        []
+      ],
+      "decisions": [],
+      "usage": {
+        "elapsed_ms": 13802,
+        "model_calls": 8,
+        "tool_calls": 4,
+        "input_tokens": 56,
+        "output_tokens": 32
+      }
+    },
+    {
+      "case": "gap",
+      "version": 1,
+      "strategy": "fixed",
+      "profile": "skills",
+      "pick": 1,
+      "message": "上海两人，甲喜欢本帮菜，乙喜欢安静，人均最多80元",
+      "checks": {
+        "usage": true,
+        "judgments": true,
+        "expanded": true,
+        "verified": true,
+        "result": true,
+        "sample": true
+      },
+      "passed": true,
+      "status": "completed",
+      "top": "s80",
+      "citations": [
+        1,
+        1
+      ],
+      "roles": [
+        "requirement",
+        "restaurant",
+        "requirement",
+        "restaurant",
+        "recommendation",
+        "verification"
+      ],
+      "skills": [
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "intent-understanding",
+          "member-management"
+        ],
+        [
+          "snapshot-search",
+          "review-counterexamples"
+        ],
+        [
+          "grounded-decision",
+          "group-tradeoff"
+        ],
+        [
+          "independent-audit"
+        ]
+      ],
+      "decisions": [
+        {
+          "judgment": {
+            "action": "expand",
+            "basis": "乙 · 安静 UNKNOWN · 已抽 50 条",
+            "business_id": "s80",
+            "refs": [],
+            "repair_role": null
+          },
+          "seq": 11,
+          "sender": "restaurant",
+          "action": "requirement",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "甲 · 本帮菜 PASS · 已抽 100 条",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 23,
+          "sender": "restaurant",
+          "action": "recommendation",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "第1名 · 群体 100.0 · 成员区间 甲 100–100、乙 100–100",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0",
+              "synthetic-cn-v1:s80:content:593",
+              "synthetic-cn-v1:s80:content:560"
+            ],
+            "repair_role": null
+          },
+          "seq": 29,
+          "sender": "recommendation",
+          "action": "verification",
+          "disposition": "accepted"
+        },
+        {
+          "judgment": {
+            "action": "focus",
+            "basis": "复核甲的区间 100–100，与回查一致",
+            "business_id": "s80",
+            "refs": [
+              "synthetic-cn-v1:s80:cuisine:0"
+            ],
+            "repair_role": null
+          },
+          "seq": 35,
+          "sender": "verification",
+          "action": "complete",
+          "disposition": "accepted"
+        }
+      ],
+      "usage": {
+        "elapsed_ms": 23690,
+        "model_calls": 12,
+        "tool_calls": 6,
+        "input_tokens": 84,
+        "output_tokens": 48
+      }
+    }
+  ]
+}

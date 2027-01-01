@@ -99,8 +99,7 @@ def preflight(online):
             if not db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                 raise RuntimeError("快照没有商户或评论。")
     if online:
-        import shutil
-        if not dsh.CLI.is_file() or not (os.getenv("DSH_NODE") or dsh.LOCAL_NODE.is_file() or shutil.which("node")):
+        if not dsh.CLI.is_file() or not dsh.resolve_node():
             raise RuntimeError("DeepSeek 需要安装 DSH 和 Node。")
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -142,7 +141,7 @@ def start(signal, args):
     print("合席工作台已就绪", URL)
     print("DeepSeek 可选，发送时会计费。" if model != "off" else "当前为本地模式。")
     if args.deepseek and model == "off":
-        print("未启用 DeepSeek。请检查本机配置，关闭后带 --deepseek 重新启动。")
+        print("未启用 DeepSeek。请打开工作台右上角的设置，检查本机配置或输入临时密钥。")
     if not args.no_browser:
         os.startfile(URL)
 

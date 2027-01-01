@@ -2,8 +2,14 @@
 
 四个角色依次解析多人需求、检索餐厅和评论、计算群体推荐、独立回查证据。用户可以继续修改条件，或指定角色单独执行。当前集成版默认使用北京、上海、成都的大众点评历史快照，价格和营业信息仅供课程研究。
 
+Windows 工作台右上角「设置」可以启用本机 DeepSeek 配置或临时输入密钥。点「收藏」可跨页选择最多六家餐厅，比较价格、偏好和位置。点击「对比本页位置」可比较餐厅间的直线距离。点击推荐餐厅，展开「查看位置」后可打开高德地图。详见[工作台说明](frontend/README.md)和[桌面验收记录](experiments/results/day15/README.md)。
+
+新聚餐检测到 DeepSeek 已启用时优先「AI 多智能体」，提交或单独执行按量计费。可选「离线规则」或打开「模拟演示」。运行模式与动态或固定调度可以分别选择。详见[运行模式、验收证据与下一阶段](docs/运行模式与下一阶段.md)。
+
 | 想完成的事 | 入口 |
 |---|---|
+| 核对角色判断与补证 | [三城库独立调用](experiments/results/day30/README.md) · [三组配对与补证对照](experiments/results/day31/README.md) · `python -m experiments.verify_judgments` |
+| 了解需求 Skill 与增量修改 | [技能说明](docs/需求技能.md) · [DeepSeek 对照记录](experiments/results/day19/README.md) |
 | 启动并试用 | [前端启动与演示](frontend/README.md) · [环境版本](docs/环境版本确认.md) |
 | 找代码和数据结构 | [技术框架与目录](docs/技术框架冻结.md) · [公共模型](backend/app/schemas/contracts.py) · [OpenAPI](docs/openapi.json) |
 | 追踪一轮请求 | [流程、分工和纠偏](docs/项目流程与双人分工.md) · [调度回放](docs/第7天纠错与增量重算.md) |
@@ -11,9 +17,15 @@
 | 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
+## A 侧当前验收
+
+- [四角色技能与多轮更新](docs/需求技能.md)包含按需路由、增量校验、旧提示配置和已知局限。工作台的「本轮执行」和「完整流程与日志」可查看技能。单独运行支持在保留群聊原结果的同时试改需求。
+- [八组 v3 双策略](experiments/results/day25/README.md)覆盖均摊、过敏、跨店引用、分数和理由纠偏。运行 `python -m experiments.verify_skills` 可离线复算本轮模型用量并比对 v3 回放，不向模型发请求。
+- [最新隔离复现](experiments/results/day28/README.md) · [桌面与独立角色](experiments/results/day26/README.md) · [实验全索引](experiments/results/README.md)
+
 ## Windows 工作台
 
-前端构建和三城快照就绪后，在仓库根目录运行 `python -m backend.workbench start`。浏览器打开 [合席工作台](http://127.0.0.1:5177/)，默认本地模式。结束演示运行 `python -m backend.workbench stop`。详见[启停与独立环境复现](docs/Windows启停与独立复现.md)。开发热更新仍按下方两个终端的方式启动。
+前端构建和三城快照就绪后，在仓库根目录运行 `python -m backend.workbench start`。浏览器打开 [合席工作台](http://127.0.0.1:5177/)，可用 ?mode=local 指定离线规则。结束演示运行 `python -m backend.workbench stop`。详见[启停与独立环境复现](docs/Windows启停与独立复现.md)。开发热更新仍按下方两个终端的方式启动。
 
 ## Day 13 课程验收入口
 
@@ -141,3 +153,7 @@ $env:DIANPING_DIR = 'D:\datasets\dianping'
 - [数据复核与选型](docs/数据复核与选型.md)说明历史数据边界与高德实时扩展。
 - [原版调查](docs/大众点评原版调查.md)记录学术使用说明、论文引用、校验结果与筛选口径。评论年代为 2003–2012，不能据此判断当前营业状态。
 - 仅提交源码、版本清单、文档和合成样例。原始数据、派生库、真实评论、日志、个人路径、工具包和密钥不提交。
+
+## Day 30 角色判断
+
+「展开分工」可查看检索依据、成员区间、独立核验与实际下一步。AI 模式可以申请一次同店补证。模型不能直接改分、放行失败草稿或解除过敏待核实。详见[判断协议](docs/需求技能.md#day-30-角色判断)。

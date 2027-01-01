@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
-    AgentResult, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
+    AgentResult, Judgment, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
     Role, SharedState, TaskContext, VerificationReport, validate_events,
 )
 
@@ -55,6 +55,7 @@ class AnalysisReuse(Contract):
 
 
 class AttemptUsage(Contract):
+    skills: list[str] = Field(default_factory=list)
     task_id: str
     attempt: int = Field(ge=1)
     role: Role
@@ -101,7 +102,14 @@ class AgentInput(Contract):
 
 
 class AgentOutput(AgentResult[GroupRequest | RestaurantInsights | RecommendationSet | VerificationReport]):
+    judgment: Judgment | None = None
     snapshot_id: Literal["synthetic-cn-v1", "dianping-cn-v1"] = "synthetic-cn-v1"
+
+
+class ProbeOutput(AgentOutput):
+    """Standalone telemetry is separate from scheduled session usage."""
+    usage: AttemptUsage | None = None
+    summary_interrupted: bool = False
 
 
 class EventPage(Contract):
@@ -123,6 +131,7 @@ class ReviewExcerpt(Contract):
     time_ms: int | None
     excerpt: str
     cited: bool
+    signals: dict[str, Literal["positive", "negative", "mixed", "limited"]] = Field(default_factory=dict)
 
 
 class DishHighlight(Contract):
@@ -132,6 +141,8 @@ class DishHighlight(Contract):
 
 
 class EvidenceDetail(Contract):
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     address: str | None = None
     dish_highlights: list[DishHighlight] = Field(default_factory=list)
     run_id: str

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendEvents, dishSummary, firstBucket, verified, usageText } from "./src/session.ts";
+import { judgmentText, appendEvents, dishSummary, exclusionExamples, firstBucket, verified, usageText } from "./src/session.ts";
 import { httpClient } from "./src/client.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
@@ -13,7 +13,14 @@ test("等待取舍时保留已核验结果，缺证或失败时不展示草案",
   assert.equal(verified({...session,verification:null}),null);
   assert.equal(verified({...session,status:"failed"}),null);
   assert.equal(verified({...session,verification:{verdict:"FAIL"}}),null);
-  assert.equal(firstBucket({...session.recommendation,pending:[]}),"rejected");
+  assert.equal(firstBucket({...session.recommendation,pending:[]}),"ranking");
+});
+test("筛选说明只取不同原因的代表门店，保留完整核验数据",()=>{
+  const rows = Array.from({length:16000},(_,i)=>({business_id:String(i),reason:"预算"}));
+  rows.push({reason:"菜系"},{reason:"距离"},{reason:"其他"});
+  assert.deepEqual(exclusionExamples(rows),[rows[0],rows[16000],rows[16001]]);
+  assert.equal(rows.length,16003);
+  assert.deepEqual(exclusionExamples([]),[]);
 });
 test("增量事件去重、隔离运行与版本，拒绝游标跳跃",()=>{
   const page={run_id:"r",next_seq:2,events:[prior,{...next,request_version:1},{...next,run_id:"old"},next,next]};
@@ -179,11 +186,12 @@ test("推荐依据按店、成员和喜恶方向核对，区分证据不足和�
   const view={request:{members:["甲","乙"].map(member_id=>({member_id,preferences:{"安静":1},dislikes:[]})),
     target_avg_cost_cny:80,max_avg_cost_cny:120},insights:{matches:[{...match,member_id:"甲"},{...match,member_id:"乙"},
     {...match,member_id:"甲",business_id:"other"}]}};
-  const row={business_id:"s",scores:[{lower:100,upper:100}]};
+  const row={business_id:"s",evidence_refs:match.evidence_refs,scores:[{lower:100,upper:100}]};
   assert.equal(matchTier(row),"full");
   assert.equal(matchTier({scores:[{lower:75,upper:100}]}),"partial");
   assert.equal(matchTier({scores:[{lower:75,upper:75}]}),"tradeoff");
   assert.equal(matchFacts(view,row).length,1);
+  assert.equal(matchFacts(view,{...row,evidence_refs:[]})[0].state,"UNKNOWN");
   assert.equal(matchFacts(view,row)[0].source,"2 条评论");
   view.request.members[1].dislikes=["安静"];
   assert.equal(matchFacts(view,row)[1].state,"FAIL");
@@ -210,7 +218,7 @@ test("从已核验的同菜系正式榜给出不同取舍，不改序也不重�
     business_id:String(i),name:String(i),cuisine:i===3?"西餐":"本帮菜",avg_cost_cny
   }));
   const ranking=candidates.map(({business_id:k},i)=>({
-    business_id:k,group_score:i===1?75:100,quality_score:[41,98,36,40,10][i],
+    business_id:k,evidence_refs:["s:"+k+":content:1"],group_score:i===1?75:100,quality_score:[41,98,36,40,10][i],
     composite_score:[76,84,74,76,64][i],scores:[{lower:i===1?50:100,upper:100},{lower:100,upper:100}]
   }));
   const matches=ranking.flatMap(({business_id:k})=>["本帮菜","安静"].map(preference=>({
@@ -230,4 +238,51 @@ test("从已核验的同菜系正式榜给出不同取舍，不改序也不重�
   assert.equal(diningChoices(view).length,1);
   view.verification={verdict:"FAIL"};
   assert.deepEqual(diningChoices(view),[]);
+});
+
+test("澄清草稿仅提供已知回复，不代替用户解除过敏限制",async()=>{
+  const {clarificationOptions}=await import("./src/session.ts");
+  assert.deepEqual(clarificationOptions(["距离筛选需要同源起点","是否按人数均摊？","请确认过敏限制"]),
+    ["取消距离限制","按人数均摊"]);
+  assert.deepEqual(clarificationOptions(["用户输入","她是谁？"]),[]);
+  assert.deepEqual(clarificationOptions(["请确认用餐人数和成员名单。","请说明新的预算上限是多少元。"]),
+    ["保留原名单","保留原预算"]);
+});
+test("取舍解释直接读取群体分，缺少引用则不展示",async()=>{
+  const {tradeoffNote}=await import("./src/session.ts");
+  const row={scores:[{member_id:"甲",lower:100,upper:100},{member_id:"乙",lower:50,upper:90}],
+    group_score:62.5,evidence_refs:["e"]};
+  assert.match(tradeoffNote(row),/75.*50.*62.5.*乙.*缺少证据/);
+  assert.equal(tradeoffNote({...row,evidence_refs:[]}),"");
+});
+
+test("独立核验区分请求成功和核验失败，用量缺失不会显示为零",async()=>{
+  const {probeSummary}=await import("./src/session.ts");
+  const text=probeSummary({agent_name:"verification", success:true,summary_interrupted:true,
+    data:{verdict:"FAIL",issues:[{field:"group_score",action:"复算"}]},
+    usage:{skills:["independent-audit"],elapsed_ms:222,model_calls:null,tool_calls:1}});
+  assert.match(text,/FAIL.*1 个问题/);
+  assert.match(text,/独立回查/);
+  assert.match(text,/摘要中断/);
+  assert.match(text,/模型回复 未知/);
+});
+test("独立推荐标为草稿，需求试改显示新上限",async()=>{
+  const {probeSummary}=await import("./src/session.ts");
+  assert.match(probeSummary({agent_name:"recommendation",success:true,data:{ranking:[{}],pending:[]}}),/草稿 1 家/);
+  assert.match(probeSummary({agent_name:"requirement",success:true,data:{city:"上海",max_avg_cost_cny:120}}),/¥120/);
+});
+
+test("找不到数据库和无候选分开说明，不泄露系统错误详情",async()=>{
+  const {runFailure}=await import("./src/client.ts");
+  const view={stop_reason:"tool_failure",mode:"local",events:[
+    {trigger:"snapshot_unreadable",status:"failed"},{trigger:"single_agent",status:"failed"}]};
+  assert.match(runFailure(view),/当前账户/);
+  assert.match(runFailure({...view,stop_reason:"repair_limit"}),/撤回草稿/);
+  view.events[0].trigger="private diagnostic";
+  assert.doesNotMatch(runFailure(view),/private/);
+});
+
+test("模型质疑保留门店和责任角色",()=>{
+  assert.equal(judgmentText({action:"challenge",basis:"review.business_id",business_id:"s80",repair_role:"restaurant"}),
+    "质疑 · 门店 s80 · review.business_id · 交检索修复");
 });
