@@ -4,6 +4,8 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| 方案四与价格取舍 | [比较、复算与证据](price-benefit/README.md) | [149 组逐例](price-benefit/paired-10.csv) · [候选与引用](price-benefit/decisions.jsonl) · [答辩核对](price-benefit/course.md) |
+| 动态偏好证据离线试算 | [公式、对照与局限](dynamic-preferences.md) | [四种排序逐组明细](dynamic-preferences.csv) · [脚本](../dynamic_preferences.py) |
 | V3 正餐检索、补查与同分选择 | [反例与复现](meals.md) | [128 组首选配对](meals-paired.csv) · [对比脚本](../compare_meals.py) |
 | V3 评论与选店修复、地图联调 | [规则、限制与复现](choices-map.md) | [离线回放](../replay_choices.py) · [页面决策检查](../check_choices.mjs) |
 | V4 新增 60 组验证 | [验证与敏感性检查](v4-pilot/validation/实验报告.md) | [逐组结果](v4-pilot/validation/results/paired60.csv) · [复现与盲评](v4-pilot/README.md) |

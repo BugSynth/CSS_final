@@ -41,4 +41,4 @@ Pop-Location
 & $browserPython -m experiments.desktop_workflow --backend-python $py --loopback
 ```
 
-verify_skills 重跑合成 v3，并核对归档的桌面摘要与付费计量。它不会启动浏览器或向官方模型发请求。新代码只校验已归档样例，实际账单和组队确认仍需单独核对。
+verify_skills 重跑合成 v3，并核对归档的桌面摘要与付费计量。它不会启动浏览器或向官方模型发请求。新代码只校验已归档样例，实际账单仍需单独核对。

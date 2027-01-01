@@ -1,0 +1,318 @@
+{
+  "archive_verification": {
+    "verify_judgments": {
+      "cross_store-dynamic": {
+        "elapsed_ms": 31291,
+        "input_tokens": 105,
+        "model_calls": 15,
+        "output_tokens": 60,
+        "tool_calls": 8
+      },
+      "cross_store-fixed": {
+        "elapsed_ms": 33671,
+        "input_tokens": 112,
+        "model_calls": 16,
+        "output_tokens": 64,
+        "tool_calls": 8
+      },
+      "normal-dynamic": {
+        "elapsed_ms": 14319,
+        "input_tokens": 56,
+        "model_calls": 8,
+        "output_tokens": 32,
+        "tool_calls": 4
+      },
+      "normal-fixed": {
+        "elapsed_ms": 15170,
+        "input_tokens": 56,
+        "model_calls": 8,
+        "output_tokens": 32,
+        "tool_calls": 4
+      },
+      "weight-dynamic": {
+        "elapsed_ms": 25707,
+        "input_tokens": 91,
+        "model_calls": 13,
+        "output_tokens": 52,
+        "tool_calls": 6
+      },
+      "weight-fixed": {
+        "elapsed_ms": 39350,
+        "input_tokens": 112,
+        "model_calls": 16,
+        "output_tokens": 64,
+        "tool_calls": 8
+      }
+    },
+    "verify_release": {
+      "archive": {
+        "online": {
+          "paired_pass": 4,
+          "records": 6,
+          "report_sha256": "a24990261645c6ba672be36ea587923ea6129daf324907f2466721e538425279",
+          "verified": 5
+        },
+        "retest": {
+          "paired_pass": 2,
+          "records": 2,
+          "report_sha256": "96cbcf2ce2b30f0cfae9a04d4074c10733d8d8ee2a3c8ec9ee5216b25ee0711b",
+          "verified": 2
+        },
+        "seed0": {
+          "paired_pass": 6,
+          "records": 6,
+          "report_sha256": "79e245e519a42b0984da3be07e3088688c8efb6688990e9977f31c85eeaad4b8",
+          "verified": 6
+        },
+        "seed97": {
+          "paired_pass": 6,
+          "records": 6,
+          "report_sha256": "79e245e519a42b0984da3be07e3088688c8efb6688990e9977f31c85eeaad4b8",
+          "verified": 6
+        }
+      },
+      "independent_pass": 8,
+      "installed": {
+        "annotated-types": "0.8.0",
+        "anyio": "4.16.0",
+        "certifi": "2026.11.20",
+        "click": "8.5.1",
+        "colorama": "0.4.6",
+        "fastapi": "0.115.6",
+        "h11": "0.16.0",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "idna": "3.22",
+        "iniconfig": "2.3.1",
+        "packaging": "26.4",
+        "pluggy": "1.7.0",
+        "pydantic": "2.10.6",
+        "pydantic-core": "2.27.2",
+        "pytest": "8.3.4",
+        "starlette": "0.41.3",
+        "typing-extensions": "4.16.0",
+        "uvicorn": "0.34.3"
+      },
+      "joint_acceptance": {
+        "a_report_sha256": "a53ce35eb8ba117d328a51e73874e8bb1eb0ac69e5d8e2c6d3e8693cae01ed49",
+        "by_role": {
+          "recommendation": {
+            "cases": [
+              "recommendation-70",
+              "recommendation-80"
+            ],
+            "source": "a-independent.json"
+          },
+          "requirement": {
+            "cases": [
+              "changed",
+              "default"
+            ],
+            "source": "day9/roles.json"
+          },
+          "restaurant": {
+            "cases": [
+              "restaurant-120",
+              "restaurant-80"
+            ],
+            "source": "a-independent.json"
+          },
+          "verification": {
+            "cases": [
+              "changed",
+              "default"
+            ],
+            "source": "day9/roles.json"
+          }
+        },
+        "cases_passed": 8,
+        "day9_roles_sha256": "50d77e7f45f2652832fff3c3e248d3920a190a92cc2b5fcf3c43024430d6919d",
+        "roles_exercised": 4,
+        "roles_passing": 4
+      },
+      "live_model_calls": 0,
+      "local_sha256": "79e245e519a42b0984da3be07e3088688c8efb6688990e9977f31c85eeaad4b8",
+      "openapi": "0.8.0",
+      "python": "3.12.3"
+    },
+    "verify_skills": {
+      "archived_desktop_passed": 5,
+      "archived_usage": {
+        "business_failures": 0,
+        "input_tokens": 2647,
+        "interruptions": 0,
+        "measured_ms": 28102,
+        "model_calls": 10,
+        "output_tokens": 1207,
+        "requests": 3,
+        "tool_calls": 4
+      },
+      "live_calls": 0,
+      "v3_passed": 16
+    }
+  },
+  "assignment_sha256": "e148f221826f886cc786cb9b317d782492298aac49c58505606789e297731e05",
+  "model_calls_this_check": 0,
+  "offline_changed_inputs": {
+    "recommendation": {
+      "actual": {
+        "pending": [],
+        "ranking": [
+          "s100",
+          "s80"
+        ],
+        "rejected": [
+          "s130"
+        ],
+        "scores": [
+          100.0,
+          100.0
+        ]
+      },
+      "expected": {
+        "pending": [],
+        "ranking": [
+          "s100",
+          "s80"
+        ],
+        "rejected": [
+          "s130"
+        ],
+        "scores": [
+          100,
+          100
+        ]
+      },
+      "input_key": "120",
+      "input_sha256": "63ddebd88efe18462b051370fb18c3f4e7b3c74bdaf40717242d32b795574f2a",
+      "passed": true,
+      "role": "recommendation",
+      "variant": false
+    },
+    "requirement": {
+      "actual": {
+        "action": "ask_user",
+        "cap": 80.0,
+        "city": "上海",
+        "members": {
+          "乙": {
+            "安静": 1
+          },
+          "甲": {
+            "本帮菜": 1
+          }
+        },
+        "missing": [
+          "origin"
+        ]
+      },
+      "expected": {
+        "action": "ask_user",
+        "cap": 80,
+        "city": "上海",
+        "members": {
+          "乙": {
+            "安静": 1
+          },
+          "甲": {
+            "本帮菜": 1
+          }
+        },
+        "missing": [
+          "origin"
+        ]
+      },
+      "input_key": "80",
+      "input_sha256": "ce4b1508c3a63257feae29fad93eb81b90891a0b402bc1c1b41650c9933d74a3",
+      "passed": true,
+      "role": "requirement",
+      "variant": true
+    },
+    "restaurant": {
+      "actual": {
+        "filtered": [
+          "s130"
+        ],
+        "reviews": {
+          "s100": [
+            4,
+            5
+          ],
+          "s80": [
+            2,
+            3
+          ]
+        }
+      },
+      "expected": {
+        "filtered": [
+          "s130"
+        ],
+        "reviews": {
+          "s100": [
+            4,
+            5
+          ],
+          "s80": [
+            2,
+            3
+          ]
+        }
+      },
+      "input_key": "120",
+      "input_sha256": "32c484aa2f1f65d6e3ce2a9a579be219cade2a16e09298054c8f2b02a97cd291",
+      "passed": true,
+      "role": "restaurant",
+      "variant": false
+    },
+    "verification": {
+      "actual": {
+        "conflicts": [
+          [
+            "s80",
+            "s100",
+            "restaurant"
+          ]
+        ],
+        "verdict": "FAIL"
+      },
+      "expected": {
+        "conflicts": [
+          [
+            "s80",
+            "s100",
+            "restaurant"
+          ]
+        ],
+        "verdict": "FAIL"
+      },
+      "input_key": "120",
+      "input_sha256": "c72d4ac4dfe70ca4987a29ece78535da1411105dac365eed0c9c47a15f8475a9",
+      "passed": true,
+      "role": "verification",
+      "variant": true
+    }
+  },
+  "offline_trace": {
+    "checks": {
+      "delivered": true,
+      "intervention": true,
+      "order": true,
+      "ownership": true,
+      "rejected": true,
+      "repaired": true,
+      "role_order": true,
+      "same_request": true,
+      "same_search": true,
+      "verified": true
+    },
+    "intervention": {
+      "foreign_owner": "s100",
+      "foreign_review": 4,
+      "original_review": 2,
+      "shop": "s80"
+    },
+    "same_json_as_day13": true,
+    "stop": "complete"
+  }
+}

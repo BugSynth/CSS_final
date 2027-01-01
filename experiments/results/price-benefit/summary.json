@@ -1,0 +1,515 @@
+{
+  "10": {
+    "all": {
+      "changed": 7,
+      "changed_means": {
+        "base_composite": 89.085729,
+        "base_cost": 80.285714,
+        "base_p": 86.030991,
+        "base_q": 93.667836,
+        "group_saved": 58.571429,
+        "loss": 1.088048,
+        "new_composite": 87.997681,
+        "new_cost": 56.428571,
+        "new_p": 85.794378,
+        "new_q": 91.302637,
+        "saved": 23.857143
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.4285714285714306,
+      "ranked": 128,
+      "records": 149,
+      "scored": 103,
+      "scored_means": {
+        "base_composite": 82.670153,
+        "base_cost": 57.815534,
+        "base_p": 80.790656,
+        "base_q": 85.4894,
+        "group_saved": 3.980583,
+        "loss": 0.073945,
+        "new_composite": 82.596208,
+        "new_cost": 56.194175,
+        "new_p": 80.774575,
+        "new_q": 85.328658,
+        "saved": 1.621359
+      },
+      "status": {
+        "ask": 10,
+        "compared": 44,
+        "no_cheaper_peer": 11,
+        "no_score": 25,
+        "partial": 2,
+        "pending": 11,
+        "price_unresolved": 1,
+        "value_already_requested": 45
+      }
+    },
+    "history": {
+      "changed": 1,
+      "changed_means": {
+        "base_composite": 86.141577,
+        "base_cost": 117.0,
+        "base_p": 78.571429,
+        "base_q": 97.4968,
+        "group_saved": 76.0,
+        "loss": 1.248217,
+        "new_composite": 84.89336,
+        "new_cost": 79.0,
+        "new_p": 75.0,
+        "new_q": 99.7334,
+        "saved": 38.0
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.2482171428571434,
+      "ranked": 60,
+      "records": 80,
+      "scored": 40,
+      "scored_means": {
+        "base_composite": 83.581936,
+        "base_cost": 57.5,
+        "base_p": 81.195982,
+        "base_q": 87.160867,
+        "group_saved": 1.9,
+        "loss": 0.031205,
+        "new_composite": 83.550731,
+        "new_cost": 56.55,
+        "new_p": 81.106696,
+        "new_q": 87.216783,
+        "saved": 0.95
+      },
+      "status": {
+        "ask": 10,
+        "compared": 23,
+        "no_cheaper_peer": 7,
+        "no_score": 20,
+        "pending": 10,
+        "value_already_requested": 10
+      }
+    },
+    "validation": {
+      "changed": 5,
+      "changed_means": {
+        "base_composite": 88.257301,
+        "base_cost": 79.0,
+        "base_p": 84.729102,
+        "base_q": 93.5496,
+        "group_saved": 49.2,
+        "loss": 1.053293,
+        "new_composite": 87.204008,
+        "new_cost": 57.6,
+        "new_p": 85.112129,
+        "new_q": 90.341827,
+        "saved": 21.4
+      },
+      "max_drop": 3.5714285714285694,
+      "max_loss": 1.4285714285714306,
+      "ranked": 60,
+      "records": 60,
+      "scored": 55,
+      "scored_means": {
+        "base_composite": 82.058797,
+        "base_cost": 57.763636,
+        "base_p": 80.265343,
+        "base_q": 84.748979,
+        "group_saved": 4.472727,
+        "loss": 0.095754,
+        "new_composite": 81.963043,
+        "new_cost": 55.818182,
+        "new_p": 80.300164,
+        "new_q": 84.457363,
+        "saved": 1.945455
+      },
+      "status": {
+        "compared": 19,
+        "no_cheaper_peer": 1,
+        "no_score": 5,
+        "partial": 1,
+        "price_unresolved": 1,
+        "value_already_requested": 33
+      }
+    },
+    "web": {
+      "changed": 1,
+      "changed_means": {
+        "base_composite": 96.17202,
+        "base_cost": 50.0,
+        "base_p": 100.0,
+        "base_q": 90.43005,
+        "group_saved": 88.0,
+        "loss": 1.10165,
+        "new_composite": 95.07037,
+        "new_cost": 28.0,
+        "new_p": 100.0,
+        "new_q": 87.675925,
+        "saved": 22.0
+      },
+      "max_drop": 0,
+      "max_loss": 1.1016500000000065,
+      "ranked": 8,
+      "records": 9,
+      "scored": 8,
+      "scored_means": {
+        "base_composite": 82.314312,
+        "base_cost": 59.75,
+        "base_p": 82.375547,
+        "base_q": 82.222459,
+        "group_saved": 11.0,
+        "loss": 0.137706,
+        "new_composite": 82.176606,
+        "new_cost": 57.0,
+        "new_p": 82.375547,
+        "new_q": 81.878194,
+        "saved": 2.75
+      },
+      "status": {
+        "compared": 2,
+        "no_cheaper_peer": 3,
+        "partial": 1,
+        "pending": 1,
+        "value_already_requested": 2
+      }
+    }
+  },
+  "15": {
+    "all": {
+      "changed": 8,
+      "changed_means": {
+        "base_composite": 88.812078,
+        "base_cost": 81.375,
+        "base_p": 85.433367,
+        "base_q": 93.880144,
+        "group_saved": 54.5,
+        "loss": 1.147716,
+        "new_composite": 87.664362,
+        "new_cost": 58.875,
+        "new_p": 84.891509,
+        "new_q": 91.823641,
+        "saved": 22.5
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.5653961904761786,
+      "ranked": 128,
+      "records": 149,
+      "scored": 103,
+      "scored_means": {
+        "base_composite": 82.670153,
+        "base_cost": 57.815534,
+        "base_p": 80.790656,
+        "base_q": 85.4894,
+        "group_saved": 4.23301,
+        "loss": 0.089143,
+        "new_composite": 82.58101,
+        "new_cost": 56.067961,
+        "new_p": 80.748569,
+        "new_q": 85.329672,
+        "saved": 1.747573
+      },
+      "status": {
+        "ask": 10,
+        "compared": 44,
+        "no_cheaper_peer": 11,
+        "no_score": 25,
+        "partial": 2,
+        "pending": 11,
+        "price_unresolved": 1,
+        "value_already_requested": 45
+      }
+    },
+    "history": {
+      "changed": 2,
+      "changed_means": {
+        "base_composite": 86.519049,
+        "base_cost": 103.0,
+        "base_p": 79.910714,
+        "base_q": 96.43155,
+        "group_saved": 51.0,
+        "loss": 1.406807,
+        "new_composite": 85.112242,
+        "new_cost": 77.5,
+        "new_p": 76.785714,
+        "new_q": 97.602033,
+        "saved": 25.5
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.5653961904761786,
+      "ranked": 60,
+      "records": 80,
+      "scored": 40,
+      "scored_means": {
+        "base_composite": 83.581936,
+        "base_cost": 57.5,
+        "base_p": 81.195982,
+        "base_q": 87.160867,
+        "group_saved": 2.55,
+        "loss": 0.07034,
+        "new_composite": 83.511596,
+        "new_cost": 56.225,
+        "new_p": 81.039732,
+        "new_q": 87.219392,
+        "saved": 1.275
+      },
+      "status": {
+        "ask": 10,
+        "compared": 23,
+        "no_cheaper_peer": 7,
+        "no_score": 20,
+        "pending": 10,
+        "value_already_requested": 10
+      }
+    },
+    "validation": {
+      "changed": 5,
+      "changed_means": {
+        "base_composite": 88.257301,
+        "base_cost": 79.0,
+        "base_p": 84.729102,
+        "base_q": 93.5496,
+        "group_saved": 49.2,
+        "loss": 1.053293,
+        "new_composite": 87.204008,
+        "new_cost": 57.6,
+        "new_p": 85.112129,
+        "new_q": 90.341827,
+        "saved": 21.4
+      },
+      "max_drop": 3.5714285714285694,
+      "max_loss": 1.4285714285714306,
+      "ranked": 60,
+      "records": 60,
+      "scored": 55,
+      "scored_means": {
+        "base_composite": 82.058797,
+        "base_cost": 57.763636,
+        "base_p": 80.265343,
+        "base_q": 84.748979,
+        "group_saved": 4.472727,
+        "loss": 0.095754,
+        "new_composite": 81.963043,
+        "new_cost": 55.818182,
+        "new_p": 80.300164,
+        "new_q": 84.457363,
+        "saved": 1.945455
+      },
+      "status": {
+        "compared": 19,
+        "no_cheaper_peer": 1,
+        "no_score": 5,
+        "partial": 1,
+        "price_unresolved": 1,
+        "value_already_requested": 33
+      }
+    },
+    "web": {
+      "changed": 1,
+      "changed_means": {
+        "base_composite": 96.17202,
+        "base_cost": 50.0,
+        "base_p": 100.0,
+        "base_q": 90.43005,
+        "group_saved": 88.0,
+        "loss": 1.10165,
+        "new_composite": 95.07037,
+        "new_cost": 28.0,
+        "new_p": 100.0,
+        "new_q": 87.675925,
+        "saved": 22.0
+      },
+      "max_drop": 0,
+      "max_loss": 1.1016500000000065,
+      "ranked": 8,
+      "records": 9,
+      "scored": 8,
+      "scored_means": {
+        "base_composite": 82.314312,
+        "base_cost": 59.75,
+        "base_p": 82.375547,
+        "base_q": 82.222459,
+        "group_saved": 11.0,
+        "loss": 0.137706,
+        "new_composite": 82.176606,
+        "new_cost": 57.0,
+        "new_p": 82.375547,
+        "new_q": 81.878194,
+        "saved": 2.75
+      },
+      "status": {
+        "compared": 2,
+        "no_cheaper_peer": 3,
+        "partial": 1,
+        "pending": 1,
+        "value_already_requested": 2
+      }
+    }
+  },
+  "5": {
+    "all": {
+      "changed": 5,
+      "changed_means": {
+        "base_composite": 89.990603,
+        "base_cost": 85.8,
+        "base_p": 86.605247,
+        "base_q": 95.068637,
+        "group_saved": 70.8,
+        "loss": 0.98658,
+        "new_composite": 89.004023,
+        "new_cost": 57.2,
+        "new_p": 86.142043,
+        "new_q": 93.296992,
+        "saved": 28.6
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.4285714285714306,
+      "ranked": 128,
+      "records": 149,
+      "scored": 103,
+      "scored_means": {
+        "base_composite": 82.670153,
+        "base_cost": 57.815534,
+        "base_p": 80.790656,
+        "base_q": 85.4894,
+        "group_saved": 3.436893,
+        "loss": 0.047892,
+        "new_composite": 82.622261,
+        "new_cost": 56.427184,
+        "new_p": 80.76817,
+        "new_q": 85.403398,
+        "saved": 1.38835
+      },
+      "status": {
+        "ask": 10,
+        "compared": 44,
+        "no_cheaper_peer": 11,
+        "no_score": 25,
+        "partial": 2,
+        "pending": 11,
+        "price_unresolved": 1,
+        "value_already_requested": 45
+      }
+    },
+    "history": {
+      "changed": 1,
+      "changed_means": {
+        "base_composite": 86.141577,
+        "base_cost": 117.0,
+        "base_p": 78.571429,
+        "base_q": 97.4968,
+        "group_saved": 76.0,
+        "loss": 1.248217,
+        "new_composite": 84.89336,
+        "new_cost": 79.0,
+        "new_p": 75.0,
+        "new_q": 99.7334,
+        "saved": 38.0
+      },
+      "max_drop": 4.761904761904773,
+      "max_loss": 1.2482171428571434,
+      "ranked": 60,
+      "records": 80,
+      "scored": 40,
+      "scored_means": {
+        "base_composite": 83.581936,
+        "base_cost": 57.5,
+        "base_p": 81.195982,
+        "base_q": 87.160867,
+        "group_saved": 1.9,
+        "loss": 0.031205,
+        "new_composite": 83.550731,
+        "new_cost": 56.55,
+        "new_p": 81.106696,
+        "new_q": 87.216783,
+        "saved": 0.95
+      },
+      "status": {
+        "ask": 10,
+        "compared": 23,
+        "no_cheaper_peer": 7,
+        "no_score": 20,
+        "pending": 10,
+        "value_already_requested": 10
+      }
+    },
+    "validation": {
+      "changed": 3,
+      "changed_means": {
+        "base_composite": 89.213139,
+        "base_cost": 87.333333,
+        "base_p": 84.818268,
+        "base_q": 95.805444,
+        "group_saved": 63.333333,
+        "loss": 0.861011,
+        "new_composite": 88.352128,
+        "new_cost": 59.666667,
+        "new_p": 85.236739,
+        "new_q": 93.025211,
+        "saved": 27.666667
+      },
+      "max_drop": 3.5714285714285694,
+      "max_loss": 1.4285714285714306,
+      "ranked": 60,
+      "records": 60,
+      "scored": 55,
+      "scored_means": {
+        "base_composite": 82.058797,
+        "base_cost": 57.763636,
+        "base_p": 80.265343,
+        "base_q": 84.748979,
+        "group_saved": 3.454545,
+        "loss": 0.046964,
+        "new_composite": 82.011833,
+        "new_cost": 56.254545,
+        "new_p": 80.288169,
+        "new_q": 84.59733,
+        "saved": 1.509091
+      },
+      "status": {
+        "compared": 19,
+        "no_cheaper_peer": 1,
+        "no_score": 5,
+        "partial": 1,
+        "price_unresolved": 1,
+        "value_already_requested": 33
+      }
+    },
+    "web": {
+      "changed": 1,
+      "changed_means": {
+        "base_composite": 96.17202,
+        "base_cost": 50.0,
+        "base_p": 100.0,
+        "base_q": 90.43005,
+        "group_saved": 88.0,
+        "loss": 1.10165,
+        "new_composite": 95.07037,
+        "new_cost": 28.0,
+        "new_p": 100.0,
+        "new_q": 87.675925,
+        "saved": 22.0
+      },
+      "max_drop": 0,
+      "max_loss": 1.1016500000000065,
+      "ranked": 8,
+      "records": 9,
+      "scored": 8,
+      "scored_means": {
+        "base_composite": 82.314312,
+        "base_cost": 59.75,
+        "base_p": 82.375547,
+        "base_q": 82.222459,
+        "group_saved": 11.0,
+        "loss": 0.137706,
+        "new_composite": 82.176606,
+        "new_cost": 57.0,
+        "new_p": 82.375547,
+        "new_q": 81.878194,
+        "saved": 2.75
+      },
+      "status": {
+        "compared": 2,
+        "no_cheaper_peer": 3,
+        "partial": 1,
+        "pending": 1,
+        "value_already_requested": 2
+      }
+    }
+  }
+}

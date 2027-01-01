@@ -1,0 +1,20 @@
+{
+  "version": "price-benefit-1",
+  "base_commit": "41200fe",
+  "base_mode": "guarded",
+  "snapshot_sha256": "ad3de41d6f2372846f98e0759fe60b282973ab0bb2b00997bc82a3cf58cd7b3e",
+  "guarded_table_sha256": "d5ab2cea9e14e960cdaea6fc86d25bc694b01aa2e78a603aefd6aacbc5862472",
+  "prior": 4,
+  "main_rate": 10,
+  "rates": [5, 10, 15],
+  "max_composite_loss": 3,
+  "max_individual_loss": 5,
+  "groups": {"web": 9, "history": 80, "validation": 60},
+  "rules": [
+    "Compare only full verified peers of the same known cuisine at lower known cost.",
+    "Freeze calls for explicit value preferences, missing Q, partial support or unmet price target.",
+    "Never revise clarification, pending, hard eligibility or verification status.",
+    "Maximize rate * relative savings minus composite loss, only if strictly positive.",
+    "Break ties by smaller loss, then verified order. Keep the original scores."
+  ]
+}
