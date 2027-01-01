@@ -123,5 +123,11 @@ def test_bridge_rejects_bad_permissions_and_duplicate_calls(sample):
         assert http.post("/analyze_reviews").status_code == 409
         assert http.post("/search_restaurants").json() == {"sample_size": 1, "pending": 1}
         assert http.post("/search_restaurants").status_code == 409
-        assert set(http.post("/analyze_reviews").json()) == {"shops", "matches", "evidence", "uncertain_aspects"}
+        result = http.post("/analyze_reviews").json()
+        assert set(result) == {"shops", "matches", "evidence", "uncertain_aspects", "options"}
+        assert result["options"]
+        for item in result["options"]:
+            assert item["business_id"] == "s80"
+            assert all(":s80:" in ref for ref in item["refs"])
+            assert set(item) == {"action", "basis", "business_id", "refs"}
     assert turn.called == ["search_restaurants", "analyze_reviews"]

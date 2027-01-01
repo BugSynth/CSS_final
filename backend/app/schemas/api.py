@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from backend.app.schemas.contracts import (
-    AgentResult, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
+    AgentResult, Judgment, CandidateRestaurant, Contract, GroupRequest, Origin, RecommendationSet, RestaurantInsights, RunEvent,
     Role, SharedState, TaskContext, VerificationReport, validate_events,
 )
 
@@ -102,6 +102,7 @@ class AgentInput(Contract):
 
 
 class AgentOutput(AgentResult[GroupRequest | RestaurantInsights | RecommendationSet | VerificationReport]):
+    judgment: Judgment | None = None
     snapshot_id: Literal["synthetic-cn-v1", "dianping-cn-v1"] = "synthetic-cn-v1"
 
 

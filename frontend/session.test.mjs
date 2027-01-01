@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendEvents, dishSummary, exclusionExamples, firstBucket, verified, usageText } from "./src/session.ts";
+import { judgmentText, appendEvents, dishSummary, exclusionExamples, firstBucket, verified, usageText } from "./src/session.ts";
 import { httpClient } from "./src/client.ts";
 
 const prior = {event_id:"e1",seq:1,run_id:"r",request_version:2};
@@ -252,4 +252,9 @@ test("找不到数据库和无候选分开说明，不泄露系统错误详情",
   assert.match(runFailure({...view,stop_reason:"repair_limit"}),/撤回草稿/);
   view.events[0].trigger="private diagnostic";
   assert.doesNotMatch(runFailure(view),/private/);
+});
+
+test("模型质疑保留门店和责任角色",()=>{
+  assert.equal(judgmentText({action:"challenge",basis:"review.business_id",business_id:"s80",repair_role:"restaurant"}),
+    "质疑 · 门店 s80 · review.business_id · 交检索修复");
 });

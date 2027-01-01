@@ -1408,6 +1408,66 @@
         ],
         "title": "Issue"
       },
+      "Judgment": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "focus",
+              "expand",
+              "challenge",
+              "invalid"
+            ],
+            "title": "Action"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "business_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Id"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Refs"
+          },
+          "repair_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "requirement",
+                  "restaurant",
+                  "recommendation",
+                  "verification"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "basis"
+        ],
+        "title": "Judgment"
+      },
       "LocalSession": {
         "properties": {
           "strategy": {
@@ -1682,6 +1742,16 @@
             },
             "type": "array",
             "title": "Next Actions"
+          },
+          "judgment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Judgment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "snapshot_id": {
             "type": "string",
@@ -2038,6 +2108,16 @@
             "type": "string",
             "minLength": 1,
             "title": "Snapshot Id"
+          },
+          "judgment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Judgment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "event_id": {
             "type": "string",

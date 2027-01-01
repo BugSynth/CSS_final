@@ -249,7 +249,16 @@ class AgentResult(Contract, Generic[T]):
         return self
 
 
+class Judgment(Contract):
+    action: Literal["focus", "expand", "challenge", "invalid"]
+    basis: str
+    business_id: str | None = None
+    refs: list[str] = Field(default_factory=list)
+    repair_role: Role | None = None
+
+
 class RunEvent(TaskContext):
+    judgment: Judgment | None = None
     event_id: str = Field(min_length=1)
     seq: int = Field(ge=1)
     sender: str

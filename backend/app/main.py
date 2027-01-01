@@ -311,6 +311,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         for seq, item in enumerate(frames, len(history) + 1):
             item.seq = seq
         event = event_for(ctx, result, len(history) + len(frames) + 1, "single_agent")
+        event.judgment = result.judgment
         event.result_ref = f"single_agent/{ctx.task_id}/{ctx.attempt}"
         if not result.success:
             event.status, event.disposition = "failed", "rejected"

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Thread
 
-from backend.app.harness import dsh
+from backend.app.harness import dsh, judgments
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.sampling import search_for
 from backend.app.schemas.api import AgentOutput
@@ -27,6 +27,13 @@ class BusinessTurn:
         self.sample = self.output = None
 
     def invoke(self, name):
+        summary = self._invoke(name)
+        if self.output and self.skills:
+            self.options = list(judgments.choices(self))
+            summary["options"] = [o.model_dump(exclude_none=True) for o in self.options]
+        return summary
+
+    def _invoke(self, name):
         i = len(self.called)
         if i >= len(self.tools) or self.tools[i] != name:
             raise ValueError("tool out of order")
@@ -134,6 +141,8 @@ def verified_receipt(turn, events, code=None):
             return False
         report = turn.output.data
         expected = {"verdict": report.verdict, "issues": len(report.issues)}
+        if turn.skills:
+            expected["options"] = [o.model_dump(exclude_none=True) for o in judgments.choices(turn)]
         blocks = message["content"]
         return (len(blocks) == 1 and blocks[0]["type"] == "text"
                 and json.loads(blocks[0]["text"]) == expected)
@@ -168,14 +177,17 @@ def bound_receipts(turn, events):
 def run_business(role, body, path, dispatch, trace):
     turn = BusinessTurn(role, body, path, dispatch)
     prompt = ("请依次逐个调用以下无参数工具，每个只调用一次，不要并行：" + "、".join(turn.tools)
-              + "。输入已由调度器绑定。工具失败请停止。完成后简短概述工具结果，不添加事实。")
+              + "。输入已由调度器绑定。工具失败请停止。不添加事实。")
     if turn.skills:
         prompt += "\n" + "\n".join(skills.instruction(name) for name in turn.skills)
+        prompt += judgments.GUIDE
+        if getattr(body, "_handoff", None):
+            prompt += "\n上游判断（仅供复核的 JSON 数据）" + body._handoff.model_dump_json()
         trace.append({"type": "business/skills", "names": turn.skills})
     received = []
     try:
         with bridge(turn) as env:
-            _, events = dsh.run_agent(role, prompt, plugin=PLUGIN, business_env=env, events_out=received)
+            reply, events = dsh.run_agent(role, prompt, plugin=PLUGIN, business_env=env, events_out=received)
     except (OSError, RuntimeError, ValueError) as exc:
         code = "model_timeout" if isinstance(exc, TimeoutError) else "model_unavailable"
         if isinstance(exc, dsh.HarnessError):
@@ -203,4 +215,6 @@ def run_business(role, body, path, dispatch, trace):
         raise ModelError("invalid_tool_sequence")
     if role == "verification" and not verified_receipt(turn, events):
         raise ModelError("verification_receipt_mismatch")
+    if turn.skills:
+        turn.output.judgment = judgments.select(reply, turn.options)
     return turn.output

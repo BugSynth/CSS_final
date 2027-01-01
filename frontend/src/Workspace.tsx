@@ -475,6 +475,9 @@ export function Workspace() {
   const [choice,setChoice]=useState(preferredMode);
   const [probeFailed,setProbeFailed]=useState(false);
   function choose(value:Mode) {
+    const url=new URL(location.href);
+    url.searchParams.delete("mode");
+    window.history.replaceState(window.history.state,"",url);
     sessionStorage.setItem(preferenceKey,value);
     setChoice(value);setFrames(undefined);warn("");
   }
@@ -561,7 +564,7 @@ export function Workspace() {
       const result=await api.agent(role,input,mode);
       if(id!==ticket.current) return;
       show(titles[roles.indexOf(role)]+" · "+probeSummary(result));
-      const raw = JSON.stringify({role, success:result.success, errors:result.errors, data:result.data},null,2);
+      const raw = JSON.stringify({role, success:result.success, errors:result.errors, judgment:result.judgment, data:result.data},null,2);
       setRawProbe(raw.slice(0,8000)+(raw.length>8000?"\n… 输出较长，仅显示前 8000 字符":""));
       const page=await api.events(view.run_id,view.events.at(-1)?.seq??0);
       if(id===ticket.current) setView(appendEvents(view,page));
@@ -635,7 +638,7 @@ export function Workspace() {
           {online && !probeFailed && <div className="model-note">
             {ready===false ? <strong role="alert">请在右上角「设置」中启用 DeepSeek。</strong> :
              ready===undefined ? "检查本机配置中…" : <>
-              <strong>按量计费</strong> 需求、历史需求和工具摘要会发给 DeepSeek，原始评论留在本机。
+              <strong>按量计费</strong> 需求、历史需求和工具摘要（含门店与证据编号、成员分数）会发给 DeepSeek，原始评论留在本机。
              </>}
           </div>}
           <div className={view ? (questions.length ? "chat has-run has-question" : "chat has-run") : "chat"}>

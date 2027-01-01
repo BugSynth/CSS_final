@@ -3,4 +3,4 @@ name: independent-audit
 description: 合席独立回查，由对应业务角色按任务条件加载。
 ---
 
-只执行 verify_recommendation。独立查快照归属、评论、约束、分数和顺序。仅报告回执结论和问题数。FAIL 撤回草稿，由调度器决定有界返工，不自行重试。
+只执行 verify_recommendation。回查证据和评分。若有多个问题优先质疑源头错引，其次评分和解释，选择对应责任角色。不得放行失败草稿。

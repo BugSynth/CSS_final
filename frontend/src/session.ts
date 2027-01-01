@@ -24,7 +24,17 @@ export type Decision = {
 export const buckets = ["ranking", "pending"] as const;
 export type Bucket = typeof buckets[number];
 export type Recommendation = Record<Bucket | "rejected", Decision[]>;
+export type Judgment = {
+  action:"focus"|"challenge"|"expand"|"invalid"; basis:string; refs:string[];
+  business_id?:string|null; repair_role?:string|null;
+};
+export function judgmentText(j:Judgment){
+  const label={focus:"关注",challenge:"质疑",expand:"申请同店补证",invalid:"判断未采纳"}[j.action];
+  const target=j.repair_role==="restaurant"?"交检索修复":j.repair_role==="recommendation"?"交推荐修复":null;
+  return [label, j.business_id && "门店 "+j.business_id, j.basis, target].filter(Boolean).join(" · ");
+}
 export type RunEvent = {
+  judgment?: Judgment|null;
   session_id?: string; evidence_refs?: string[]; event_id: string; run_id: string; request_version: number; seq: number;
   action: string; sender: string; recipient: string; trigger: string;
   status: string; disposition: string; task_id: string; attempt: number; result_ref: string | null;
@@ -260,6 +270,7 @@ export function skillText(names:string[]) {
 }
 
 type Probe = {
+  judgment?: Judgment|null;
   agent_name: string; success:boolean; summary_interrupted?:boolean; usage?: RunUsage["attempts"][number];
   data?: Partial<Session["request"] & NonNullable<Session["insights"]> & Recommendation & ReviewReport> | null;
 };
@@ -281,6 +292,7 @@ export function probeSummary(result:Probe) {
     lines.push("核验 "+data.verdict+"，发现 "+data.issues?.length+" 个问题。");
     for(const issue of data.issues?.slice(0,3)??[]) lines.push(issue.field+" · "+issue.action);
   }
+  if(result.judgment) lines.push(judgmentText(result.judgment));
   if(result.summary_interrupted) lines.push("模型摘要中断，已核对工具回执。");
   if(usage?.skills?.length) lines.push("已加载技能 · "+skillText(usage.skills));
   if(usage) lines.push(usage.elapsed_ms+" ms · "+usageText(usage));

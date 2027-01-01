@@ -48,3 +48,6 @@
 @media (min-width:851px) {
   .local .model-note + .chat.has-question {max-height:clamp(132px,100vh - 652px,370px)}
 }
+
+.crew-decision {border-left: 2px solid currentColor; padding-left: 10px; margin: 8px 0; overflow-wrap: anywhere;}
+.crew-decision small {display:block;}
