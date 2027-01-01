@@ -210,15 +210,24 @@ export function diningChoices(view:Session) {
     .sort((a,b)=>b.row.composite_score!-a.row.composite_score!)[0];
   const saving=price==null ? undefined : pool.filter(x=>x.retained && x.cost<=price-10 && x.q>=quality-20)
     .sort((a,b)=>a.cost-b.cost)[0];
-  for (const item of new Set([better,saving])) {
+  // A disagreement on an explicitly requested aspect is useful context.
+  // Keep the verified order and expose a peer with no such split in its sample.
+  const consistent=hasDissent && matchTier(first)==="full" ? pool.find(x=>{
+    if (!x.retained || matchTier(x.row)!=="full" || x.q<quality-20) return false;
+    const facts=matchFacts(view,x.row);
+    return facts.length>0 && facts.every(f=>f.state==="PASS" && !f.divided);
+  }) : undefined;
+  for (const item of new Set([better,saving,consistent])) {
     if (!item) continue;
     const {row,shop,q,cost}=item;
     const diff=Number((q-quality).toFixed(2));
     const notes=[diff===0?"质量分相同":"质量分"+(diff>0?"高 ":"低 ")+Math.abs(diff)];
     if (price!=null && price!==cost) notes.push(count+" 人约"+(price>cost?"省":"多花")+" ¥"+
       Number((Math.abs(price-cost)*count).toFixed(2)));
-    choices.push({row,shop,title:item===saving ? (item===better?"高分又省钱":"同菜系更省钱") : "综合分更高",
-      note:notes.join(" · ")});
+    const title=item===saving ? (item===better?"高分又省钱":"同菜系更省钱") :
+      item===better ? "综合分更高" : "偏好评价分歧较少";
+    if (item===consistent) notes.push("所需偏好的抽样评价未见分歧");
+    choices.push({row,shop,title,note:notes.join(" · ")});
   }
   return choices;
 }
@@ -252,6 +261,8 @@ export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:S
   } else if (a.group_score===b.group_score && matchTier(a)==="full" && matchTier(b)==="full") {
     if (target!=null && x!=null && y!=null && x<y && y>target && a.quality_score!=null) {
       reason="两家都满足偏好，首选更符合期望人均 ¥"+target+"。";
+    } else if (a.quality_score!=null && a.quality_score===b.quality_score && diff!=null && diff<0) {
+      reason="两家偏好分、质量分相同，优先选人均更低的一家。";
     } else if (a.quality_score!=null && b.quality_score!=null && num(a.quality_score)>num(b.quality_score)) {
       reason="两家都满足偏好，首选质量分更高（"+num(a.quality_score)+" 对 "+num(b.quality_score)+"）。";
     }

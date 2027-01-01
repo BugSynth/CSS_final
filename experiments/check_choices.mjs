@@ -32,6 +32,15 @@ for (let i=0; i<149; i++) {
     assert.ok(rows.includes(row) && matchTier(row)!=="tradeoff");
     assert.ok(!matchFacts(view,row).some(f=>f.state==="FAIL"));
     assert.ok(!view.request.max_avg_cost_cny || shop.avg_cost_cny<=view.request.max_avg_cost_cny);
+    if (title.includes("分歧")) {
+      assert.equal(matchTier(top),"full");
+      assert.ok(matchFacts(view,top).some(f=>f.state==="PASS" && f.divided));
+      assert.equal(shop.cuisine,choices[0].shop.cuisine);
+      assert.equal(matchTier(row),"full");
+      assert.ok(row.quality_score>=top.quality_score-20);
+      const facts=matchFacts(view,row);
+      assert.ok(facts.length && facts.every(f=>f.state==="PASS" && !f.divided));
+    }
     if (title.includes("省钱")) {
       assert.ok(choices[0].shop.avg_cost_cny-shop.avg_cost_cny>=10);
       assert.ok(row.group_score>=top.group_score && row.quality_score>=top.quality_score-20);

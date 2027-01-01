@@ -3,7 +3,7 @@ import hashlib
 from collections import defaultdict
 from pathlib import Path
 
-from backend.app.orchestration.criteria import QUALITY, direct_reviews, scoring_version
+from backend.app.orchestration.criteria import QUALITY, direct_reviews, meal_first, scoring_version
 from backend.app.schemas.api import AnalysisReuse
 
 
@@ -26,7 +26,7 @@ def dependency_key(req):
     # Weight magnitudes do not affect sampling or evidence. Crossing zero does.
     members = [(m.member_id, [(p, w > 0) for p, w in m.preferences.items()],
                 m.restrictions, m.dislikes) for m in req.members]
-    return req.city, req.origin, req.max_distance_m, req.required_cuisines, members
+    return req.city, req.origin, req.max_distance_m, req.required_cuisines, members, meal_first(req)
 
 
 def plan_reuse(previous, view):

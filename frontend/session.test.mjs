@@ -208,6 +208,8 @@ test("首选对比限定为同榜已知的两家，预算和质量区分解释",
   assert.match(compareTop(view,rows,a,b),/符合期望人均.*少花 ¥20/);
   view.request.target_avg_cost_cny=null;
   assert.match(compareTop(view,rows,a,b),/质量分更高/);
+  rows[1].quality_score=rows[0].quality_score;
+  assert.match(compareTop(view,rows,a,b),/质量分相同.*少花 ¥20/);
   assert.equal(compareTop(view,rows,b,a),"");
   assert.equal(compareTop(view,rows.slice(0,1),a,b),"");
 });
@@ -306,4 +308,25 @@ test("位置只读本轮，批量查询拒绝重复、错店、错快照和乱�
     result={...reply,...part};
     await assert.rejects(load(),/不一致/);
   }
+});
+
+test("同样满足明确诉求时提供评价分歧较少的备选，不能把未知当成无分歧",async()=>{
+  const {diningChoices}=await import("./src/session.ts");
+  const candidates=["a","b","c"].map((business_id,i)=>({business_id,cuisine:"火锅",avg_cost_cny:44+4*i}));
+  const ranking=candidates.map(({business_id:k},i)=>({
+    business_id:k,group_score:i===1?80:100,quality_score:85-i*6,composite_score:90-i*5,
+    evidence_refs:[k+":content:1"],scores:[{lower:i===1?80:100,upper:100}]
+  }));
+  const matches=ranking.map((r,i)=>({business_id:r.business_id,member_id:"甲",evidence_refs:r.evidence_refs,
+    preference:"性价比高",verdict:i===1?"UNKNOWN":"PASS"}));
+  const review_features=candidates.map(({business_id},i)=>({
+    business_id,aspect:"性价比",positive:i===1?1:4,negative:i===0?1:0,mixed:0,limited:0
+  }));
+  const view={...session,request:{members:[{member_id:"甲",preferences:{性价比高:1},dislikes:[]}]},
+    insights:{matches,candidates,review_features},recommendation:{ranking,pending:[],rejected:[]}};
+  const choices=diningChoices(view);
+  assert.deepEqual(choices.map(c=>c.row.business_id),["a","c"]);
+  assert.match(choices[1].note,/多花 ¥8.*未见分歧/);
+  review_features[2].mixed=1;
+  assert.equal(diningChoices(view).length,1);
 });

@@ -11,6 +11,8 @@ from backend.app.schemas.api import AgentInput
 from backend.app.orchestration.allergy import allergies, preference_request
 from backend.app.services.reviews import preference_weights
 from backend.app.orchestration.criteria import VERSION, directed_votes, scoring_version
+from backend.app.orchestration.criteria import meal_first, residual_weights, snack_category
+from backend.app.orchestration.hybrid import quality_percentiles, residual_quality
 from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, direct_reviews, exclusive, matches_cuisine
 from backend.app.schemas.contracts import EvidenceRecord, Judgment, RestaurantInsights
 from backend.app.services.reviews import analyze_reviews
@@ -116,6 +118,9 @@ class SessionSearch:
     def first(self):
         with closing(self.connect()) as db:
             self.pool, self.pending, filtered, ordered = eligible_pool(db, self.request, self.snapshot, self.seed)
+            if direct_reviews() and not self.allergy and meal_first(self.request):
+                # Stable partition: preserve the seeded order inside both pools.
+                ordered.sort(key=lambda k: snack_category(self.pool[k].cuisine))
             first, self.focus, self.general, self.refresh = stratify(ordered, self.pool, self.wanted)
             if not self.wanted:
                 self.refresh = first
@@ -123,6 +128,45 @@ class SessionSearch:
             sample.pending_ids = sorted(self.pending)
             sample.filtered = filtered
             return sample
+
+    def extra_candidates(self, db, support):
+        """Reserve up to three quality and two value checks before an early stop."""
+        if (not direct_reviews() or self.allergy or len(self.wanted) != 1 or
+                self.conflict or self.opposed or len(support) >= SOFT_LIMIT):
+            return []
+        full = [k for k, state in support.items() if state == "full"]
+        rest = [k for k in self.focus if k not in support]
+        if len(full) < FULL_OPTIONS or not rest:
+            return []
+        weights = residual_weights((m.member_id, p) for m in self.request.members
+                                   for p, w in preference_weights(m).items() if w)
+        if not weights:
+            return []
+        values = quality_percentiles(db, self.request.city, set(full + rest))
+        quality = {k: residual_quality(row, weights) for k, row in values.items()}
+
+        def cost(k):
+            return self.pool[k].avg_cost_cny or float("inf")
+
+        # These bounds only choose which reviews to read. Final scoring and
+        # verification see the same raw fields as for the original sample.
+        best = min(full, key=lambda k: (-quality[k], cost(k), k))
+        peers = [k for k in rest if self.pool[k].avg_cost_cny and cost(k) <= cost(best)]
+        better = [k for k in peers if quality[k] > quality[best] or
+                  (quality[k] == quality[best] and cost(k) < cost(best))]
+        better.sort(key=lambda k: (-quality[k], cost(k), k))
+        extra = better[:3]
+        anchor = extra[0] if extra else best
+        # Use the same bounds as the cheaper alternative in diningChoices.
+        cheaper = [k for k in peers if k not in extra and cost(k) <= cost(anchor) - 10
+                   and quality[k] >= quality[anchor] - 20
+                   and self.pool[k].cuisine == self.pool[anchor].cuisine]
+        if cheaper and self.pool[anchor].avg_cost_cny:
+            extra.append(min(cheaper, key=lambda k: (-quality[k], cost(k), k)))
+            lowest = min(cheaper, key=lambda k: (cost(k), -quality[k], k))
+            if lowest not in extra:
+                extra.append(lowest)
+        return extra[:SOFT_LIMIT-len(support)]
 
     def finish(self, sample):
         # Fixed cycles still recheck the ordered eligible pool before using a full hit.
@@ -197,6 +241,9 @@ class SessionSearch:
                     step = min(20, gap) if gap > 0 else 20
                     accept(self.sample(db, keys[offset:offset+step], 50), db)
                     offset += step
+            challengers = self.extra_candidates(db, support)
+            if challengers:
+                accept(self.sample(db, challengers, 50), db)
             if self.expand_shop in selected:
                 # Replace one shop with a larger deterministic prefix before recomputing quality.
                 key = self.expand_shop

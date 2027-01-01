@@ -126,7 +126,7 @@ function ScorePanel({row,detail=false}:{row:Decision;detail?:boolean}) {
     <h3>评分依据</h3>{strip}
     {scores.fallback?<p>口味、服务和环境均已纳入偏好。质量分不再单算，综合分沿用偏好分，同分沿用原排序。</p>:<>
       <p>{scores.primary==null?"未设置个人偏好，仅展示质量分。":
-        "综合分 = 偏好分 × 60% + 质量分 × 40%。按未舍入数值计算，优先满足偏好，同等条件下才比较综合分。"}</p>
+        "综合分 = 偏好分 × 60% + 质量分 × 40%。按未舍入数值计算，优先满足偏好，同等条件下才比较综合分。正式推荐综合分再相同时优先人均较低的店。"}</p>
       <strong>质量分 · 同城百分位</strong>
       {scores.fields.map(f=><div key={f.name} className="quality-line"><span>{f.name}</span>
         <span>权重 {score(f.weight*100)}%</span><b>{f.value==null?"缺数据":score(f.value)}</b></div>)}
@@ -372,12 +372,15 @@ const Results = memo(function Results({view,originDraft}: {view:Session;originDr
     </div>}
     {choices.length>0 && <section className="choice-guide" aria-label="选店对比">
       {choices.length>1 && <div className="choice-grid">{choices.map(({row,shop,title,note})=>{
-        const unknown=matchFacts(view,row).filter(f=>f.state==="UNKNOWN").map(f=>f.who+" · "+f.label);
+        const facts=matchFacts(view,row);
+        const unknown=facts.filter(f=>f.state==="UNKNOWN").map(f=>f.who+" · "+f.label);
+        const divided=facts.filter(f=>f.divided).map(f=>f.label);
         return <button type="button" key={row.business_id} onClick={()=>select(row)}>
           <b>{title}</b><strong>{shop.name}</strong>
           <span>{price(shop)} · {costNote(view,shop).split(" · ")[0]}</span>
           <span>{note}</span>
           {unknown.length>0 && <em>待确认 · {unknown.join("、")}</em>}
+          {divided.length>0 && <em>评价有分歧 · {divided.join("、")}</em>}
         </button>;
       })}</div>}
       {matchTier(choices[0].row)==="partial" && <p className="choice-warning">首选仍需确认

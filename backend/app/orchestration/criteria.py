@@ -52,6 +52,31 @@ def residual_weights(active):
     return {field: w for field, w in QUALITY_WEIGHTS.items() if field not in excluded}
 
 
+# Prefer a meal venue when the request actually specifies a meal. These
+# snapshot labels are a retrieval hint, never a claim about an individual menu.
+SNACK_CATEGORIES = frozenset({
+    "酒吧", "面包", "面包甜点", "面包糕点", "面包西点", "甜品饮品", "甜品饮料", "饮品",
+    "港台甜品", "西式甜点", "冰淇淋", "咖啡厅", "更多咖啡厅", "茶馆", "香啡缤",
+})
+MEAL = re.compile(r"正餐|聚餐|家宴|吃饭|早[餐饭]|午[餐饭]|晚[餐饭]|夜宵|中饭")
+SPECIAL = re.compile(r"酒吧|喝酒|鸡尾酒|面包|蛋糕|甜[点品]|饮[料品]|奶茶|冰淇淋|咖啡|茶馆|喝茶|下午茶")
+
+
+def meal_first(req):
+    if req.required_cuisines or cuisines(req):
+        return False
+    for turn in reversed(req.original_text.splitlines()):
+        if SPECIAL.search(turn):
+            return False
+        if MEAL.search(turn):
+            return True
+    return False
+
+
+def snack_category(cuisine):
+    return cuisine in SNACK_CATEGORIES or cuisine.endswith(("咖啡", "咖啡厅", "咖啡馆"))
+
+
 def score_note(failures, target, cost):
     note = f"。明确冲突 {failures} 项" if failures else ""
     if target:

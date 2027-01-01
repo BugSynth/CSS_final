@@ -319,3 +319,58 @@ def test_unique_same_city_origin_and_distance_units(client, snapshot):
                 "上海两人，以门店编号s80为起点，距离-2公里"]:
         data = client.post("/api/sessions", json={"mode":"local","message":msg}).json()
         assert data["status"] == "waiting" and not data["insights"]
+
+
+def test_tied_quality_prefers_affordable_verified_shop_and_rejects_reordering(client, snapshot):
+    # Lexicographic IDs previously put s100 ahead of s80.
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET cuisine='本帮菜', flavor=10, service=10, environment=10")
+    view = run(client, "上海两人，甲想吃本帮菜，人均最多120元。")
+    ranking = view["recommendation"]["ranking"]
+    assert [d["business_id"] for d in ranking] == ["s80", "s100"]
+    assert ranking[0]["quality_score"] == ranking[1]["quality_score"]
+    ranking.reverse()
+    assert probe(client, view, recommendation=view["recommendation"]) == "FAIL"
+
+
+def test_hidden_quality_and_savings_still_require_fresh_evidence(snapshot):
+    ids = sorted(map(str, range(32)), key=lambda k: (_digest(SNAPSHOT_ID, 0, k), k))
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("DELETE FROM business")
+        db.execute("DELETE FROM review")
+        db.executemany("""INSERT INTO business(business_id,city,name,cuisine,avg_cost_cny,flavor,service,environment)
+                           VALUES(?, '上海', ?, '川菜', ?, ?, ?, ?)""", [
+            (k, "店"+k, 65 if i==31 else 30 if i==30 else 60, i, i, i)
+            for i,k in enumerate(ids)])
+    req = GroupRequest(city="上海",original_text="三人聚餐",max_avg_cost_cny=60,
+                       members=[Member(member_id="甲", preferences={"川菜": 1})])
+    search = SessionSearch(req,SNAPSHOT_ID,snapshot)
+    before = search.first()
+    assert before.sampling_manifest.selected_ids == ids[:20]
+    after = search.finish(before)
+    selected = after.sampling_manifest.selected_ids
+    assert selected[:20] == ids[:20] and ids[30] in selected and ids[31] not in selected
+    assert len(selected) <= 25
+    assert any(m.business_id == ids[30] and m.verdict == "PASS" for m in after.matches)
+    assert any(e.business_id == ids[30] and e.field == "flavor" for e in after.evidence)
+
+
+def test_meal_first_is_a_retrieval_hint_only(snapshot):
+    from backend.app.orchestration.criteria import meal_first, snack_category
+    from backend.app.orchestration.reuse import dependency_key
+
+    req = GroupRequest(city="上海", original_text="三个人吃午饭", members=[Member(member_id="甲")])
+    cafe = req.model_copy(update={"original_text": "三个人吃午饭\n改成喝咖啡吃甜点"})
+    assert meal_first(req) and not meal_first(cafe)
+    assert dependency_key(req) != dependency_key(cafe)
+    assert snack_category("酒吧") and snack_category("面包西点") and not snack_category("茶餐厅")
+    ids = sorted(map(str,range(30)),key=lambda k: (_digest(SNAPSHOT_ID,0,k),k))
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("DELETE FROM business")
+        db.executemany("""INSERT INTO business(business_id,city,name,cuisine,avg_cost_cny)
+                           VALUES(?, '上海', ?, ?, 50)""", [
+            (k, "店"+k, "甜品饮料" if i<5 else "家常菜") for i,k in enumerate(ids)])
+    search = SessionSearch(req,SNAPSHOT_ID,snapshot)
+    assert search.first().sampling_manifest.selected_ids == ids[5:25]
+    assert search.general[-5:] == ids[:5]
+    assert SessionSearch(cafe,SNAPSHOT_ID,snapshot).first().sampling_manifest.selected_ids == ids[:20]

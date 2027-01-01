@@ -6,7 +6,7 @@ from math import fsum
 
 from backend.app.services.reviews import preference_weights
 from backend.app.schemas.contracts import ScoredDecision
-from backend.app.orchestration.criteria import directed_votes, residual_weights, scoring_version, score_note
+from backend.app.orchestration.criteria import directed_votes, direct_reviews, residual_weights, scoring_version, score_note
 from backend.app.orchestration.criteria import LEGACY, QUALITY, VERSION, dimensions, exclusive, matches_cuisine
 from backend.app.orchestration.followup import PRIORITY
 
@@ -16,9 +16,13 @@ def city_quality(path, snapshot, city, keys):
         db.execute("BEGIN")
         if db.execute("SELECT snapshot_id FROM metadata").fetchone() != (snapshot,):
             raise ValueError("Snapshot mismatch")
-        fields = {r[1] for r in db.execute("PRAGMA table_info(business)")}
-        columns = ",".join(k if k in fields else "NULL" for k in QUALITY)
-        rows = db.execute(f"SELECT business_id,{columns} FROM business WHERE city=?", (city,)).fetchall()
+        return quality_percentiles(db, city, keys)
+
+
+def quality_percentiles(db, city, keys):
+    fields = {r[1] for r in db.execute("PRAGMA table_info(business)")}
+    columns = ",".join(k if k in fields else "NULL" for k in QUALITY)
+    rows = db.execute(f"SELECT business_id,{columns} FROM business WHERE city=?", (city,)).fetchall()
     lookup = {}
     for j, field in enumerate(QUALITY, 1):
         counts = Counter(row[j] for row in rows if row[j] and row[j] > 0)
@@ -28,6 +32,10 @@ def city_quality(path, snapshot, city, keys):
             lower += count
     return {row[0]: {f: lookup.get((f, row[i])) for i, f in enumerate(QUALITY, 1)}
             for row in rows if row[0] in keys}
+
+
+def residual_quality(fields, weights):
+    return fsum(w * (fields[f] or 0) for f, w in weights.items()) / sum(weights.values()) if weights else None
 
 
 def rank(request, data, rec, path):
@@ -69,8 +77,7 @@ def rank(request, data, rec, path):
             insufficient = group is rec.ranking and bool(failures or any(s.lower == 0 for s in item.scores))
             if rec.scoring_config_version != LEGACY:
                 fields = {field: values[field] for field in remaining}
-                q = (fsum(w * (fields[f] or 0) for f, w in remaining.items()) / sum(remaining.values())
-                     if remaining else None)
+                q = residual_quality(fields, remaining)
                 p = item.group_score
                 combined = p if q is None or p is None else (3 * p + 2 * q) / 5
                 item = group[i] = ScoredDecision(**item.model_dump(), quality_fields=fields,
@@ -78,8 +85,13 @@ def rank(request, data, rec, path):
                 item.reason += score_note(failures, request.target_avg_cost_cny, cost)
                 if remaining and p is not None:
                     # The target is a separate tie preference; the cap is only a hard constraint.
+                    # A known lower price beats an arbitrary ID only on an exact
+                    # tie. Preserve historical, pending and unresolved ordering.
+                    tie_cost = 0
+                    if direct_reviews() and group is rec.ranking and not insufficient:
+                        tie_cost = cost or float("inf")
                     order[key] = (int(insufficient), -round(p, 10), priority, failures,
-                                  -values.get("price", 0), -round(combined, 10), key)
+                                  -values.get("price", 0), -round(combined, 10), tie_cost, key)
                     continue
             # Preserve the exact v1 order if no independent quality dimension or no P exists.
             personal = []

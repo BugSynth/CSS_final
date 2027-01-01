@@ -2,7 +2,7 @@
 from bisect import bisect_left, bisect_right
 from math import fsum
 
-from backend.app.orchestration.criteria import QUALITY, dimensions, exclusive, matches_cuisine
+from backend.app.orchestration.criteria import QUALITY, dimensions, direct_reviews, exclusive, matches_cuisine
 from backend.app.orchestration.followup import PRIORITY
 from backend.app.orchestration.criteria import LEGACY, VERSION, OVERLAP, QUALITY_WEIGHTS, score_note
 from backend.app.services.reviews import review_aspect
@@ -77,8 +77,12 @@ class TieAudit:
             note = score_note(failures, self.target, self.rows[key].get("avg_cost_cny"))
             if parts and group is not None:
                 price = self.value(key, None, "price") if self.target else None
+                cost = self.rows[key].get("avg_cost_cny")
+                tie_cost = 0
+                if formal and direct_reviews() and not insufficient:
+                    tie_cost = cost if cost and cost > 0 else float("inf")
                 self.keys[key] = (int(insufficient), -round(group, 10), priority, failures,
-                                  -(price or 0), -round(combined, 10), key)
+                                  -(price or 0), -round(combined, 10), tie_cost, key)
                 return note
         scores = []
         for who, weights in self.specs:
