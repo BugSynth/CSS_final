@@ -60,11 +60,36 @@ def apply_update(prior: GroupRequest, text: str, update: Update) -> list[Member]
         if not value or who not in people:
             raise ValueError("unknown_preference_owner")
         person = people[who]
+        # Scope the quoted value to its owner. Reject direction changes and implicit weights.
+        scope = edit.quote.split(who, 1)[1]
+        others = [re.escape(key) for key in people if key != who]
+        if others:
+            scope = re.split("|".join(others), scope, maxsplit=1)[0]
+        if action == "restrict" and re.search("不过敏|没有过敏|不忌口|没有忌口", scope):
+            raise ValueError("negated_restriction")
+        if action != "restrict":
+            if value not in scope:
+                raise ValueError("wrong_owner")
+            before = scope.split(value, 1)[0]
+            negative = re.search("不太喜欢|不喜欢|讨厌|不想吃", before)
+            if action == "dislike" and not negative:
+                raise ValueError("unsigned_dislike")
+            if action == "forget" and not re.search("取消|删除|去掉|撤销|不再喜欢|换成|改为|改成", scope):
+                raise ValueError("unsigned_forget")
+            if action == "like":
+                if negative or re.search("不再喜欢|取消|去掉|删除", before) or not re.search(
+                        "喜欢|偏好|爱吃|想吃|换成|改成|改为|权重", scope):
+                    raise ValueError("unsigned_like")
+                if edit.weight and edit.weight != 1:
+                    number = re.search(r"权重[^\d，,。；;]{0,5}(\d+(?:\.\d+)?)", scope)
+                    implied = 3 if re.search("最喜欢|非常喜欢", before) else 2 if "更喜欢" in before else 1
+                    if edit.weight != (float(number[1]) if number else implied):
+                        raise ValueError("unsupported_weight")
         if action == "restrict":
             item = value.removeprefix("不吃").removesuffix("过敏")
             if value.endswith("过敏") and "过敏" not in edit.quote:
                 raise ValueError("unconfirmed_allergy")
-            if not item or item not in edit.quote or not re.search("过敏|忌|不吃|不能吃|素食|吃素|禁食|清真", edit.quote):
+            if not item or item not in scope or not re.search("过敏|忌|不吃|不能吃|素食|吃素|禁食|清真", scope):
                 raise ValueError("unconfirmed_restriction")
             if value not in person.restrictions:
                 person.restrictions.append(value)

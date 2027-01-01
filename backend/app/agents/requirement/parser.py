@@ -72,7 +72,7 @@ def party_size(text: str) -> int | None:
     return int(value) if value.isdigit() else "一二三四五六七八九十".index(value) + 1
 
 
-NO_RESTRICTION = re.compile(r"(?:没有人|没有|无人|没人|无|都不|均不)(?:任何|食物|食材)?(?:过敏|忌口)(?:史|情况)?(?=[，,。；;！!?？、\s]|$)")
+NO_RESTRICTION = re.compile(r"(?:对[^，,。；;]{1,8}不|没有人|没有|无人|没人|无|都不|均不|不)(?:任何|食物|食材)?(?:过敏|忌口)(?:史|情况)?(?=[，,。；;！!?？、\s]|$)")
 
 
 def apply_preference(person: Member, clause: str):
@@ -150,6 +150,29 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
     if count is not None and not 1 <= count <= 100:
         questions.append("请确认用餐人数（离线支持1到100人）。")
         count = None
+    if previous and len(people) > 1 and re.search(r"(?:^|[，,。；;\s])(?:他|她|那位|其中一人)(?:也|还|想|不|喜欢|对|忌|取消|改)", text):
+        return Details(city=city or previous.city, members=list(people.values()),
+                       required_cuisines=previous.required_cuisines, questions=["请说明具体是哪位成员。"])
+    if previous:
+        for person in previous.members:
+            if person.restrictions and re.search(re.escape(person.member_id) + r"[^，,。；;]*(?:不过敏|没有过敏|不忌口|没有忌口)", text):
+                questions.append("与已有饮食限制可能冲突，请确认成员和具体限制，暂时保留原限制。")
+        for match in re.finditer(rf"({NAME})(?:今天|这次|今晚)?(不来了?|不参加|来不了|退出|也来|加入)(?=[，,。；;！!\s]|$)", text):
+            who, action = match.groups()
+            if action in ("也来", "加入"):
+                people.setdefault(who, Member(member_id=who))
+            elif who in people and len(people) > 1:
+                del people[who]
+            else:
+                questions.append("请确认退出的成员和剩余名单。")
+        if count and count < len(people):
+            # Only discard empty automatically assigned slots, never named diners.
+            for key in reversed(list(people)):
+                if len(people) == count:
+                    break
+                if ((key in LABELS or re.fullmatch(r"成员\d+", key)) and key not in previous.original_text
+                        and people[key] == Member(member_id=key)):
+                    del people[key]
     parts = list(clauses(text))
     for names, _ in parts:
         for name in names:
@@ -174,6 +197,8 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
             required = []
             continue
         if re.search(r"人均|每人|预算|上限|距离", clause) and not re.search(r"喜欢|不吃|过敏|忌口", clause):
+            continue
+        if COUNT.search(clause) and not re.search("喜欢|过敏|忌口|不吃|必须|只吃", clause):
             continue
         hard = HARD.search(clause)
         if hard:
@@ -353,6 +378,23 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
                                   Update, trace=trace)
             try:
                 updated = apply_update(prior, text, response)
+                if "请说明具体是哪位成员。" in local.questions:
+                    raise ValueError("ambiguous_subject")
+                if re.fullmatch(r"(?:现在|一共|总共|改为|改成|人数改为|人数改成)?\s*" + COUNT.pattern + r"[。！!\s]*", text):
+                    updated = local.members
+                active = {m.member_id: m for m in updated}
+                for old in prior.members:
+                    key = old.member_id
+                    if re.search(re.escape(key) + r"(?:今天|这次|今晚)?(?:不来|不参加|来不了|退出)", text) and key in active:
+                        raise ValueError("missed_exit")
+                    if key in active and key in text:
+                        for value in set(old.preferences) | set(old.dislikes):
+                            if (re.search(re.escape(key) + r"[^，,。；;]*(?:取消|删除|去掉|不再喜欢)(?:对)?" + re.escape(value), text)
+                                    and (value in active[key].preferences or value in active[key].dislikes)):
+                                raise ValueError("missed_forget")
+                for key in re.findall(rf"({NAME})(?:也来|加入|一起去)", text):
+                    if key not in active:
+                        raise ValueError("missed_join")
             except ValueError:
                 updated = [member.model_copy(deep=True) for member in prior.members]
                 questions["members"] = "请明确要增减的成员姓名或要修改的具体偏好。"
@@ -409,7 +451,7 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     if not members:
         questions["members"] = "几个人用餐？请说明每位成员的偏好。"
     stated = next((party_size(t) for t in reversed(history.splitlines()) if COUNT.search(t)), None)
-    if incremental:
+    if incremental or (prior and not use_model):
         stated = party_size(text)
         if re.search(r"(再加|新增|带上|少了|加上|减少)", text) and not re.search("一共|现在共|总共", text):
             stated = None
@@ -418,6 +460,8 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     confirmed = stated == len(members) or (not stated and len(local.members) == len(members))
     if incremental and not stated and "members" not in questions:
         confirmed = True
+    if "members" in questions or any("人数" in q for q in local.questions):
+        confirmed = False
     target, amount = budget(history, len(members) if confirmed else 0, questions)
     if (prior and "budget" not in questions and not MONEY.search(history) and not BUDGET.search(history)
             and not re.search("取消预算|不限预算|预算不限", history)):
