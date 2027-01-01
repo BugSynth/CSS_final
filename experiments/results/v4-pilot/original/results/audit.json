@@ -1,0 +1,61 @@
+{
+  "normal": {
+    "common_test": {
+      "n": 25,
+      "v3": 0.94438,
+      "v4": 0.9429
+    },
+    "v3": {
+      "all_evidence": 49,
+      "cheaper_fixed": 29,
+      "mean_min": 43.03333,
+      "review_cases": 60,
+      "usable_slots": 172,
+      "usable_three": 55
+    },
+    "v4": {
+      "all_evidence": 49,
+      "cheaper_fixed": 24,
+      "mean_min": 43.86667,
+      "review_cases": 60,
+      "usable_slots": 169,
+      "usable_three": 53
+    }
+  },
+  "rows": 3129,
+  "scene_list_changes": 0,
+  "v3": {
+    "avg_jaccard": 0.05889,
+    "same_top": 8,
+    "seed_pairs": 270
+  },
+  "v3_verified": 89,
+  "v4": {
+    "avg_jaccard": 0.06648,
+    "same_top": 16,
+    "seed_pairs": 270
+  },
+  "web": {
+    "common_test": {
+      "n": 5,
+      "v3": 0.99286,
+      "v4": 0.98234
+    },
+    "v3": {
+      "all_evidence": 5,
+      "cheaper_fixed": 2,
+      "mean_min": 50.875,
+      "review_cases": 7,
+      "usable_slots": 24,
+      "usable_three": 8
+    },
+    "v4": {
+      "all_evidence": 5,
+      "cheaper_fixed": 1,
+      "mean_min": 51.625,
+      "review_cases": 7,
+      "usable_slots": 22,
+      "usable_three": 7
+    }
+  }
+}

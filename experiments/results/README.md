@@ -2,6 +2,8 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| V4 新增 60 组验证 | [验证与敏感性检查](v4-pilot/validation/实验报告.md) | [逐组结果](v4-pilot/validation/results/paired60.csv) · [复现与盲评](v4-pilot/README.md) |
+| V3 与 V4 离线对照 | [历史与网页试验报告](v4-pilot/original/报告.md) | [历史 80 组](v4-pilot/original/results/historical80.csv) · [网页 9 例](v4-pilot/original/results/web9.csv) |
 | Day 13 课程抽测与追溯 | [设计与实验报告](../../docs/设计与实验报告.md) | [独立角色结果](day13/roles.json) · [单项到群聊](day13/trace.json) |
 | Day 12 三城桌面验收 | [多轮结果、异常与复现](day12/README.md) | [本地及 DeepSeek 五轮对照](day12/desktop.json) · [演示清单](../../docs/课堂演示与换输入.md) |
 | Day 11 合并后实测 | [实验口径、用量与复现](day11/README.md) | [跨店双策略](day11/cross_store.json) · [上海四角色](day11/workspace.json) |

@@ -1,0 +1,210 @@
+{
+  "blend_only": {
+    "normal": {
+      "changed": 0,
+      "full": 50,
+      "p": 95.9375,
+      "price": 63.9333,
+      "q": 83.7742
+    },
+    "web": {
+      "changed": 0,
+      "full": 8,
+      "p": 100.0,
+      "price": 78.875,
+      "q": 72.9839
+    }
+  },
+  "evidence_only": {
+    "normal": {
+      "changed": 23,
+      "full": 41,
+      "p": 92.1875,
+      "price": 67.0,
+      "q": 73.3857
+    },
+    "web": {
+      "changed": 4,
+      "full": 8,
+      "p": 100.0,
+      "price": 77.5,
+      "q": 58.0586
+    }
+  },
+  "third_only": {
+    "normal": {
+      "coverage_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 60,
+        "up": 0
+      },
+      "min_price_paired": {
+        "delta": -0.0167,
+        "down": 1,
+        "same": 59,
+        "up": 0
+      },
+      "n": 60,
+      "p_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 60,
+        "up": 0
+      },
+      "price_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 60,
+        "up": 0
+      },
+      "q_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 40,
+        "up": 0
+      },
+      "top3_set_changed": 1,
+      "top_changed": 0,
+      "unseen_support_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 29,
+        "up": 0
+      },
+      "v3": {
+        "cheaper": 29,
+        "confidence_p": 68.9324,
+        "coverage": 0.9278,
+        "cuisines": 1.0333,
+        "full": 50,
+        "full3": 2.3667,
+        "mean_p3": 92.5694,
+        "mean_q3": 73.8608,
+        "min_price": 42.2,
+        "n_quality": 40,
+        "p": 95.9375,
+        "price": 63.9333,
+        "q": 83.7742,
+        "span": 34.4667,
+        "test_n": 29,
+        "three": 60,
+        "unseen_support": 0.9521,
+        "worst": 94.5833
+      },
+      "v4": {
+        "cheaper": 29,
+        "confidence_p": 68.9324,
+        "coverage": 0.9278,
+        "cuisines": 1.0333,
+        "full": 50,
+        "full3": 2.3667,
+        "mean_p3": 92.5694,
+        "mean_q3": 73.8376,
+        "min_price": 42.1833,
+        "n_quality": 40,
+        "p": 95.9375,
+        "price": 63.9333,
+        "q": 83.7742,
+        "span": 34.4833,
+        "test_n": 29,
+        "three": 60,
+        "unseen_support": 0.9521,
+        "worst": 94.5833
+      },
+      "worst_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 60,
+        "up": 0
+      }
+    },
+    "web": {
+      "coverage_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 7,
+        "up": 0
+      },
+      "min_price_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 8,
+        "up": 0
+      },
+      "n": 8,
+      "p_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 8,
+        "up": 0
+      },
+      "price_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 8,
+        "up": 0
+      },
+      "q_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 8,
+        "up": 0
+      },
+      "top3_set_changed": 0,
+      "top_changed": 0,
+      "unseen_support_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 5,
+        "up": 0
+      },
+      "v3": {
+        "cheaper": 2,
+        "confidence_p": 66.8634,
+        "coverage": 0.8571,
+        "cuisines": 1.25,
+        "full": 8,
+        "full3": 2.5,
+        "mean_p3": 92.3611,
+        "mean_q3": 66.2395,
+        "min_price": 50.875,
+        "n_quality": 8,
+        "p": 100.0,
+        "price": 78.875,
+        "q": 72.9839,
+        "span": 31.75,
+        "test_n": 5,
+        "three": 8,
+        "unseen_support": 0.9929,
+        "worst": 100.0
+      },
+      "v4": {
+        "cheaper": 2,
+        "confidence_p": 66.8634,
+        "coverage": 0.8571,
+        "cuisines": 1.25,
+        "full": 8,
+        "full3": 2.5,
+        "mean_p3": 92.3611,
+        "mean_q3": 66.2395,
+        "min_price": 50.875,
+        "n_quality": 8,
+        "p": 100.0,
+        "price": 78.875,
+        "q": 72.9839,
+        "span": 31.75,
+        "test_n": 5,
+        "three": 8,
+        "unseen_support": 0.9929,
+        "worst": 100.0
+      },
+      "worst_paired": {
+        "delta": 0.0,
+        "down": 0,
+        "same": 8,
+        "up": 0
+      }
+    }
+  }
+}

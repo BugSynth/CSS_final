@@ -1,0 +1,63 @@
+{
+  "cases": [
+    [
+      "上海·同事午餐",
+      "上海三人吃午饭，甲想吃川菜，乙喜欢服务好，丙喜欢性价比高，人均最多90元。"
+    ],
+    [
+      "上海·双人约会",
+      "上海两个人约会，甲想吃西餐，乙喜欢环境好，每人最多150元。"
+    ],
+    [
+      "上海·家庭晚餐",
+      "上海三人家庭聚餐，甲想吃本帮菜，乙喜欢味道好，丙喜欢服务好，人均最多110元。"
+    ],
+    [
+      "上海·朋友叙旧",
+      "上海两人叙旧，甲喜欢安静，乙喜欢性价比高，期望人均70元，最高100元。"
+    ],
+    [
+      "北京·下班晚饭",
+      "北京两人下班聚餐，甲想吃川菜，乙喜欢性价比高，人均最多85元。"
+    ],
+    [
+      "北京·庆生",
+      "北京三个人过生日，甲想吃火锅，乙喜欢服务好，丙喜欢环境好，人均最多150元。"
+    ],
+    [
+      "北京·加权晚餐",
+      "北京两人聚餐，甲喜欢烧烤权重2和服务好权重1，乙喜欢环境好权重2和性价比高权重1，人均最多110元。"
+    ],
+    [
+      "北京·家庭聚餐",
+      "北京三人家庭聚餐，甲喜欢口味，乙喜欢环境好，丙喜欢服务好，人均最多100元。"
+    ],
+    [
+      "成都·朋友小聚",
+      "成都两人聚餐，甲喜欢火锅，乙喜欢服务好，人均最多90元。"
+    ],
+    [
+      "成都·周末聚会",
+      "成都三人聚餐，甲喜欢川菜，乙喜欢环境好，丙喜欢性价比高，人均最多95元。"
+    ],
+    [
+      "成都·同事午餐",
+      "成都两人吃午饭，甲喜欢味道好，乙喜欢性价比高，期望人均40元，最高65元。"
+    ],
+    [
+      "成都·加权晚餐",
+      "成都两人聚餐，甲喜欢川菜权重2和服务好权重1，乙喜欢环境好权重2和性价比高权重1，人均最多105元。"
+    ]
+  ],
+  "seeds": [
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "policy": "5e50000607e06a05825360b02d50d9552b82300d4eeed3cb640cab130a011f05",
+  "alternative": "Same category, no loss of any confirmed preference, no new conflict, Q loss <=15 if available, cheaper by >=10 RMB/person. No reranking.",
+  "review": "One warning per selected restaurant if a requested review aspect contains negative or mixed votes or fewer than 2 direct votes. Never use held-out votes in display.",
+  "goal": "Paired comparison of V3 and unchanged V4-pilot. Separate full coverage, original P and Q, cost, substitution and evidence warnings. Only rows with final recommendations and no followup count towards top1."
+}

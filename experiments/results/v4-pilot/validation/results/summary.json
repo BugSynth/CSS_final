@@ -1,0 +1,879 @@
+{
+  "all": {
+    "alternative_without_new_warning": 13,
+    "changed": 29,
+    "cheaper_avg": 32.2143,
+    "cheaper_median": 27.0,
+    "common_hold": 33,
+    "comparable": 14,
+    "cost3": 62.2833,
+    "cost4": 64.9833,
+    "cost_up_equal_down": [
+      18,
+      32,
+      10
+    ],
+    "full3": 59,
+    "full4": 53,
+    "full_up_equal_down": [
+      0,
+      54,
+      6
+    ],
+    "hold3": 0.9278,
+    "hold4": 0.9352,
+    "mode": {
+      "noQ": 5,
+      "noSupport": 1,
+      "trial": 54
+    },
+    "n": 60,
+    "notes3": 4,
+    "notes4": 8,
+    "novel_cheaper": 1,
+    "outside_top2": 4,
+    "outside_top3": 2,
+    "p3": 99.5833,
+    "p4": 97.0833,
+    "p_up_equal_down": [
+      0,
+      54,
+      6
+    ],
+    "q3": 78.0547,
+    "q4": 76.4798,
+    "q_up_equal_down": [
+      6,
+      27,
+      22
+    ],
+    "quality_n": 55,
+    "recommend": 60,
+    "weak3": 99.4444,
+    "weak4": 96.1111
+  },
+  "by_case": {
+    "上海·双人约会": {
+      "alternative_without_new_warning": 3,
+      "changed": 5,
+      "cheaper_avg": 70.0,
+      "cheaper_median": 80.0,
+      "common_hold": 2,
+      "comparable": 3,
+      "cost3": 106.8,
+      "cost4": 112.2,
+      "cost_up_equal_down": [
+        3,
+        0,
+        2
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 1.0,
+      "hold4": 1.0,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 1,
+      "outside_top2": 3,
+      "outside_top3": 2,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 90.4093,
+      "q4": 79.4449,
+      "q_up_equal_down": [
+        0,
+        0,
+        5
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "上海·同事午餐": {
+      "alternative_without_new_warning": 1,
+      "changed": 0,
+      "cheaper_avg": 11.0,
+      "cheaper_median": 11.0,
+      "common_hold": 4,
+      "comparable": 1,
+      "cost3": 58.4,
+      "cost4": 58.4,
+      "cost_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.95,
+      "hold4": 0.95,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 85.8079,
+      "q4": 85.8079,
+      "q_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "上海·家庭晚餐": {
+      "alternative_without_new_warning": 1,
+      "changed": 2,
+      "cheaper_avg": 27.0,
+      "cheaper_median": 27.0,
+      "common_hold": 1,
+      "comparable": 1,
+      "cost3": 80.2,
+      "cost4": 82.4,
+      "cost_up_equal_down": [
+        2,
+        3,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.9394,
+      "hold4": 0.9032,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 78.4879,
+      "q4": 77.5733,
+      "q_up_equal_down": [
+        0,
+        4,
+        1
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "上海·朋友叙旧": {
+      "alternative_without_new_warning": 0,
+      "changed": 1,
+      "cheaper_avg": null,
+      "cheaper_median": null,
+      "common_hold": 4,
+      "comparable": 0,
+      "cost3": 66.6,
+      "cost4": 69.4,
+      "cost_up_equal_down": [
+        1,
+        4,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.9167,
+      "hold4": 0.9167,
+      "mode": {
+        "noSupport": 1,
+        "trial": 4
+      },
+      "n": 5,
+      "notes3": 2,
+      "notes4": 1,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 69.2908,
+      "q4": 62.6561,
+      "q_up_equal_down": [
+        0,
+        4,
+        1
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "北京·下班晚饭": {
+      "alternative_without_new_warning": 2,
+      "changed": 3,
+      "cheaper_avg": 20.0,
+      "cheaper_median": 20.0,
+      "common_hold": 2,
+      "comparable": 2,
+      "cost3": 44.2,
+      "cost4": 40.8,
+      "cost_up_equal_down": [
+        1,
+        2,
+        2
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.8334,
+      "hold4": 1.0,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 68.76,
+      "q4": 64.6321,
+      "q_up_equal_down": [
+        0,
+        2,
+        3
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "北京·加权晚餐": {
+      "alternative_without_new_warning": 0,
+      "changed": 5,
+      "cheaper_avg": null,
+      "cheaper_median": null,
+      "common_hold": 0,
+      "comparable": 0,
+      "cost3": 49.0,
+      "cost4": 53.0,
+      "cost_up_equal_down": [
+        4,
+        0,
+        1
+      ],
+      "full3": 4,
+      "full4": 0,
+      "full_up_equal_down": [
+        0,
+        1,
+        4
+      ],
+      "hold3": null,
+      "hold4": null,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 1,
+      "notes4": 5,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 95.0,
+      "p4": 75.0,
+      "p_up_equal_down": [
+        0,
+        1,
+        4
+      ],
+      "q3": 72.0961,
+      "q4": 90.0992,
+      "q_up_equal_down": [
+        4,
+        0,
+        1
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 93.3333,
+      "weak4": 66.6667
+    },
+    "北京·家庭聚餐": {
+      "alternative_without_new_warning": 0,
+      "changed": 0,
+      "cheaper_avg": null,
+      "cheaper_median": null,
+      "common_hold": 5,
+      "comparable": 0,
+      "cost3": 58.4,
+      "cost4": 58.4,
+      "cost_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.9296,
+      "hold4": 0.9296,
+      "mode": {
+        "noQ": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": null,
+      "q4": null,
+      "q_up_equal_down": [
+        0,
+        0,
+        0
+      ],
+      "quality_n": 0,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "北京·庆生": {
+      "alternative_without_new_warning": 2,
+      "changed": 5,
+      "cheaper_avg": 16.5,
+      "cheaper_median": 16.5,
+      "common_hold": 3,
+      "comparable": 2,
+      "cost3": 73.8,
+      "cost4": 65.0,
+      "cost_up_equal_down": [
+        1,
+        1,
+        3
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.9804,
+      "hold4": 0.9153,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 90.6638,
+      "q4": 74.0619,
+      "q_up_equal_down": [
+        0,
+        0,
+        5
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "成都·加权晚餐": {
+      "alternative_without_new_warning": 2,
+      "changed": 3,
+      "cheaper_avg": 35.0,
+      "cheaper_median": 35.0,
+      "common_hold": 2,
+      "comparable": 2,
+      "cost3": 55.0,
+      "cost4": 77.8,
+      "cost_up_equal_down": [
+        3,
+        2,
+        0
+      ],
+      "full3": 5,
+      "full4": 3,
+      "full_up_equal_down": [
+        0,
+        3,
+        2
+      ],
+      "hold3": 0.85,
+      "hold4": 0.85,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 2,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 90.0,
+      "p_up_equal_down": [
+        0,
+        3,
+        2
+      ],
+      "q3": 95.5917,
+      "q4": 88.9418,
+      "q_up_equal_down": [
+        0,
+        2,
+        3
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 86.6667
+    },
+    "成都·同事午餐": {
+      "alternative_without_new_warning": 0,
+      "changed": 2,
+      "cheaper_avg": null,
+      "cheaper_median": null,
+      "common_hold": 1,
+      "comparable": 0,
+      "cost3": 17.0,
+      "cost4": 24.2,
+      "cost_up_equal_down": [
+        2,
+        3,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 1.0,
+      "hold4": 1.0,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 1,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 28.613,
+      "q4": 44.9781,
+      "q_up_equal_down": [
+        2,
+        3,
+        0
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "成都·周末聚会": {
+      "alternative_without_new_warning": 1,
+      "changed": 1,
+      "cheaper_avg": 33.0,
+      "cheaper_median": 33.0,
+      "common_hold": 4,
+      "comparable": 1,
+      "cost3": 63.2,
+      "cost4": 66.2,
+      "cost_up_equal_down": [
+        1,
+        4,
+        0
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.8497,
+      "hold4": 0.8497,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 85.9633,
+      "q4": 82.3482,
+      "q_up_equal_down": [
+        0,
+        4,
+        1
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "成都·朋友小聚": {
+      "alternative_without_new_warning": 1,
+      "changed": 2,
+      "cheaper_avg": 13.5,
+      "cheaper_median": 13.5,
+      "common_hold": 5,
+      "comparable": 2,
+      "cost3": 74.8,
+      "cost4": 72.0,
+      "cost_up_equal_down": [
+        0,
+        3,
+        2
+      ],
+      "full3": 5,
+      "full4": 5,
+      "full_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "hold3": 0.9714,
+      "hold4": 1.0,
+      "mode": {
+        "trial": 5
+      },
+      "n": 5,
+      "notes3": 0,
+      "notes4": 0,
+      "novel_cheaper": 0,
+      "outside_top2": 1,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        5,
+        0
+      ],
+      "q3": 92.918,
+      "q4": 90.7347,
+      "q_up_equal_down": [
+        0,
+        3,
+        2
+      ],
+      "quality_n": 5,
+      "recommend": 5,
+      "weak3": 100.0,
+      "weak4": 100.0
+    }
+  },
+  "changed_rule": {
+    "alternative_without_new_warning": 13,
+    "changed": 29,
+    "cheaper_avg": 32.2143,
+    "cheaper_median": 27.0,
+    "common_hold": 27,
+    "comparable": 14,
+    "cost3": 62.9259,
+    "cost4": 65.9259,
+    "cost_up_equal_down": [
+      18,
+      26,
+      10
+    ],
+    "full3": 53,
+    "full4": 47,
+    "full_up_equal_down": [
+      0,
+      48,
+      6
+    ],
+    "hold3": 0.9248,
+    "hold4": 0.9339,
+    "mode": {
+      "trial": 54
+    },
+    "n": 54,
+    "notes3": 3,
+    "notes4": 7,
+    "novel_cheaper": 1,
+    "outside_top2": 4,
+    "outside_top3": 2,
+    "p3": 99.537,
+    "p4": 96.7593,
+    "p_up_equal_down": [
+      0,
+      48,
+      6
+    ],
+    "q3": 78.0559,
+    "q4": 76.4518,
+    "q_up_equal_down": [
+      6,
+      26,
+      22
+    ],
+    "quality_n": 54,
+    "recommend": 54,
+    "weak3": 99.3827,
+    "weak4": 95.679
+  },
+  "city": {
+    "上海": {
+      "alternative_without_new_warning": 5,
+      "changed": 8,
+      "cheaper_avg": 49.6,
+      "cheaper_median": 49.0,
+      "common_hold": 11,
+      "comparable": 5,
+      "cost3": 78.0,
+      "cost4": 80.6,
+      "cost_up_equal_down": [
+        6,
+        12,
+        2
+      ],
+      "full3": 20,
+      "full4": 20,
+      "full_up_equal_down": [
+        0,
+        20,
+        0
+      ],
+      "hold3": 0.946,
+      "hold4": 0.9427,
+      "mode": {
+        "noSupport": 1,
+        "trial": 19
+      },
+      "n": 20,
+      "notes3": 2,
+      "notes4": 1,
+      "novel_cheaper": 1,
+      "outside_top2": 3,
+      "outside_top3": 2,
+      "p3": 100.0,
+      "p4": 100.0,
+      "p_up_equal_down": [
+        0,
+        20,
+        0
+      ],
+      "q3": 80.999,
+      "q4": 76.3705,
+      "q_up_equal_down": [
+        0,
+        13,
+        7
+      ],
+      "quality_n": 20,
+      "recommend": 20,
+      "weak3": 100.0,
+      "weak4": 100.0
+    },
+    "北京": {
+      "alternative_without_new_warning": 4,
+      "changed": 13,
+      "cheaper_avg": 18.25,
+      "cheaper_median": 17.0,
+      "common_hold": 10,
+      "comparable": 4,
+      "cost3": 56.35,
+      "cost4": 54.3,
+      "cost_up_equal_down": [
+        6,
+        8,
+        6
+      ],
+      "full3": 19,
+      "full4": 15,
+      "full_up_equal_down": [
+        0,
+        16,
+        4
+      ],
+      "hold3": 0.9256,
+      "hold4": 0.9394,
+      "mode": {
+        "noQ": 5,
+        "trial": 15
+      },
+      "n": 20,
+      "notes3": 1,
+      "notes4": 5,
+      "novel_cheaper": 0,
+      "outside_top2": 0,
+      "outside_top3": 0,
+      "p3": 98.75,
+      "p4": 93.75,
+      "p_up_equal_down": [
+        0,
+        16,
+        4
+      ],
+      "q3": 77.1733,
+      "q4": 76.2644,
+      "q_up_equal_down": [
+        4,
+        2,
+        9
+      ],
+      "quality_n": 15,
+      "recommend": 20,
+      "weak3": 98.3333,
+      "weak4": 91.6667
+    },
+    "成都": {
+      "alternative_without_new_warning": 4,
+      "changed": 8,
+      "cheaper_avg": 26.0,
+      "cheaper_median": 33.0,
+      "common_hold": 12,
+      "comparable": 5,
+      "cost3": 52.5,
+      "cost4": 60.05,
+      "cost_up_equal_down": [
+        6,
+        12,
+        2
+      ],
+      "full3": 20,
+      "full4": 18,
+      "full_up_equal_down": [
+        0,
+        18,
+        2
+      ],
+      "hold3": 0.913,
+      "hold4": 0.9249,
+      "mode": {
+        "trial": 20
+      },
+      "n": 20,
+      "notes3": 1,
+      "notes4": 2,
+      "novel_cheaper": 0,
+      "outside_top2": 1,
+      "outside_top3": 0,
+      "p3": 100.0,
+      "p4": 97.5,
+      "p_up_equal_down": [
+        0,
+        18,
+        2
+      ],
+      "q3": 75.7715,
+      "q4": 76.7507,
+      "q_up_equal_down": [
+        2,
+        12,
+        6
+      ],
+      "quality_n": 20,
+      "recommend": 20,
+      "weak3": 100.0,
+      "weak4": 96.6667
+    }
+  },
+  "input_sha256": "28fafacac8e9a81343410651112a1ac7fa10eb7fbd8da4dee52b6720eb20f9a5"
+}
