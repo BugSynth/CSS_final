@@ -225,3 +225,19 @@ test("取舍解释直接读取群体分，缺少引用则不展示",async()=>{
   assert.match(tradeoffNote(row),/75.*50.*62.5.*乙.*缺少证据/);
   assert.equal(tradeoffNote({...row,evidence_refs:[]}),"");
 });
+
+test("独立核验区分请求成功和核验失败，用量缺失不会显示为零",async()=>{
+  const {probeSummary}=await import("./src/session.ts");
+  const text=probeSummary({agent_name:"verification", success:true,summary_interrupted:true,
+    data:{verdict:"FAIL",issues:[{field:"group_score",action:"复算"}]},
+    usage:{skills:["independent-audit"],elapsed_ms:222,model_calls:null,tool_calls:1}});
+  assert.match(text,/FAIL.*1 个问题/);
+  assert.match(text,/独立回查/);
+  assert.match(text,/摘要中断/);
+  assert.match(text,/模型回复 未知/);
+});
+test("独立推荐标为草稿，需求试改显示新上限",async()=>{
+  const {probeSummary}=await import("./src/session.ts");
+  assert.match(probeSummary({agent_name:"recommendation",success:true,data:{ranking:[{}],pending:[]}}),/草稿 1 家/);
+  assert.match(probeSummary({agent_name:"requirement",success:true,data:{city:"上海",max_avg_cost_cny:120}}),/¥120/);
+});

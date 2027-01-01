@@ -6,7 +6,7 @@ import { Map as MapIcon, Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House,
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
-import { clarificationOptions, tradeoffNote, appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { probeSummary, skillText, clarificationOptions, tradeoffNote, appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -39,13 +39,6 @@ function recentSessions(): Recent[] {
   try { return JSON.parse(sessionStorage.getItem(recentKey) || "[]"); }
   catch { return []; }
 }
-const skillNames:Record<string,string>={
-  "intent-understanding":"聚餐意图","conversation-update":"多轮修改",
-  "member-management":"成员管理","dietary-restrictions":"饮食限制",
-  "snapshot-search":"快照检索","review-counterexamples":"评论与反例",
-  "group-tradeoff":"多人取舍","grounded-decision":"评分与引用",
-  "independent-audit":"独立回查","dietary-uncertainty":"饮食风险核对"
-};
 const pageSize = 6;
 const bucketIcons = {ranking: CircleCheck, pending: CircleHelp};
 
@@ -446,7 +439,7 @@ const Log = memo(function Log({view}: {view:Session}) {
       <small>{view.mode==="dsh"?"DeepSeek Flash · 用量按收到的模型回执统计。":"本地模式不调用外部模型。"}单独运行不计入本轮。</small>
       {usageOpen && view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
         <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
-        {a.skills?.length ? <p>已加载技能 · {a.skills.map(name=>skillNames[name]??name).join("、")}</p> : null}
+        {a.skills?.length ? <p>已加载技能 · {skillText(a.skills)}</p> : null}
         <p>{usageText(a)}</p>
       </div>)}
     </details>}
@@ -500,6 +493,8 @@ export function Workspace() {
   const [history,showHistory]=useState(false);
   const [recent,setRecent]=useState(recentSessions);
   const [output,show]=useState("");
+  const [rawProbe,setRawProbe]=useState("");
+  const [probeEdit,setProbeEdit]=useState("");
   const ticket=useRef(0);
   const composer = useRef<HTMLTextAreaElement>(null);
 
@@ -543,13 +538,14 @@ export function Workspace() {
   async function probe(role:Role){
     if(!view || busy || (online && !ready)) return;
     const id=++ticket.current;
-    setBusy(true);show("正在单独执行…");
+    setBusy(true);setRawProbe("");show("正在单独执行…");
     try{
-      const result=await api.agent(role,{context:context(view)},mode);
+      const input = {context:context(view), message:role==="requirement" ? probeEdit.trim()||undefined : undefined};
+      const result=await api.agent(role,input,mode);
       if(id!==ticket.current) return;
-      const summary = JSON.stringify({role, success:result.success, errors:result.errors, data:result.data},null,2);
-      show(summary.slice(0,8000)
-        +(summary.length>8000?"\n… 输出较长，仅显示前 8000 字符":""));
+      show(titles[roles.indexOf(role)]+" · "+probeSummary(result));
+      const raw = JSON.stringify({role, success:result.success, errors:result.errors, data:result.data},null,2);
+      setRawProbe(raw.slice(0,8000)+(raw.length>8000?"\n… 输出较长，仅显示前 8000 字符":""));
       const page=await api.events(view.run_id,view.events.at(-1)?.seq??0);
       if(id===ticket.current) setView(appendEvents(view,page));
     }catch(e){
@@ -614,7 +610,7 @@ export function Workspace() {
             {view && <div className="panel-actions">
               <button className="faint icon-button" aria-label="刷新会话" title="刷新会话" disabled={busy}
                 onClick={() => void load(() => api.session(view.session_id))}><RefreshCw/></button>
-              <button className="faint" disabled={busy} onClick={() => { show(""); open(true); }}><Code2/>单独运行</button>
+              <button className="faint" disabled={busy} onClick={() => { show(""); setRawProbe(""); setProbeEdit(""); open(true); }}><Code2/>单独运行</button>
             </div>}
           </div>
           {online && <div className="model-note">
@@ -718,8 +714,13 @@ export function Workspace() {
     </Dialog>}
     {panel && <Dialog title="单独运行角色" close={()=>open(false)}>
       <p>{online && <strong>点击角色将调用 DeepSeek，按量计费。</strong>}使用当前版本的输入。执行记录会追加到轨迹，群聊结果保持不变。</p>
+      <label className="probe-edit">需求分析试改（仅用于需求角色）
+        <input value={probeEdit} disabled={busy} placeholder="例如人均上限改为 120 元，留空使用原文"
+          onChange={e=>setProbeEdit(e.target.value)}/>
+      </label>
       <div className="roles">{roles.map((role,i)=><button key={role} disabled={busy || (online && !ready)} className="faint" onClick={()=>probe(role)}>{titles[i]}</button>)}</div>
-      {output && <pre>{output}</pre>}
+      {output && <p role="status" className="probe-summary">{output}</p>}
+      {rawProbe && <details><summary>查看结构化产物</summary><pre>{rawProbe}</pre></details>}
     </Dialog>}
   </>;
 }

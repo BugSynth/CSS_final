@@ -244,3 +244,43 @@ export function tradeoffNote(row:Decision) {
   return summary+"建议先和"+least.map(s=>s.member_id).join("、")+
     (least.some(s=>s.upper>s.lower)?"核对缺少证据的偏好。":"确认能否接受这项取舍。");
 }
+
+const skillNames:Record<string,string>={
+  "intent-understanding":"聚餐意图","conversation-update":"多轮修改",
+  "member-management":"成员管理","dietary-restrictions":"饮食限制",
+  "snapshot-search":"快照检索","review-counterexamples":"评论与反例",
+  "group-tradeoff":"多人取舍","grounded-decision":"评分与引用",
+  "independent-audit":"独立回查","dietary-uncertainty":"饮食风险核对"
+};
+
+export function skillText(names:string[]) {
+  return names.map(name=>Object.hasOwn(skillNames,name)?skillNames[name]:"未识别技能").join("、");
+}
+
+type Probe = {
+  agent_name: string; success:boolean; summary_interrupted?:boolean; usage?: RunUsage["attempts"][number];
+  data?: Partial<Session["request"] & NonNullable<Session["insights"]> & Recommendation & ReviewReport> | null;
+};
+
+export function probeSummary(result:Probe) {
+  const {agent_name:role,success,usage,data}=result;
+  const lines:string[]=[];
+  if(!success || !data) lines.push("未能完成，请查看结构化产物中的错误。");
+  else if(role==="requirement") {
+    lines.push([data.city||"城市待确认",(data.members?.length??0)+" 人",
+      data.max_avg_cost_cny!=null?"人均上限 ¥"+data.max_avg_cost_cny:"",
+      data.target_avg_cost_cny!=null?"期望 ¥"+data.target_avg_cost_cny:""].filter(Boolean).join(" · "));
+    lines.push(...(data.pending_questions??[]));
+  } else if(role==="restaurant") {
+    lines.push("抽样 "+data.candidates?.length+" 家，收集 "+data.evidence?.length+" 条依据。");
+  } else if(role==="recommendation") {
+    lines.push("推荐草稿 "+data.ranking?.length+" 家，待核实 "+data.pending?.length+" 家。单独评分未经过本次独立核验。");
+  } else if(role==="verification") {
+    lines.push("核验 "+data.verdict+"，发现 "+data.issues?.length+" 个问题。");
+    for(const issue of data.issues?.slice(0,3)??[]) lines.push(issue.field+" · "+issue.action);
+  }
+  if(result.summary_interrupted) lines.push("模型摘要中断，已核对工具回执。");
+  if(usage?.skills?.length) lines.push("已加载技能 · "+skillText(usage.skills));
+  if(usage) lines.push(usage.elapsed_ms+" ms · "+usageText(usage));
+  return lines.join("\n");
+}

@@ -14,7 +14,7 @@ Windows 工作台右上角「设置」可以启用本机 DeepSeek 配置或临�
 | 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
-[Day 25 当前双策略](experiments/results/day25/README.md) · [Day 24 增量实测](experiments/results/day24/README.md) · [Day 23 详情性能](experiments/results/day23/README.md) · [Day 22 桌面与课程验收](experiments/results/day22/README.md) · [Day 21 业务技能与回执核对](experiments/results/day21/README.md) · [Day 20 多轮回归](experiments/results/day20/README.md)
+[Day 26 独立角色与 Chrome 回环](experiments/results/day26/README.md) · [Day 25 当前双策略](experiments/results/day25/README.md) · [Day 24 增量实测](experiments/results/day24/README.md) · [Day 23 详情性能](experiments/results/day23/README.md) · [Day 22 桌面与课程验收](experiments/results/day22/README.md) · [Day 21 业务技能与回执核对](experiments/results/day21/README.md) · [Day 20 多轮回归](experiments/results/day20/README.md)
 
 ## Windows 工作台
 

@@ -254,7 +254,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AgentOutput"
+                  "$ref": "#/components/schemas/ProbeOutput"
                 }
               }
             }
@@ -449,110 +449,6 @@
           "context"
         ],
         "title": "AgentInput"
-      },
-      "AgentOutput": {
-        "properties": {
-          "run_id": {
-            "type": "string",
-            "title": "Run Id"
-          },
-          "task_id": {
-            "type": "string",
-            "title": "Task Id"
-          },
-          "request_version": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Request Version"
-          },
-          "attempt": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Attempt",
-            "default": 1
-          },
-          "agent_name": {
-            "type": "string",
-            "enum": [
-              "requirement",
-              "restaurant",
-              "recommendation",
-              "verification"
-            ],
-            "title": "Agent Name"
-          },
-          "success": {
-            "type": "boolean",
-            "title": "Success"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GroupRequest"
-              },
-              {
-                "$ref": "#/components/schemas/RestaurantInsights"
-              },
-              {
-                "$ref": "#/components/schemas/RecommendationSet-Output"
-              },
-              {
-                "$ref": "#/components/schemas/VerificationReport"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data"
-          },
-          "errors": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Errors"
-          },
-          "missing_fields": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Missing Fields"
-          },
-          "evidence_refs": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Evidence Refs"
-          },
-          "next_actions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Next Actions"
-          },
-          "snapshot_id": {
-            "type": "string",
-            "enum": [
-              "synthetic-cn-v1",
-              "dianping-cn-v1"
-            ],
-            "title": "Snapshot Id",
-            "default": "synthetic-cn-v1"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "run_id",
-          "task_id",
-          "request_version",
-          "agent_name",
-          "success"
-        ],
-        "title": "AgentOutput"
       },
       "AllergyNotice": {
         "properties": {
@@ -1703,6 +1599,126 @@
           "coordinate_system"
         ],
         "title": "Origin"
+      },
+      "ProbeOutput": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "request_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Request Version"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt",
+            "default": 1
+          },
+          "agent_name": {
+            "type": "string",
+            "enum": [
+              "requirement",
+              "restaurant",
+              "recommendation",
+              "verification"
+            ],
+            "title": "Agent Name"
+          },
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupRequest"
+              },
+              {
+                "$ref": "#/components/schemas/RestaurantInsights"
+              },
+              {
+                "$ref": "#/components/schemas/RecommendationSet-Output"
+              },
+              {
+                "$ref": "#/components/schemas/VerificationReport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "next_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Next Actions"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "enum": [
+              "synthetic-cn-v1",
+              "dianping-cn-v1"
+            ],
+            "title": "Snapshot Id",
+            "default": "synthetic-cn-v1"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary_interrupted": {
+            "type": "boolean",
+            "title": "Summary Interrupted",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "task_id",
+          "request_version",
+          "agent_name",
+          "success"
+        ],
+        "title": "ProbeOutput",
+        "description": "Standalone telemetry is separate from scheduled session usage."
       },
       "RecommendationSet-Input": {
         "properties": {

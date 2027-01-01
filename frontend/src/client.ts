@@ -1,4 +1,4 @@
-import type {Session, RunUsage, Strategy} from "./session.ts";
+import {usageText, type Session, type RunUsage, type Strategy} from "./session.ts";
 
 export type Progress =
   | { phase:"start"; role:Role; trigger:string }
@@ -95,6 +95,7 @@ export function httpClient(base = "/api") {
       if (path.includes("mode=dsh") && response.status!==409) {
         const data = await response.json().catch(()=>null);
         message = response.status===422 ? "当前缺少角色输入，请先补充需求。" : modelFailure(data?.detail);
+        if(data?.usage) message += "\n"+data.usage.elapsed_ms+" ms · "+usageText(data.usage);
       }
       throw Object.assign(Error(message), { status: response.status });
     }

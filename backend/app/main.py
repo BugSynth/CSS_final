@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+from time import perf_counter_ns
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -19,6 +20,7 @@ from backend.app.harness.business import run_business
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
+from backend.app.orchestration.usage import record
 from backend.app.orchestration.reuse import snapshot_revision
 from backend.app.services.reviews import review_signals
 from backend.app.orchestration.review_dishes import dish_highlights, review_excerpt
@@ -26,7 +28,7 @@ from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
     LocalSession, EvidenceDetail, ReviewExcerpt,
-    AgentInput, AgentOutput, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
+    AgentInput, AgentOutput, ProbeOutput, RunUsage, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
 )
 from backend.app.schemas.contracts import Role, RunEvent, TaskContext
 
@@ -210,7 +212,7 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             raise HTTPException(422, "origin_requires_local_session")
         return save(build_session(body.message, previous))
 
-    @api.post("/api/agents/{role}/runs", response_model=AgentOutput, responses=CONFLICT)
+    @api.post("/api/agents/{role}/runs", response_model=ProbeOutput, responses=CONFLICT)
     async def single_agent(role: Role, body: AgentInput, request: Request, from_session: bool = False,
                            mode: Literal["fixture", "local", "dsh"] = "fixture"):
         """四个角色均支持 local 和 dsh。模型模式调用外部服务，需显式启用。"""
@@ -253,6 +255,17 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 if role == "verification":
                     body.recommendation = body.recommendation or view.recommendation
 
+        started = perf_counter_ns()
+
+        def metering():
+            usage = RunUsage()
+            record(usage, ctx, role, mode, trace, started)
+            return usage.attempts[0]
+
+        def interrupted(exc):
+            return JSONResponse(status_code=504 if str(exc) == "model_timeout" else 502,
+                                content={"detail": str(exc), "usage": metering().model_dump()})
+
         if mode == "fixture":
             result = run_role(role, body)
         elif role != "requirement":
@@ -262,8 +275,11 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             if missing:
                 raise HTTPException(422, {"role": role, "missing_fields": missing})
             if mode == "dsh":
-                result = await run_in_threadpool(model_worker, request.state.model_generation,
-                                                 run_business, role, body, snapshot_path, dispatch, trace)
+                try:
+                    result = await run_in_threadpool(model_worker, request.state.model_generation,
+                                                     run_business, role, body, snapshot_path, dispatch, trace)
+                except ModelError as exc:
+                    return interrupted(exc)
             else:
                 result = await run_in_threadpool(dispatch, role, body, snapshot_path)
         else:
@@ -276,9 +292,12 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                 else:
                     result = parse(body)
             except ModelError as exc:
-                raise HTTPException(504 if str(exc) == "model_timeout" else 502, str(exc)) from None
+                return interrupted(exc)
             except (ValueError, ArithmeticError):
                 raise HTTPException(422, "请检查人数、成员、金额和距离") from None
+        # Use the validated result directly. Avoid serializing a large graph twice.
+        result = ProbeOutput(**dict(result), usage=metering() if mode != "fixture" else None,
+                             summary_interrupted=any(e["type"] == "summary/missing" for e in trace))
         # A tool call may have yielded while the user edited the session.
         view = await lookup(ctx.session_id)
         if view and (view.run_id, view.request_version) != (ctx.run_id, ctx.request_version):

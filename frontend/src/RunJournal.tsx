@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Users,ScanSearch,ChartNoAxesCombined,ShieldCheck,Download,ListTree,Pause,Play,X,ChevronLeft,ChevronRight,ArrowRight} from "lucide-react";
 import {httpClient,roles,titles,type Progress} from "./client";
-import {usageText,verified,type Session} from "./session";
+import {skillText,usageText,verified,type Session} from "./session";
 import {auditLines,streamLines,checkedEvents,versions,handoffs,triggers,type Line} from "./trace";
 import "./journal.css";
 
@@ -109,6 +109,7 @@ function Inspector({lines,live,version,id,view,interrupted,initial}:{
           <small>事件 {fmt(item.seq)}　{item.route}</small>
           <h3>{item.title}</h3>
           {roleInfo&&<p>{roleInfo}</p>}
+          {!!item.usage?.skills?.length && <p>已加载技能 · {skillText(item.usage.skills)}</p>}
           {item.usage&&<p>{item.usage.elapsed_ms} ms · {usageText(item.usage)}</p>}
           {selected&&<details className="journal-raw"><summary>查看事件字段与任务编号</summary><dl>
             <dt>触发</dt><dd>{selected.trigger}</dd>

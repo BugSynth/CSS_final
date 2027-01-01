@@ -106,6 +106,9 @@ def test_dsh_uses_validated_output_and_handles_errors(monkeypatch):
         monkeypatch.setattr(dsh, "run_agent", model)
         result = client.post(URL+"dsh", json=body).json()
         assert result["missing_fields"] == ["budget"]
+        assert result["usage"]["role"] == "requirement"
+        assert result["usage"]["skills"] == ["intent-understanding", "member-management"]
+        assert result["usage"]["model_calls"] is None
         monkeypatch.setattr(dsh, "run_agent", lambda *a, **kw: ("{}", []))
         assert client.post(URL+"dsh", json=body).status_code == 502
 
@@ -115,6 +118,9 @@ def test_dsh_uses_validated_output_and_handles_errors(monkeypatch):
         monkeypatch.setattr(dsh, "run_agent", timeout)
         error = client.post(URL+"dsh", json=body)
         assert error.status_code == 504 and error.json()["detail"] == "model_timeout"
+        assert error.json()["usage"]["input_tokens"] is None
+        assert error.json()["usage"]["elapsed_ms"] >= 0
+        assert "private debug" not in error.text
         assert client.get("/api/runs/parse-1/events").json()["next_seq"] == 1
 
 

@@ -105,6 +105,12 @@ class AgentOutput(AgentResult[GroupRequest | RestaurantInsights | Recommendation
     snapshot_id: Literal["synthetic-cn-v1", "dianping-cn-v1"] = "synthetic-cn-v1"
 
 
+class ProbeOutput(AgentOutput):
+    """Standalone telemetry is separate from scheduled session usage."""
+    usage: AttemptUsage | None = None
+    summary_interrupted: bool = False
+
+
 class EventPage(Contract):
     run_id: str = Field(min_length=1)
     events: list[RunEvent]

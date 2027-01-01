@@ -352,3 +352,7 @@
 .local .reply-option:hover, .local .reply-option:focus-visible {
   border-color: var(--brand); background: #fff6ee;
 }
+
+.probe-edit { display: grid; gap: 6px; margin: 14px 0; font-size: 14px; }
+.probe-edit input { padding: 10px; border-radius: 8px; border: 1px solid var(--line); font: inherit; min-width: 0; }
+.probe-summary { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.7; }

@@ -1,0 +1,66 @@
+[
+  {
+    "city": "上海",
+    "version": 1,
+    "first": "564544",
+    "reused": 0,
+    "ranking_sha256": "7c50cfcde16b88c4f36207d4d9513cadf0f4704ca9647036fff90872e0766c2b",
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ]
+  },
+  {
+    "city": "上海",
+    "version": 2,
+    "first": "1897951",
+    "reused": 197,
+    "ranking_sha256": "a99464da2bd24e5e8da6c1f2b068adb347285d03346a8d6f00ba10c3325671b9",
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ]
+  },
+  {
+    "city": "上海",
+    "version": 3,
+    "first": "1897951",
+    "reused": 280,
+    "ranking_sha256": "8992688bcdfe48f0d1c3d65d544104364e8b1f41a7e723452559704c59bad134",
+    "roles": [
+      "requirement",
+      "recommendation",
+      "verification"
+    ]
+  },
+  {
+    "city": "北京",
+    "version": 1,
+    "first": "5502118",
+    "reused": 0,
+    "ranking_sha256": "e8e24562312385cfc3f8cdaf8f3b1635196b545b283c77e720ec2d704061e9d7",
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ]
+  },
+  {
+    "city": "成都",
+    "version": 1,
+    "first": "528648",
+    "reused": 0,
+    "ranking_sha256": "2cfff520adcbad41243fa711541ccda4698c7df6a7eec79547b1b26cea32769b",
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ]
+  }
+]
