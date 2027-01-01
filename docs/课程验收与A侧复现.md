@@ -175,3 +175,7 @@ Day 7 的六轮调度回放只覆盖第二类的版本变化。历史快照的 8
 ## Day 28 复现补充
 
 [当前隔离环境结果](../experiments/results/day28/README.md)包括 Python 依赖、Skill 资源、前端、三城库、启动和 Chrome 检查。Day 21/24 脱敏回执可通过 python -m experiments.verify_skills 离线复核。未新增线上固定轮询，双策略对照采用合成数据和同一 v3 评分。交付前仍需确认双人组队依据、分工实名映射、图片和外部模板来源。
+
+## Day 31 配对验收
+
+[Day 30](../experiments/results/day30/README.md)单项 4/4，与 [Day 31](../experiments/results/day31/README.md) 群聊配对分开计量。报告中的脚本回复与历史实付调用不可合并。浏览器已验证历史恢复和新聚餐的模式独立。

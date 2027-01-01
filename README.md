@@ -8,6 +8,7 @@ Windows 工作台右上角「设置」可以启用本机 DeepSeek 配置或临�
 
 | 想完成的事 | 入口 |
 |---|---|
+| 核对角色判断与补证 | [三城库独立调用](experiments/results/day30/README.md) · [三组配对与补证对照](experiments/results/day31/README.md) · `python -m experiments.verify_judgments` |
 | 了解需求 Skill 与增量修改 | [技能说明](docs/需求技能.md) · [DeepSeek 对照记录](experiments/results/day19/README.md) |
 | 启动并试用 | [前端启动与演示](frontend/README.md) · [环境版本](docs/环境版本确认.md) |
 | 找代码和数据结构 | [技术框架与目录](docs/技术框架冻结.md) · [公共模型](backend/app/schemas/contracts.py) · [OpenAPI](docs/openapi.json) |
