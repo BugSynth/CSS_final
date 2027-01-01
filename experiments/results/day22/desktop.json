@@ -1,0 +1,179 @@
+[
+  {
+    "city": "上海",
+    "version": 1,
+    "mode": "local",
+    "checks": {
+      "verified": true,
+      "context": true,
+      "scoring": true,
+      "budget": true,
+      "members": true,
+      "ownership": true,
+      "weight": true,
+      "chain": true,
+      "evidence": true,
+      "layout": true
+    },
+    "first": "564544",
+    "ranked": 300,
+    "ranking_sha256": "7c50cfcde16b88c4f36207d4d9513cadf0f4704ca9647036fff90872e0766c2b",
+    "citations": 9,
+    "comments": 3,
+    "reused": 0,
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ],
+    "usage": {
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_ms": 3848
+    }
+  },
+  {
+    "city": "上海",
+    "version": 2,
+    "mode": "local",
+    "checks": {
+      "verified": true,
+      "context": true,
+      "scoring": true,
+      "budget": true,
+      "members": true,
+      "ownership": true,
+      "weight": true,
+      "chain": true,
+      "evidence": true,
+      "layout": true
+    },
+    "first": "1897951",
+    "ranked": 280,
+    "ranking_sha256": "a99464da2bd24e5e8da6c1f2b068adb347285d03346a8d6f00ba10c3325671b9",
+    "citations": 11,
+    "comments": 5,
+    "reused": 197,
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ],
+    "usage": {
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_ms": 2572
+    }
+  },
+  {
+    "city": "上海",
+    "version": 3,
+    "mode": "local",
+    "checks": {
+      "verified": true,
+      "context": true,
+      "scoring": true,
+      "budget": true,
+      "members": true,
+      "ownership": true,
+      "weight": true,
+      "chain": true,
+      "evidence": true,
+      "layout": true
+    },
+    "first": "1897951",
+    "ranked": 280,
+    "ranking_sha256": "8992688bcdfe48f0d1c3d65d544104364e8b1f41a7e723452559704c59bad134",
+    "citations": 11,
+    "comments": 5,
+    "reused": 280,
+    "roles": [
+      "requirement",
+      "recommendation",
+      "verification"
+    ],
+    "usage": {
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_ms": 6084
+    }
+  },
+  {
+    "city": "北京",
+    "version": 1,
+    "mode": "local",
+    "checks": {
+      "verified": true,
+      "context": true,
+      "scoring": true,
+      "budget": true,
+      "members": true,
+      "ownership": true,
+      "chain": true,
+      "evidence": true,
+      "layout": true
+    },
+    "first": "5502118",
+    "ranked": 6,
+    "ranking_sha256": "e8e24562312385cfc3f8cdaf8f3b1635196b545b283c77e720ec2d704061e9d7",
+    "citations": 13,
+    "comments": 7,
+    "reused": 0,
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ],
+    "usage": {
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_ms": 5089
+    }
+  },
+  {
+    "city": "成都",
+    "version": 1,
+    "mode": "local",
+    "checks": {
+      "verified": true,
+      "context": true,
+      "scoring": true,
+      "budget": true,
+      "members": true,
+      "ownership": true,
+      "chain": true,
+      "evidence": true,
+      "layout": true
+    },
+    "first": "528648",
+    "ranked": 5,
+    "ranking_sha256": "2cfff520adcbad41243fa711541ccda4698c7df6a7eec79547b1b26cea32769b",
+    "citations": 15,
+    "comments": 9,
+    "reused": 0,
+    "roles": [
+      "requirement",
+      "restaurant",
+      "recommendation",
+      "verification"
+    ],
+    "usage": {
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "elapsed_ms": 454
+    }
+  }
+]

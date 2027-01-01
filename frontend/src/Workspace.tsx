@@ -6,7 +6,7 @@ import { Map as MapIcon, Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House,
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
-import { appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { clarificationOptions, tradeoffNote, appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -41,7 +41,10 @@ function recentSessions(): Recent[] {
 }
 const skillNames:Record<string,string>={
   "intent-understanding":"聚餐意图","conversation-update":"多轮修改",
-  "member-management":"成员管理","dietary-restrictions":"饮食限制"
+  "member-management":"成员管理","dietary-restrictions":"饮食限制",
+  "snapshot-search":"快照检索","review-counterexamples":"评论与反例",
+  "group-tradeoff":"多人取舍","grounded-decision":"评分与引用",
+  "independent-audit":"独立回查","dietary-uncertainty":"饮食风险核对"
 };
 const pageSize = 6;
 const bucketIcons = {ranking: CircleCheck, pending: CircleHelp};
@@ -199,6 +202,10 @@ function Evidence({view, row, shop, sampled, cache, close}: {
 
   function review(r: Detail["reviews"][number]) {
     const labels=[r.cited?"评分引用":"",support.has(r.review_id)?"菜品线索":""].filter(Boolean);
+    for(const [aspect,signal] of Object.entries(r.signals??{})) {
+      const direction={positive:"正向",negative:"反例",mixed:"正反并存"}[signal];
+      labels.push(aspect+" · "+direction);
+    }
     return <blockquote key={r.review_id}>{r.excerpt}<small>{labels.join(" · ")||"抽样未引用"} · 评论 {r.review_id}</small></blockquote>;
   }
 
@@ -249,6 +256,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
     </section>}
     {row.scores.length > 0 && <section className="member-scores">
       <h3>成员匹配度</h3>
+      {tradeoffNote(row) && <p>{tradeoffNote(row)}</p>}
       {row.scores.map(s => <div className="member-line" key={s.member_id}>
         <strong>{s.member_id}</strong><span>{score(s.lower)}–{score(s.upper)} 分</span>
         <progress aria-label={s.member_id + " 的匹配分下界"} value={s.lower} max={100}/>
@@ -260,6 +268,8 @@ function Evidence({view, row, shop, sampled, cache, close}: {
     {!sampled ? <p>该店在硬约束检查阶段已分流，未抽取评论。</p> : error ? <p role="alert">{error}</p> :
       !detail ? <p role="status">正在查询门店信息…</p> : <>
         <p>已引用 {cited.length} 条，共抽样 {detail.reviews.length} 条</p>
+        {cited.some(r=>Object.keys(r.signals??{}).length>0) &&
+          <small>方向按整条评论识别，摘录可能省略部分内容。存在反例时，单条好评不能代表共识。</small>}
         {cited.map(review)}
         {remaining > 0 && <details onToggle={e => expand(e.currentTarget.open)}>
           <summary>查看未引用的抽样评论（{remaining}）</summary>
@@ -436,7 +446,7 @@ const Log = memo(function Log({view}: {view:Session}) {
       <small>{view.mode==="dsh"?"DeepSeek Flash · 用量按收到的模型回执统计。":"本地模式不调用外部模型。"}单独运行不计入本轮。</small>
       {usageOpen && view.usage.attempts.map(a=><div key={a.task_id + "/" + a.attempt}>
         <b>{label(a.role)} · 第 {a.attempt} 次尝试</b>　{a.elapsed_ms} ms
-        {a.skills?.length ? <p>需求技能 · {a.skills.map(name=>skillNames[name]??name).join("、")}</p> : null}
+        {a.skills?.length ? <p>已加载技能 · {a.skills.map(name=>skillNames[name]??name).join("、")}</p> : null}
         <p>{usageText(a)}</p>
       </div>)}
     </details>}
@@ -647,6 +657,10 @@ export function Workspace() {
             {questions.length > 0 && <div className="diff followup" role="status" id={promptId}>
               <strong>请补充</strong>
               {questions.map(question => <div key={question}>{question}</div>)}
+              {clarificationOptions(questions).map(reply=><button key={reply} type="button"
+                className="reply-option" disabled={busy} title="填入草稿，确认后再发送"
+                onClick={()=>{write(text.trim() ? text.trim()+"，"+reply : reply); composer.current?.focus()}}>
+                {reply}</button>)}
             </div>}
             <form onSubmit={submit}>
               <textarea ref={composer} aria-label="聚餐需求" aria-describedby={questions.length ? promptId : undefined} rows={2} disabled={busy} value={text} onChange={e => write(e.target.value)}

@@ -74,7 +74,7 @@ export type Detail = {
   latitude?: number | null; longitude?: number | null;
   dish_highlights?: {name:string; count:number; source:"dishes"|"reviews"}[];
   business: Shop; run_id: string; snapshot_id: string; task_ids: string[];
-  reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean }[];
+  reviews: { evidence_id: string; review_id: number; excerpt: string; cited: boolean; signals?: Record<string,"positive"|"negative"|"mixed"> }[];
 };
 
 export function verified(view: Session) {
@@ -102,6 +102,7 @@ export function scoreSummary(d: Decision) {
 // Use the same verified references as the decision. Repeated wishes share a
 // single observation count, even when the whole party wants the same thing.
 export function matchFacts(view:Session, d:Decision) {
+  const cited = new Set(d.evidence_refs);
   const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string}>();
   for (const m of view.insights?.matches ?? []) {
     if (m.business_id !== d.business_id) continue;
@@ -109,7 +110,8 @@ export function matchFacts(view:Session, d:Decision) {
     if (!person) continue;
     const negative = person.dislikes.includes(m.preference);
     if (!negative && !person.preferences[m.preference]) continue;
-    const raw = m.evidence_refs.length ? m.verdict : "UNKNOWN";
+    const grounded = m.evidence_refs.length && m.evidence_refs.every(ref=>cited.has(ref));
+    const raw = grounded ? m.verdict : "UNKNOWN";
     const state = negative && raw!=="UNKNOWN" ? (raw==="PASS"?"FAIL":"PASS") : raw;
     const label = (negative?"避开":"")+m.preference;
     const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
@@ -210,4 +212,35 @@ export function appendEvents(view: Session, page: {run_id: string; next_seq: num
 export function context(view: Session) {
   const {session_id, run_id, request_version, snapshot_id} = view;
   return { session_id, run_id, request_version, snapshot_id, task_id: "probe-" + crypto.randomUUID() };
+}
+
+
+export function clarificationOptions(questions:string[]) {
+  const options = new Set<string>();
+  for(const q of questions) {
+    if(q.includes("是否接受部分匹配")) options.add("接受部分匹配");
+    if(q.includes("这次优先") && q.includes("两种都可以")) options.add("两种都可以");
+    if(q.includes("距离筛选需要") || q.includes("距离上限是多少")) options.add("取消距离限制");
+    if(q.includes("是否只看历史")) options.add("只看历史");
+    if(q.includes("是否按人数均摊")) options.add("按人数均摊");
+    if(q.includes("是人均预算还是总预算")) {
+      options.add("人均预算");
+      options.add("总预算，按人数均摊");
+    }
+    if(q.includes("必选菜系没有交集") || q.includes("请调整必选菜系")) options.add("取消必选菜系");
+  }
+  return [...options];
+}
+
+export function tradeoffNote(row:Decision) {
+  if(row.group_score==null || row.scores.length<2 || !row.evidence_refs.length) return "";
+  const lows=row.scores.map(s=>s.lower);
+  const min=Math.min(...lows);
+  const mean=lows.reduce((x,y)=>x+y,0)/lows.length;
+  const num=(v:number)=>Number(v.toFixed(2));
+  const summary="成员下界平均 "+num(mean)+" 分，最低 "+num(min)+" 分，群体偏好分 "+num(row.group_score)+"。";
+  if(min===Math.max(...lows)) return summary;
+  const least=row.scores.filter(s=>s.lower===min);
+  return summary+"建议先和"+least.map(s=>s.member_id).join("、")+
+    (least.some(s=>s.upper>s.lower)?"核对缺少证据的偏好。":"确认能否接受这项取舍。");
 }

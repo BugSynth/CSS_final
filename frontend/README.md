@@ -98,3 +98,7 @@ corepack pnpm@11.28.5 dev --host 127.0.0.1 --port 5177 --strictPort
 node --test rules.test.mjs session.test.mjs
 corepack pnpm@11.28.5 build
 ```
+
+## Day 22 桌面验收
+
+[交互验收](../experiments/results/day22/README.md)覆盖跨页收藏与离线位置对比。澄清按钮将候选回复追加到草稿，须用户主动发送。已核验详情按分数下界解释群体取舍，评论按所引用方面标出正向、反例或正反并存。技能名位于折叠的本轮执行记录。前端目录内使用 Node 24 执行 node --test *.test.mjs，构建见上文。

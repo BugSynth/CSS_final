@@ -186,11 +186,12 @@ test("推荐依据按店、成员和喜恶方向核对，区分证据不足和�
   const view={request:{members:["甲","乙"].map(member_id=>({member_id,preferences:{"安静":1},dislikes:[]})),
     target_avg_cost_cny:80,max_avg_cost_cny:120},insights:{matches:[{...match,member_id:"甲"},{...match,member_id:"乙"},
     {...match,member_id:"甲",business_id:"other"}]}};
-  const row={business_id:"s",scores:[{lower:100,upper:100}]};
+  const row={business_id:"s",evidence_refs:match.evidence_refs,scores:[{lower:100,upper:100}]};
   assert.equal(matchTier(row),"full");
   assert.equal(matchTier({scores:[{lower:75,upper:100}]}),"partial");
   assert.equal(matchTier({scores:[{lower:75,upper:75}]}),"tradeoff");
   assert.equal(matchFacts(view,row).length,1);
+  assert.equal(matchFacts(view,{...row,evidence_refs:[]})[0].state,"UNKNOWN");
   assert.equal(matchFacts(view,row)[0].source,"2 条评论");
   view.request.members[1].dislikes=["安静"];
   assert.equal(matchFacts(view,row)[1].state,"FAIL");
@@ -209,4 +210,18 @@ test("首选对比限定为同榜已知的两家，预算和质量区分解释",
   assert.match(compareTop(view,rows,a,b),/质量分更高/);
   assert.equal(compareTop(view,rows,b,a),"");
   assert.equal(compareTop(view,rows.slice(0,1),a,b),"");
+});
+
+test("澄清草稿仅提供已知回复，不代替用户解除过敏限制",async()=>{
+  const {clarificationOptions}=await import("./src/session.ts");
+  assert.deepEqual(clarificationOptions(["距离筛选需要同源起点","是否按人数均摊？","请确认过敏限制"]),
+    ["取消距离限制","按人数均摊"]);
+  assert.deepEqual(clarificationOptions(["用户输入","她是谁？"]),[]);
+});
+test("取舍解释直接读取群体分，缺少引用则不展示",async()=>{
+  const {tradeoffNote}=await import("./src/session.ts");
+  const row={scores:[{member_id:"甲",lower:100,upper:100},{member_id:"乙",lower:50,upper:90}],
+    group_score:62.5,evidence_refs:["e"]};
+  assert.match(tradeoffNote(row),/75.*50.*62.5.*乙.*缺少证据/);
+  assert.equal(tradeoffNote({...row,evidence_refs:[]}),"");
 });

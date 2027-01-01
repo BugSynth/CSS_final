@@ -344,3 +344,11 @@
 .shortlist th small { color:#296749; }
 .shortlist th small[data-pending=true], .short-warning { color:#94521d; }
 .short-name { color:#853623; text-align:left; font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+
+.local .reply-option {
+  margin: 6px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line);
+  border-radius: 16px; color: var(--brand); background: white; font-size: 13px;
+}
+.local .reply-option:hover, .local .reply-option:focus-visible {
+  border-color: var(--brand); background: #fff6ee;
+}
