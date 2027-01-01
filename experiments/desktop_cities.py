@@ -109,6 +109,33 @@ def submit(page, city, version, message, mode, previous):
     return row, (view["session_id"], view["run_id"])
 
 
+def check_modes(browser, url):
+    # Only the health signal is simulated. Reject every write, including a stray paid request.
+    page = browser.new_page(viewport={"width": 1440, "height": 960})
+    writes = []
+    def intercept(route):
+        if route.request.method != "GET":
+            writes.append(route.request.method)
+            return route.abort()
+        if route.request.url.endswith("/api/health"):
+            return route.fulfill(status=200, headers={"X-Hexi-Model": "deepseek-flash"})
+        route.continue_()
+    page.route("**/*", intercept)
+    page.goto(url)
+    page.locator(".model-note").get_by_text("按量计费").wait_for()
+    assert page.get_by_role("button", name="AI 多智能体").get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="离线规则").click()
+    page.reload()
+    page.get_by_role("button", name="新建聚餐").click()
+    assert page.locator(".engines [aria-pressed=true]").inner_text() == "离线规则"
+    page.goto(url+"/?mode=deepseek")
+    page.locator(".model-note").get_by_text("按量计费").wait_for()
+    page.goto(url+"/?mode=local")
+    assert page.locator(".engines [aria-pressed=true]").inner_text() == "离线规则"
+    assert not writes
+    page.close()
+
+
 def run(browser, url, mode, output, baseline):
     for city, messages in CASES.items():
         page = browser.new_page(base_url=url, viewport={"width":1440, "height":960})
@@ -165,6 +192,8 @@ def main():
                 raise RuntimeError("Server unavailable")
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel="chrome", headless=True)
+                if not args.allow_paid:
+                    check_modes(browser, url)
                 run(browser, url, "dsh" if args.allow_paid else "local", args.output, args.baseline)
                 browser.close()
         finally:

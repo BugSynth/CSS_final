@@ -10,7 +10,15 @@ import { probeSummary, skillText, clarificationOptions, tradeoffNote, appendEven
 import "./workspace.css";
 
 const api = httpClient();
-const initialMode = new URLSearchParams(location.search).get("mode")==="deepseek" ? "dsh" : "local";
+type Mode = "local"|"dsh";
+const preferenceKey = "hexi.mode";
+function preferredMode(): Mode|undefined {
+  const value=new URLSearchParams(location.search).get("mode");
+  if(value==="deepseek" || value==="dsh") return "dsh";
+  if(value==="local") return "local";
+  const saved=sessionStorage.getItem(preferenceKey);
+  return saved==="local" || saved==="dsh" ? saved : undefined;
+}
 const examples = [
   ["朋友聚餐", "上海两人聚餐，甲喜欢本帮菜权重2和安静权重1，乙喜欢本帮菜，人均最多80元。", Users],
   ["同事午餐", "我们三个人在成都吃午饭，小林想吃川菜，小周喜欢性价比高，小陈喜欢服务好，每人最多60元。", Wallet],
@@ -464,17 +472,28 @@ const Log = memo(function Log({view}: {view:Session}) {
 
 export function Workspace() {
   const [view,setView]=useState<Session>();
-  const [mode,setMode]=useState<"dsh"|"local">(initialMode);
+  const [choice,setChoice]=useState(preferredMode);
+  const [probeFailed,setProbeFailed]=useState(false);
+  function choose(value:Mode) {
+    sessionStorage.setItem(preferenceKey,value);
+    setChoice(value);setFrames(undefined);warn("");
+  }
   const [ready,setReady]=useState<boolean>();
   const [settings,setSettings]=useState(false);
   const [frames,setFrames]=useState<Progress[]>();
+  const mode:Mode=view ? (view.mode==="dsh"?"dsh":"local") : choice ?? (ready?"dsh":"local");
+  const checking=!view && !choice && ready===undefined;
   const online=mode==="dsh";
   useEffect(()=>{
     // Other tabs share the service. Ignore stale probes after a settings change.
     let version=0;
     function refresh() {
       const current=++version;
-      void api.model().catch(()=>false).then(value=>{if(current===version) setReady(value);});
+      void api.model().then(value=>{
+        if(current===version) {setProbeFailed(false);setReady(value);}
+      }).catch(()=>{
+        if(current===version) {setProbeFailed(true);setReady(false);}
+      });
     }
     if(settings) return;
     refresh();
@@ -503,14 +522,14 @@ export function Workspace() {
       const next=await task();
       if(id!==ticket.current) return;
       if((next.mode!=="local" && next.mode!=="dsh") || next.snapshot_id!=="dianping-cn-v1") throw Error("会话来源不匹配，已停止展示。");
-      setMode(next.mode);setFrames(undefined);
+      setFrames(undefined);
       setView(next);setStrategy(next.strategy);
       versions(next,sessionStorage,true);
       sessionStorage.setItem(saved,next.session_id);
       const entry = {
         id: next.session_id,
         title: [next.request.city || "待确认城市", next.request.members.length + " 人",
-          next.mode==="dsh"?"DeepSeek":"本地", names[next.strategy], "V"+next.request_version, statuses[next.status]].join(" · "),
+          next.mode==="dsh"?"AI 多智能体":"离线规则", names[next.strategy], "V"+next.request_version, statuses[next.status]].join(" · "),
       };
       const updated = [entry, ...recent.filter(r=>r.id!==entry.id)].slice(0,10);
       setRecent(updated);
@@ -563,6 +582,7 @@ export function Workspace() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const msg = text.trim();
+    if(checking) return;
     if (!busy && msg && online) {
       if(!ready) return;
       const id=ticket.current+1;
@@ -587,7 +607,7 @@ export function Workspace() {
     <main className="wrap local">
       <section className="hero workspace-hero">
         <div className="hero-copy">
-          <div className="over"><span/>{online?"DeepSeek Flash":"本地模式"}<em>/</em>{names[strategy]}</div>
+          <div className="over"><span/>{checking?"检查运行模式…":online?"AI 多智能体 · DeepSeek Flash":"离线规则"}<em>/</em>{names[strategy]}</div>
           <h1>{q?.city && q.members.length ? q.city + " · " + q.members.length + " 人聚餐" : "这顿饭，一起选"}</h1>
           {q ? <div className="chips">
             {q.city && <span><MapPin/>{q.city}</span>}
@@ -602,8 +622,8 @@ export function Workspace() {
           <div className="heading">
             <h2 id="collaboration-title"><MessagesSquare/>协作工作台</h2>
             {!view && <div className="engines" role="group" aria-label="运行模式">
-              <button disabled={busy} aria-pressed={!online} onClick={()=>{setMode("local");setFrames(undefined);warn("");}}>本地</button>
-              <button disabled={busy} aria-pressed={online} onClick={()=>{setMode("dsh");warn("");}}>DeepSeek</button>
+              <button disabled={busy} aria-pressed={!online} onClick={()=>choose("local")}>离线规则</button>
+              <button disabled={busy} aria-pressed={online} onClick={()=>choose("dsh")}>AI 多智能体</button>
             </div>}
             {view && <div className="panel-actions">
               <button className="faint icon-button" aria-label="刷新会话" title="刷新会话" disabled={busy}
@@ -611,7 +631,8 @@ export function Workspace() {
               <button className="faint" disabled={busy} onClick={() => { show(""); setRawProbe(""); setProbeEdit(""); open(true); }}><Code2/>单独运行</button>
             </div>}
           </div>
-          {online && <div className="model-note">
+          {probeFailed && <div role="alert" className="model-note">无法读取本机模型状态，请检查服务或刷新。可新建离线聚餐。</div>}
+          {online && !probeFailed && <div className="model-note">
             {ready===false ? <strong role="alert">请在右上角「设置」中启用 DeepSeek。</strong> :
              ready===undefined ? "检查本机配置中…" : <>
               <strong>按量计费</strong> 需求、历史需求和工具摘要会发给 DeepSeek，原始评论留在本机。
@@ -662,7 +683,7 @@ export function Workspace() {
                 onKeyDown={e => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) e.currentTarget.form?.requestSubmit();
                 }}/>
-              <button className="primary" aria-label={online?"发送给 DeepSeek，按量计费":"发送"} disabled={busy || !text.trim() || (online && !ready)}><ArrowUp/><span>{online?"发送 · 计费":"发送"}</span></button>
+              <button className="primary" aria-label={online?"发送给 DeepSeek，按量计费":"发送"} disabled={checking || busy || !text.trim() || (online && !ready)}><ArrowUp/><span>{online?"发送 · 计费":"发送"}</span></button>
             </form>
             {busy && <p role="status">{online && frames?"DeepSeek 执行中，请勿刷新或重复提交。":"正在处理请求…"}</p>}
             {error && <p role="alert">{error}</p>}

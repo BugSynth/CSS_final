@@ -193,7 +193,7 @@ export default function Demo() {
             </b>
             合席
           </div>
-          <a className="faint" href="./">返回本地会话</a>
+          <a className="faint" href="./">返回工作台</a>
           <button className="link" onClick={() => open("版本记录")}>
             <History />
             版本记录

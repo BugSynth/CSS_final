@@ -179,7 +179,7 @@ export function RunJournal({view,frames,interrupted,version}:{
       onClose={()=>{show(false);select(undefined);}} onClick={e=>{if(e.target===dialog.current)dialog.current.close();}}>
       {open&&<div className="journal-wrap">
         <header><h2>完整流程与日志</h2>
-          {view&&<span>{modes[view.strategy]} · {view.mode==="dsh"?"DeepSeek":"本地"}</span>}
+          {view&&<span>{modes[view.strategy]} · {view.mode==="dsh"?"AI 多智能体":"离线规则"}</span>}
           {options.length>1?<select aria-label="日志版本" value={past?.version??version}
             onChange={e=>{setInitial(undefined);select(+e.target.value);}}>{options.map(o=><option key={o.id} value={o.version}>需求 V{o.version}{o.version===version?" · 当前":""}</option>)}</select>:
             <span>需求 V{version}</span>}

@@ -130,7 +130,8 @@ export function httpClient(base = "/api") {
       call("/runs/" + id(run) + "/events?after_seq=" + after_seq),
     model: async () => {
       const response=await fetch(base+"/health",{cache:"no-store"});
-      return response.ok && response.headers.get("X-Hexi-Model")==="deepseek-flash";
+      if(!response.ok) throw Error("模型状态不可用");
+      return response.headers.get("X-Hexi-Model")==="deepseek-flash";
     },
     live: (message:string, strategy:Strategy, previous:Session|undefined, step:(e:Progress)=>void) =>
       previous ? live(base+"/sessions/"+id(previous.session_id)+"/messages",
