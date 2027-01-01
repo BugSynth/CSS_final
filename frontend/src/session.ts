@@ -218,6 +218,8 @@ export function context(view: Session) {
 export function clarificationOptions(questions:string[]) {
   const options = new Set<string>();
   for(const q of questions) {
+    if(q.includes("请确认用餐人数和成员名单") || q.includes("本轮加入或退出")) options.add("保留原名单");
+    if(q.includes("请说明新的预算上限")) options.add("保留原预算");
     if(q.includes("是否接受部分匹配")) options.add("接受部分匹配");
     if(q.includes("这次优先") && q.includes("两种都可以")) options.add("两种都可以");
     if(q.includes("距离筛选需要") || q.includes("距离上限是多少")) options.add("取消距离限制");

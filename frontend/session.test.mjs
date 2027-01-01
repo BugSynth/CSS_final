@@ -217,6 +217,8 @@ test("澄清草稿仅提供已知回复，不代替用户解除过敏限制",asy
   assert.deepEqual(clarificationOptions(["距离筛选需要同源起点","是否按人数均摊？","请确认过敏限制"]),
     ["取消距离限制","按人数均摊"]);
   assert.deepEqual(clarificationOptions(["用户输入","她是谁？"]),[]);
+  assert.deepEqual(clarificationOptions(["请确认用餐人数和成员名单。","请说明新的预算上限是多少元。"]),
+    ["保留原名单","保留原预算"]);
 });
 test("取舍解释直接读取群体分，缺少引用则不展示",async()=>{
   const {tradeoffNote}=await import("./src/session.ts");

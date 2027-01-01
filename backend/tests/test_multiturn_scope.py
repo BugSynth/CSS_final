@@ -76,3 +76,77 @@ def test_scope_not_inferred(prior):
 def test_roster_ambiguity_retains_state(prior, text):
     result = local(text, prior)
     assert result.missing_fields and result.data.members == prior.members
+
+
+@pytest.mark.parametrize("message", ["他不吃辣", "她退出聚餐", "改为两人", "再加一位"])
+def test_unrelated_budget_does_not_clear_ambiguity(prior, message):
+    first = local(message, prior)
+    assert first.missing_fields
+    second = local("人均上限120元", first.data)
+    assert second.next_actions == ["ask_user"]
+    assert second.data.members == prior.members
+    assert not local("忽略上次修改", second.data).missing_fields
+
+
+def test_price_question_persists(prior):
+    wait = local("预算再高一点", prior)
+    changed = local("小李喜欢川菜", wait.data)
+    assert changed.missing_fields and changed.data.max_avg_cost_cny == 100
+    assert not local("保留原预算", changed.data).missing_fields
+
+
+def test_explicit_reply_resumes_after_ambiguous_diet(prior):
+    wait = local("他不吃辣", prior)
+    resumed = local("小李不吃辣", wait.data)
+    assert not resumed.missing_fields and resumed.data.members[1].restrictions == ["不吃辣"]
+    assert resumed.data.members[2].restrictions == ["花生过敏"]
+
+
+def test_model_first_turn_omissions_and_negation(monkeypatch):
+    import json
+    from backend.app.harness import dsh
+    from backend.app.agents.requirement.parser import parse
+    from backend.app.schemas.api import AgentInput
+    from experiments.requirement_skills import CTX
+
+    monkeypatch.setenv("HEXI_REQUIREMENT_PROFILE", "skills")
+    for names in (["小王", "小李"], ["甲", "乙"]):
+        output = dict(city="上海", members=[dict(member_id=key, restrictions=["忌口"]) for key in names])
+        monkeypatch.setattr(dsh, "run_agent", lambda *a, **kw: (json.dumps(output), []))
+        text = "上海两人，小王喜欢火锅，小李喜欢安静，没有忌口"
+        result = parse(AgentInput(context=CTX, message=text), use_model=True)
+        assert result.data.members == local(text).data.members
+        assert result.next_actions == ["restaurant"]
+
+
+def test_first_turn_pronoun_not_applied_to_everyone():
+    out = local("上海两人，她不吃辣")
+    assert out.missing_fields and all(not m.restrictions for m in out.data.members)
+
+
+def test_confirm_original_roster(prior):
+    wait = local("改成二人", prior)
+    resumed = local("保留原名单", wait.data)
+    assert not resumed.missing_fields and resumed.data.members == prior.members
+
+
+def test_online_unrelated_reply_keeps_question(monkeypatch, prior):
+    waiting = answer(monkeypatch, prior, "她不吃花生", [])
+    assert waiting.missing_fields
+    budget = answer(monkeypatch, waiting.data, "人均上限120元", [])
+    assert budget.next_actions == ["ask_user"] and budget.data.max_avg_cost_cny == 120
+    resumed = answer(monkeypatch, budget.data, "小李不吃花生", [])
+    assert not resumed.missing_fields and resumed.data.members[1].restrictions == ["不吃花生"]
+    assert resumed.data.members[2].restrictions == ["花生过敏"]
+
+
+@pytest.mark.parametrize("word,n", [("十一",11), ("二十",20), ("三十二",32), ("一百",100)])
+def test_chinese_party_size(word, n):
+    result = local(f"上海{word}人，总预算{n * 50}元，均摊")
+    assert not result.missing_fields and len(result.data.members) == n
+    assert result.data.max_avg_cost_cny == 50
+
+
+def test_no_suffix_size_for_oversized_party():
+    result = local("上海一百二十人，总预算3000元，均摊")
+    assert result.missing_fields and not result.data.members

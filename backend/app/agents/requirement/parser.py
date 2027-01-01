@@ -39,7 +39,7 @@ PROMPT = """按聚餐对话提取城市、所有成员、硬性菜系和未决�
 不要推荐餐厅。预算、坐标、距离和缺失项由程序另行处理，questions 只放其他冲突。
 """
 LABELS = "甲乙丙丁戊己庚辛壬癸"
-COUNT = re.compile(r"(\d+|[一二两三四五六七八九十])\s*(?:个)?(?:人|位)(?!民币)")
+COUNT = re.compile(r"(\d+|[零一二两三四五六七八九十百千]+)\s*(?:个)?(?:人|位)(?!民币)")
 DISTANCE = re.compile(r"(\d+(?:\.\d+)?)\s*(公里|千米|米|km|m)(?![a-z])", re.I)
 MONEY = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块|人民币)")
 NUMBER = r"(\d+(?:\.\d+)?)(?![\d.]|\s*(?:个?人|位|米|公里|千米|km|m))"
@@ -70,7 +70,17 @@ def party_size(text: str) -> int | None:
     if not match:
         return None
     value = match[1].replace("两", "二")
-    return int(value) if value.isdigit() else "一二三四五六七八九十".index(value) + 1
+    if value.isdigit():
+        return int(value) if len(value) <= 3 else 101
+    if value == "一百":
+        return 100
+    digits = "零一二三四五六七八九"
+    if len(value) == 1 and value in digits:
+        return digits.index(value)
+    tens = re.fullmatch(r"([一二三四五六七八九]?)十([一二三四五六七八九]?)", value)
+    if tens:
+        return 10 * digits.index(tens[1] or "一") + digits.index(tens[2] or "零")
+    return 0  # Unknown or unsupported count triggers the same bounded clarification.
 
 
 NO_RESTRICTION = re.compile(r"(?:对[^，,。；;]{1,8}不|没有人|没有|无人|没人|无|都不|均不|不)(?:任何|食物|食材)?(?:过敏|忌口)(?:史|情况)?(?=[，,。；;！!?？、\s]|$)")
@@ -147,6 +157,35 @@ def clauses(text):
             yield names, part[start:].strip()
 
 
+AMBIGUOUS = "请说明具体是哪位成员，并重复完整修改。"
+ROSTER = "请确认本轮加入或退出的成员姓名。"
+COUNT_MISMATCH = "请确认用餐人数和成员名单。"
+EDITS = "请明确要增减的成员姓名或要修改的具体偏好。"
+PRICE_CHANGE = "请说明新的预算上限是多少元。"
+
+
+def unresolved(previous, members, text):
+    """A budget-only reply cannot resolve an unanswered member or dietary question."""
+    if not previous:
+        return []
+    pending = previous.pending_questions
+    unchanged = {m.member_id for m in members} == {m.member_id for m in previous.members}
+    outstanding = []
+    if not re.search("忽略上次修改", text):
+        if unchanged and party_size(text) is None and not re.search("保留原名单|保持原名单", text):
+            if COUNT_MISMATCH in pending:
+                outstanding.append(COUNT_MISMATCH)
+            if ROSTER in pending:
+                outstanding.append(ROSTER)
+        if not (any(m.member_id in text for m in members + previous.members) and
+                re.search(VERB + "|过敏|加入|再加|移除|退出|不来|来不了|不去|不参加|也来|也去|权重", text)):
+            outstanding.extend(q for q in (AMBIGUOUS, EDITS) if q in pending)
+    if PRICE_CHANGE in pending and not (MONEY.search(text) or BUDGET.search(text)
+                                        or re.search("预算不限|不限预算|预算不变|保留原预算|取消预算", text)):
+        outstanding.append(PRICE_CHANGE)
+    return outstanding
+
+
 def local_details(text: str, previous: GroupRequest | None) -> Details:
     city = next((c for c in ("上海", "北京", "成都") if c in text), None)
     people = {m.member_id: m.model_copy(deep=True) for m in previous.members} if previous else {}
@@ -158,17 +197,18 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
     if previous and (re.search(r"(?:再加|新增|带上|加上|减少|少了)\s*(?:一位|一个人?|1位|1个人?)(?=$|[，,。；;！!\s])", text)
                      or re.search(r"(?:不想|不要|别|不|不用)(?:去掉|移除|删除|新增|加入|带上|再加|取消|撤销)", text)):
         return Details(city=city or previous.city, members=list(people.values()),
-                       required_cuisines=previous.required_cuisines, questions=["请确认本轮加入或退出的成员姓名。"])
-    if previous and len(people) > 1 and re.search(r"(?:^|[，,。；;\s])(?:他|她|那位|其中一人)(?:也|还|想|不|喜欢|对|忌|取消|改)", text):
+                       required_cuisines=previous.required_cuisines, questions=[ROSTER])
+    ambiguous = re.compile(r"(?:^|[，,。；;\s])(?:他|她|那位|其中一人)(?:也|还|想|不|喜欢|对|忌|取消|改|退出|来不了|参加|加入)")
+    if previous and len(people) > 1 and ambiguous.search(text):
         return Details(city=city or previous.city, members=list(people.values()),
-                       required_cuisines=previous.required_cuisines, questions=["请说明具体是哪位成员。"])
+                       required_cuisines=previous.required_cuisines, questions=[AMBIGUOUS])
     text = re.sub(rf"(?:去掉|取消|撤销|删除)({NAME})的([^，,。；;]+?)偏好", r"\1取消\2偏好", text)
     if previous:
         text = re.sub(rf"(?:再加|新增|带上|加上|加入)(?:一位|一个)?({NAME})(?=[，,。；;！!\s]|$)", r"\1也来", text)
         text = re.sub(rf"(?:去掉|移除|删除)({NAME})(?=[，,。；;！!\s]|$)", r"\1退出", text)
         if re.search(r"(?:也来|也去|参加|退出|不来|来不了)(?:了|聚餐)?(?:吗|么|吧|[?？])", text):
             return Details(city=city or previous.city, members=list(people.values()),
-                           required_cuisines=previous.required_cuisines, questions=["请确认本轮加入或退出的成员姓名。"])
+                           required_cuisines=previous.required_cuisines, questions=[ROSTER])
         for person in previous.members:
             if person.restrictions and re.search(re.escape(person.member_id) + r"[^，,。；;]*(?:不过敏|没有过敏|不忌口|没有忌口)", text):
                 questions.append("与已有饮食限制可能冲突，请确认成员和具体限制，暂时保留原限制。")
@@ -177,7 +217,7 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
             who, action = match.groups()
             if who in roster:
                 return Details(city=city or previous.city, members=previous.members,
-                               required_cuisines=previous.required_cuisines, questions=["请确认本轮加入或退出的成员姓名。"])
+                               required_cuisines=previous.required_cuisines, questions=[ROSTER])
             roster.add(who)
             if action in ("也来", "也去", "一起去", "加入"):
                 people.setdefault(who, Member(member_id=who))
@@ -198,7 +238,7 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
         for name in names:
             if previous and previous.members and name not in people and not (count and count > len(people)):
                 return Details(city=city or previous.city, members=[m.model_copy(deep=True) for m in previous.members],
-                               required_cuisines=previous.required_cuisines, questions=["请确认本轮加入或退出的成员姓名。"])
+                               required_cuisines=previous.required_cuisines, questions=[ROSTER])
             people.setdefault(name, Member(member_id=name))
     if count and len(people) > count:
         questions.append("人数和列出的成员不一致，请确认保留哪些成员及限制。")
@@ -230,6 +270,9 @@ def local_details(text: str, previous: GroupRequest | None) -> Details:
                 for person in active:
                     if diet not in person.restrictions:
                         person.restrictions.append(diet)
+            continue
+        if len(people) > 1 and ambiguous.search(clause):
+            questions.append(AMBIGUOUS)
             continue
         if CLEAR.search(clause):
             required = []
@@ -418,14 +461,14 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
                                   Update, trace=trace)
             try:
                 updated = apply_update(prior, text, response)
-                if any(q in local.questions for q in ("请说明具体是哪位成员。", "请确认本轮加入或退出的成员姓名。")):
+                if AMBIGUOUS in local.questions or ROSTER in local.questions:
                     raise ValueError("ambiguous_subject")
                 if re.fullmatch(r"(?:现在|一共|总共|改为|改成|人数改为|人数改成)?\s*" + COUNT.pattern + r"[。！!\s]*", text):
                     updated = local.members
                 check_coverage(prior, text, updated, local.members)
             except ValueError:
                 updated = [member.model_copy(deep=True) for member in prior.members]
-                questions["members"] = "请明确要增减的成员姓名或要修改的具体偏好。"
+                questions["members"] = next((q for q in (ROSTER, AMBIGUOUS) if q in local.questions), EDITS)
             details = Details(city=local.city, members=updated, required_cuisines=local.required_cuisines,
                               questions=response.questions)
         else:
@@ -445,12 +488,24 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
                         member.restrictions.append(item)
         if not response.questions and not response.operations and re.search(
                 r"不来了|来不了|不参加|退出聚餐|再加一[位个人]|也来[，,。！!]|也来$", text):
-            questions["members"] = "请确认本轮加入或退出的成员姓名。"
+            questions["members"] = ROSTER
         if re.search(r"过敏|忌口|不吃|不能吃", NO_RESTRICTION.sub("", text)) and not any(
                 m.member_id in text and m.restrictions for m in members):
             questions["restrictions"] = "请明确哪位成员有哪些过敏或忌口限制。"
     elif use_model:
         known = {m.member_id: m for m in local.members}
+        if profile == "skills" and not prior:
+            if AMBIGUOUS in local.questions:
+                members = local.members
+            # Explicit names cannot be silently replaced by anonymous slots.
+            named = {name for names, _ in clauses(text) for name in names}
+            if named - {m.member_id for m in members}:
+                members = local.members
+            # A negative declaration by itself is not a dietary restriction.
+            if NO_RESTRICTION.search(text) and not re.search(
+                    "忌|过敏|不吃|不能吃|禁食|素食|吃素|纯素|蛋奶素|清真|乳糖|麸质", NO_RESTRICTION.sub("", text)):
+                for member in members:
+                    member.restrictions = []
         if prior and not set(known).issubset({m.member_id for m in members}):
             members = local.members
         if not members or (party_size(text) and len(members) != party_size(text)):
@@ -458,6 +513,12 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
         for member in members:
             if member.member_id in known:
                 known_member = known[member.member_id]
+                if profile == "skills" and not prior and known_member.preferences:
+                    for wish, weight in known_member.preferences.items():
+                        if wish in member.dislikes:
+                            questions["preference"] = "请确认成员喜欢或希望避开的具体偏好。"
+                            member.dislikes.remove(wish)
+                        member.preferences[wish] = weight
                 if prior or known_member.dislikes or re.search("权重|更喜欢|最喜欢|非常喜欢|比较喜欢", text):
                     member.preferences = {**member.preferences, **known_member.preferences}
                     member.dislikes = list(dict.fromkeys(member.dislikes + known_member.dislikes))
@@ -486,15 +547,18 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
         if re.search(r"(再加|新增|带上|少了|加上|减少)", text) and not re.search("一共|现在共|总共", text):
             stated = None
     if stated is not None and stated != len(members):
-        questions["members"] = "请确认用餐人数和成员名单。"
+        questions["members"] = COUNT_MISMATCH
     confirmed = stated == len(members) or (not stated and len(local.members) == len(members))
     if incremental and not stated and "members" not in questions:
         confirmed = True
+    pending = unresolved(prior, members, text)
+    if COUNT_MISMATCH in pending or ROSTER in pending:
+        questions.setdefault("members", COUNT_MISMATCH if COUNT_MISMATCH in pending else ROSTER)
     if "members" in questions or any("人数" in q for q in local.questions):
         confirmed = False
     target, amount = budget(history, len(members) if confirmed else 0, questions)
     if re.search(r"(?:预算|上限|人均)[^，。；,]{0,6}(?:再高一点|稍高|高一点|宽松一点|再低一点)", text) and not MONEY.search(text):
-        questions["budget"] = "请说明新的预算上限是多少元。"
+        questions["budget"] = PRICE_CHANGE
     if (prior and "budget" not in questions and not MONEY.search(history) and not BUDGET.search(history)
             and not re.search("取消预算|不限预算|预算不限", history)):
         target, amount = prior.target_avg_cost_cny, prior.max_avg_cost_cny
@@ -519,7 +583,8 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
         questions["origin"] = "距离筛选需要同源起点坐标。可回复“取消距离限制”，再通过餐厅位置对比查看距离。"
     if REALTIME.search(history) and not re.search(r"不考虑实时|忽略实时|只看历史", history):
         questions["realtime"] = "历史快照无法确认实时营业或排队情况，是否只看历史数据？"
-    for i, question in enumerate(dict.fromkeys(local.questions + details.questions)):
+    additional = dict.fromkeys(local.questions + details.questions + pending)
+    for i, question in enumerate([q for q in additional if q not in questions.values()]):
         questions[f"clarification_{i+1}"] = question
     cuisines = details.required_cuisines
     if use_model and (CLEAR.search(text) or HARD.search(text) or (prior and not cuisines)):
