@@ -35,6 +35,7 @@ def test_offline_evidence_and_gate(sample, monkeypatch):
     url = "/api/runs/" + v["run_id"] + "/evidence/"
     assert client.get(url+"s100").status_code == 404
     detail = client.get(url+"s80").json()
+    assert [r["signals"] for r in detail["reviews"] if r["cited"]] == [{"安静": "positive"}] * 2
     assert (detail["longitude"], detail["latitude"]) == (121.47, 31.23)
     assert detail["task_ids"] == v["completed_tasks"]
     assert [e["review_id"] for e in detail["reviews"] if e["cited"]] == [2, 3]
@@ -87,7 +88,11 @@ def test_business_dsh(sample, monkeypatch, stream):
     usage = view["usage"]
     assert [a["model_calls"] for a in usage["attempts"]] == [1, 3, 2, 2]
     assert usage["attempts"][0]["skills"] == ["intent-understanding", "member-management"]
-    assert not any(a["skills"] for a in usage["attempts"][1:])
+    assert [a["skills"] for a in usage["attempts"][1:]] == [
+        ["snapshot-search", "review-counterexamples"], ["grounded-decision", "group-tradeoff"], ["independent-audit"]]
+    for attempt in usage["attempts"][1:]:
+        for name in attempt["skills"]:
+            assert "[" + name + "]" in json.dumps(server.requests)
     assert usage["model_calls"] == len(server.requests) == 8
     assert (usage["tool_calls"], usage["input_tokens"], usage["output_tokens"]) == (4, 56, 32)
     assert client.get("/api/sessions/" + view["session_id"]).json()["usage"] == usage
@@ -118,5 +123,5 @@ def test_bridge_rejects_bad_permissions_and_duplicate_calls(sample):
         assert http.post("/analyze_reviews").status_code == 409
         assert http.post("/search_restaurants").json() == {"sample_size": 1, "pending": 1}
         assert http.post("/search_restaurants").status_code == 409
-        assert set(http.post("/analyze_reviews").json()) == {"shops", "matches", "evidence"}
+        assert set(http.post("/analyze_reviews").json()) == {"shops", "matches", "evidence", "uncertain_aspects"}
     assert turn.called == ["search_restaurants", "analyze_reviews"]

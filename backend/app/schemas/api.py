@@ -124,6 +124,7 @@ class ReviewExcerpt(Contract):
     time_ms: int | None
     excerpt: str
     cited: bool
+    signals: dict[str, Literal["positive", "negative", "mixed"]] = Field(default_factory=dict)
 
 
 class DishHighlight(Contract):

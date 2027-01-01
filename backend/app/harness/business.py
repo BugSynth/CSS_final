@@ -12,6 +12,7 @@ from backend.app.harness import dsh
 from backend.app.harness.llm import ModelError
 from backend.app.orchestration.sampling import search_for
 from backend.app.schemas.api import AgentOutput
+from backend.app.skills import business as skills
 
 PLUGIN = Path(__file__).with_name("business-tools.mjs")
 
@@ -21,6 +22,8 @@ class BusinessTurn:
         self.role, self.body, self.path, self.dispatch = role, body, path, dispatch
         self.tools = dsh.TOOLS[role]
         self.called = []
+        self.summaries = []
+        self.skills = skills.select(role, body.request)
         self.sample = self.output = None
 
     def invoke(self, name):
@@ -40,13 +43,22 @@ class BusinessTurn:
             self.output = AgentOutput(**ctx.model_dump(exclude={"session_id"}), agent_name=self.role,
                                       success=True, data=data, evidence_refs=[e.evidence_id for e in data.evidence],
                                       next_actions=["recommendation"])
-            return {"shops": len(data.candidates), "matches": len(data.matches), "evidence": len(data.evidence)}
+            summary = {"shops": len(data.candidates), "matches": len(data.matches), "evidence": len(data.evidence)}
+            if "review-counterexamples" in self.skills:
+                summary["uncertain_aspects"] = sum(f.verdict == "UNKNOWN" for f in data.review_features)
+            return summary
         self.output = self.dispatch(self.role, self.body, self.path)
         if not self.output.success:
             raise ValueError("business validation failed")
         data = self.output.data
         if name == "score_restaurants":
-            return {"ranked": len(data.ranking), "pending": len(data.pending), "rejected": len(data.rejected)}
+            summary = {"ranked": len(data.ranking), "pending": len(data.pending), "rejected": len(data.rejected)}
+            if self.skills and data.ranking:
+                first = data.ranking[0]
+                summary.update(group_score=first.group_score, citations=len(set(first.evidence_refs)))
+                if "group-tradeoff" in self.skills and first.scores:
+                    summary["lowest_lower"] = min(m.lower for m in first.scores)
+            return summary
         return {"verdict": data.verdict, "issues": len(data.issues)}
 
 
@@ -66,6 +78,7 @@ def bridge(turn):
                 return
             try:
                 summary = turn.invoke(self.path.removeprefix("/"))
+                turn.summaries.append(summary)
             except (ValueError, OSError, sqlite3.Error, ArithmeticError):
                 self.send_error(409)
                 return
@@ -128,10 +141,37 @@ def verified_receipt(turn, events, code=None):
         return False
 
 
+def bound_receipts(turn, events):
+    """Check the ordered DSH transcript against actual loopback summaries."""
+    try:
+        frames = [e for e in events if e["type"].startswith("tool/")]
+        if [e["type"] for e in frames] != ["tool/call", "tool/result"] * len(turn.tools):
+            return False
+        seen = set()
+        for name, expected, c, r in zip(turn.tools, turn.summaries, frames[::2], frames[1::2], strict=True):
+            call, receipt = c["data"], r["data"]
+            message = receipt["message"]
+            if (call["name"] != name or not call["callId"] or call["callId"] in seen
+                    or json.loads(call["arguments"]) != {} or message["role"] != "tool"
+                    or message["toolCallId"] != call["callId"] or message["isError"] is not False
+                    or (call["turn"], call["step"]) != (receipt["turn"], receipt["step"])):
+                return False
+            seen.add(call["callId"])
+            block, = message["content"]
+            if block["type"] != "text" or json.loads(block["text"]) != expected:
+                return False
+        return True
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return False
+
+
 def run_business(role, body, path, dispatch, trace):
     turn = BusinessTurn(role, body, path, dispatch)
     prompt = ("请依次逐个调用以下无参数工具，每个只调用一次，不要并行：" + "、".join(turn.tools)
               + "。输入已由调度器绑定。工具失败请停止。完成后简短概述工具结果，不添加事实。")
+    if turn.skills:
+        prompt += "\n" + "\n".join(skills.instruction(name) for name in turn.skills)
+        trace.append({"type": "business/skills", "names": turn.skills})
     received = []
     try:
         with bridge(turn) as env:
@@ -159,6 +199,8 @@ def run_business(role, body, path, dispatch, trace):
         raise ModelError("invalid_tool_sequence")
     if not turn.output or not turn.output.success:
         raise ModelError("business_tool_failed")
+    if role != "verification" and not bound_receipts(turn, events):
+        raise ModelError("invalid_tool_sequence")
     if role == "verification" and not verified_receipt(turn, events):
         raise ModelError("verification_receipt_mismatch")
     return turn.output

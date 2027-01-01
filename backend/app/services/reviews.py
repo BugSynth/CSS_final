@@ -60,6 +60,16 @@ def _signals(text):
                 yield aspect, positive
 
 
+def review_signals(content, aspects):
+    """Per-comment direction for cited aspects only. A signal alone proves no consensus."""
+    hits = defaultdict(set)
+    for aspect, sign in _signals(content):
+        if aspect in aspects:
+            hits[aspect].add(sign)
+    return {key: "mixed" if len(signs) > 1 else "positive" if True in signs else "negative"
+            for key, signs in hits.items()}
+
+
 def _features(key, samples):
     votes = defaultdict(dict)
     seen = set()

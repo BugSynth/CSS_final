@@ -1965,6 +1965,18 @@
           "cited": {
             "type": "boolean",
             "title": "Cited"
+          },
+          "signals": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "positive",
+                "negative",
+                "mixed"
+              ]
+            },
+            "type": "object",
+            "title": "Signals"
           }
         },
         "additionalProperties": false,

@@ -20,6 +20,7 @@ from backend.app.harness.llm import ModelError
 from backend.app.orchestration.synthetic import REQUIRED, CASES, SCORING, SNAPSHOT, run_role
 from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, trace_events
 from backend.app.orchestration.reuse import snapshot_revision
+from backend.app.services.reviews import review_signals
 from backend.app.orchestration.review_dishes import dish_highlights, review_excerpt
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
@@ -334,6 +335,12 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         cited = {ref for group in (rec.ranking, rec.pending, rec.rejected)
                  for d in group if d.business_id == business_id for ref in d.evidence_refs}
         info = next((d.allergy for d in rec.pending if d.business_id == business_id), None)
+        aspects = {}
+        for feature in view.insights.review_features:
+            if feature.business_id == business_id:
+                for ref in feature.evidence_refs:
+                    if ref in cited:
+                        aspects.setdefault(ref, set()).add(feature.aspect)
         excerpts, samples = [], []
         try:
             with src.reader(view.snapshot_id) as reader:
@@ -349,6 +356,8 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
                     samples.append((e.review_id, review["content"]))
                     excerpts.append(ReviewExcerpt(evidence_id=e.evidence_id, review_id=e.review_id,
                                   time_ms=review["time_ms"], excerpt=review_excerpt(review["content"], info, e.review_id),
+                                  signals=review_signals(review["content"], aspects[e.evidence_id])
+                                  if e.evidence_id in aspects else {},
                                   cited=e.evidence_id in cited))
             if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
                 raise HTTPException(409, "snapshot_changed")

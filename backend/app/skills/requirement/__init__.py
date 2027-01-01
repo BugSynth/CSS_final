@@ -30,9 +30,13 @@ def select(text: str, prior: GroupRequest | None):
 
 @lru_cache(maxsize=len(NAMES))
 def instruction(name: str):
-    if name not in NAMES:
+    return load_instruction(Path(__file__).parent, name, NAMES)
+
+
+def load_instruction(root, name, allowed):
+    if name not in allowed:
         raise ValueError("unknown_skill")
-    content = (Path(__file__).parent / name / "SKILL.md").read_text(encoding="utf8")
+    content = (root / name / "SKILL.md").read_text(encoding="utf8")
     meta, boundary, body = content.partition("\n---\n")
     if not boundary or not body.strip() or f"name: {name}" not in meta.splitlines():
         raise ValueError("invalid_skill")
