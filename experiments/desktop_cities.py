@@ -57,7 +57,12 @@ def summarize(view, city, version, mode):
                   ownership=bool(refs) and refs <= owned.keys())
     if city == "上海":
         checks["weight"] = weights.get("甲", {}).get("安静") == (4 if version == 3 else 1)
+    safe_errors = {"snapshot_unreadable", "search_unavailable", "scoring_snapshot_unavailable",
+                   "snapshot_changed", "model_rate_limited", "model_timeout", "model_request_rejected"}
+    failures = [e["trigger"] if e.get("trigger") in safe_errors else "role_failed"
+                for e in view.get("events", []) if e["status"] == "failed"]
     return dict(city=city, version=version, mode=mode, checks=checks, first=top.get("business_id"),
+                failures=failures,
                 ranked=len(rows), ranking_sha256=digest(rows), citations=len(refs), comments=len(comments),
                 reused=len((view.get("reuse") or {}).get("reused_ids", [])),
                 roles=[a["role"] for a in usage["attempts"]],

@@ -14,7 +14,11 @@ Windows 工作台右上角「设置」可以启用本机 DeepSeek 配置或临�
 | 查看实验报告 | [评分对照、双策略实验与评论补充回放](experiments/results/README.md) |
 | 复核进度和未完成项 | [验收记录与实验清单](docs/课程验收与A侧复现.md) · [原十天计划](docs/十天开发计划.md) |
 
-[Day 26 独立角色与 Chrome 回环](experiments/results/day26/README.md) · [Day 25 当前双策略](experiments/results/day25/README.md) · [Day 24 增量实测](experiments/results/day24/README.md) · [Day 23 详情性能](experiments/results/day23/README.md) · [Day 22 桌面与课程验收](experiments/results/day22/README.md) · [Day 21 业务技能与回执核对](experiments/results/day21/README.md) · [Day 20 多轮回归](experiments/results/day20/README.md)
+## A 侧当前验收
+
+- [四角色技能与多轮更新](docs/需求技能.md)包含按需路由、增量校验、旧提示配置和已知局限。工作台的「本轮执行」和「完整流程与日志」可查看技能。单独运行支持在保留群聊原结果的同时试改需求。
+- [八组 v3 双策略](experiments/results/day25/README.md)覆盖均摊、过敏、跨店引用、分数和理由纠偏。运行 `python -m experiments.verify_skills` 可离线复算本轮模型用量并比对 v3 回放，不向模型发请求。
+- [最新隔离复现](experiments/results/day28/README.md) · [桌面与独立角色](experiments/results/day26/README.md) · [实验全索引](experiments/results/README.md)
 
 ## Windows 工作台
 

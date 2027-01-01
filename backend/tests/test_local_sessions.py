@@ -99,6 +99,7 @@ def test_task_budget_and_bounded_retry(paths):
     failed = local.run_session(store, body, path=paths["session_path"].with_name("missing.db"))
     assert failed.status == "failed" and failed.stop_reason == "tool_failure"
     assert [e.attempt for e in failed.events if e.status == "failed"] == [1, 2]
+    assert [e.trigger for e in failed.events if e.status == "failed"] == ["snapshot_unreadable"] * 2
     assert store.current(failed.session_id) == failed
     local.run_session(store, body, limited, path=paths["snapshot_path"])
     with pytest.raises(StaleRun):

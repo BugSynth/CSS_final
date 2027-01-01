@@ -38,9 +38,12 @@ def dispatch(role, body, path=DB):
             try:
                 search = search_for(body, path)
                 data = search.finish(search.first())
-            except (sqlite3.Error, ValueError, OSError):
+            except (sqlite3.Error, ValueError, OSError) as exc:
+                # Distinguish an unreadable file from an empty search without exposing its path.
+                code = getattr(exc, "sqlite_errorcode", 0)
+                failure = "snapshot_unreadable" if code & 255 == sqlite3.SQLITE_CANTOPEN else "search_unavailable"
                 return AgentOutput(**meta, agent_name=role, success=False,
-                                   errors=["search_unavailable"], next_actions=["unresolved"])
+                                   errors=[failure], next_actions=["unresolved"])
             return AgentOutput(**meta, agent_name=role, success=True, data=data,
                                evidence_refs=[e.evidence_id for e in data.evidence],
                                next_actions=["recommendation"] if data.candidates or data.filtered else ["unresolved"])

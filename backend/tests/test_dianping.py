@@ -68,3 +68,31 @@ def test_invalid_source_preserves_snapshot(sample_dir, monkeypatch):
         dp.build(sample_dir)
     assert path.read_bytes() == b"prior"
 
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_stage_with_destination_permissions(sample_dir, monkeypatch, fail):
+    target = sample_dir / "processed" / "snapshot.sqlite3"
+    target.parent.mkdir()
+    target.write_bytes(b"previous")
+    monkeypatch.setattr(dp, "DB", target)
+    monkeypatch.setitem(dp.SPEC, "sha256", {})
+
+    def populate(db, raw):
+        staged = Path(db.execute("PRAGMA database_list").fetchone()[2])
+        assert staged.parent.resolve() == target.parent.resolve() and staged != target
+        assert target.read_bytes() == b"previous"
+        db.execute("CREATE TABLE example (id INTEGER)")
+        if fail:
+            raise ValueError("import interrupted")
+
+    monkeypatch.setattr(dp, "populate", populate)
+    if fail:
+        with pytest.raises(ValueError, match="interrupted"):
+            dp.build(sample_dir)
+        assert target.read_bytes() == b"previous"
+    else:
+        dp.build(sample_dir)
+        with closing(sqlite3.connect(target)) as db:
+            assert db.execute("SELECT count(*) FROM example").fetchone() == (0,)
+    assert list(target.parent.iterdir()) == [target]

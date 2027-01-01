@@ -243,3 +243,13 @@ test("独立推荐标为草稿，需求试改显示新上限",async()=>{
   assert.match(probeSummary({agent_name:"recommendation",success:true,data:{ranking:[{}],pending:[]}}),/草稿 1 家/);
   assert.match(probeSummary({agent_name:"requirement",success:true,data:{city:"上海",max_avg_cost_cny:120}}),/¥120/);
 });
+
+test("找不到数据库和无候选分开说明，不泄露系统错误详情",async()=>{
+  const {runFailure}=await import("./src/client.ts");
+  const view={stop_reason:"tool_failure",mode:"local",events:[
+    {trigger:"snapshot_unreadable",status:"failed"},{trigger:"single_agent",status:"failed"}]};
+  assert.match(runFailure(view),/当前账户/);
+  assert.match(runFailure({...view,stop_reason:"repair_limit"}),/撤回草稿/);
+  view.events[0].trigger="private diagnostic";
+  assert.doesNotMatch(runFailure(view),/private/);
+});

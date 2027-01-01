@@ -2,6 +2,16 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| Day 28 同机隔离复现 | [环境、版本和命令](day28/README.md) | [只读归档核对](../verify_skills.py) |
+| Day 27 未决问题 | [首轮遗漏与追问](day27/README.md) | [固定输入](../../backend/tests/test_multiturn_scope.py) |
+| Day 26 独立执行 | [四角色与浏览器回环](day26/README.md) | [三城摘要](day26/cities.json) |
+| Day 25 v3 双策略 | [八对任务](day25/README.md) | [逐次回放](day25/current.json) |
+| Day 24 增量实测 | [两条合成需求](day24/README.md) | [本地与官方回执](day24/updates.jsonl) |
+| Day 23 门店热读 | [修改前后对照](day23/README.md) | [计时脚本](../benchmark_reads.py) |
+| Day 22 桌面 | [Chrome 与故障模拟](day22/README.md) | [五轮数据](day22/desktop.json) |
+| Day 21 业务技能 | [DSH 调用与校验](day21/README.md) | [合成对照](day21/smoke.jsonl) |
+| Day 20 多轮状态 | [首次复现与修复](day20/README.md) | [22 项固定测试](../../backend/tests/test_day20.py) |
+| Day 19 需求技能 | [四组比较](day19/README.md) | [历史逐项结果](day19/comparison.jsonl) |
 | Day 13 课程抽测与追溯 | [设计与实验报告](../../docs/设计与实验报告.md) | [独立角色结果](day13/roles.json) · [单项到群聊](day13/trace.json) |
 | Day 12 三城桌面验收 | [多轮结果、异常与复现](day12/README.md) | [本地及 DeepSeek 五轮对照](day12/desktop.json) · [演示清单](../../docs/课堂演示与换输入.md) |
 | Day 11 合并后实测 | [实验口径、用量与复现](day11/README.md) | [跨店双策略](day11/cross_store.json) · [上海四角色](day11/workspace.json) |

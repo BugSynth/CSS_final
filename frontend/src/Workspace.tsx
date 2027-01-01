@@ -5,7 +5,7 @@ import { LocationCompare } from "./LocationCompare";
 import { Map as MapIcon, Settings, ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, History, MessagesSquare, Plus, RefreshCw, Soup, Sparkles, Workflow, X, CircleCheck, CircleHelp, ListChecks, MapPin, Wallet, Users, ScanSearch, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
-import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
+import { groups, runFailure, httpClient, roles, titles, type Role, type Progress } from "./client";
 import { probeSummary, skillText, clarificationOptions, tradeoffNote, appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, exclusionExamples, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
@@ -458,9 +458,7 @@ const Log = memo(function Log({view}: {view:Session}) {
     })}
     {view.repair_history.map((report,i)=><details key={i}><summary>第 {i+1} 次纠错 · {report.issues.length} 项</summary>
       {report.issues.map((issue,j)=><p key={j}>{issue.business_id} · {issue.field} · {issue.action}</p>)}</details>)}
-    {view.status==="failed" && <p role="alert">{view.stop_reason==="snapshot_changed"
-      ? "处理期间餐厅快照发生变化，本轮推荐已撤回。请重新提交需求。"
-      : "执行失败 · " + view.stop_reason}</p>}
+    {view.status==="failed" && <p role="alert">{runFailure(view)}</p>}
   </>;
 });
 
