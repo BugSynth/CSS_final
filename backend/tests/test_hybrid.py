@@ -253,3 +253,69 @@ def test_verified_alias_across_retrieval_scoring_and_audit(snapshot, client, cat
     assert "s80" in {d["business_id"] for d in confirmed["recommendation"]["ranking"]}
     assert any(m["business_id"] == "s80" and m["preference"] == alias and m["verdict"] == "PASS"
                for m in want["insights"]["matches"])
+
+
+def test_offline_origin_distance_and_map_batch(client, snapshot, monkeypatch):
+    from backend.app.services.dianping import SnapshotReader
+    view = run(client, "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多120元，以门店编号s80为起点，直线距离2公里内。")
+    req = view["request"]
+    assert req["origin"]["coordinate_system"] == SNAPSHOT_ID and req["max_distance_m"] == 2000
+    assert req["max_avg_cost_cny"] == 120
+    assert all(r["business_id"] != "s100" for r in view["recommendation"]["ranking"])
+    shop = next(s for s in view["insights"]["candidates"] if s["business_id"] == "s80")
+    assert shop["distance_m"] == 0
+    url = "/api/runs/" + view["run_id"] + "/locations"
+    monkeypatch.setattr(SnapshotReader, "get_review", lambda *args: pytest.fail("map read a review"))
+    response = client.get(url, params={"business_id": "s80"})
+    assert response.status_code == 200
+    place, = response.json()["places"]
+    assert place["business_id"] == "s80" and not place["pending"]
+    assert "reviews" not in place and "evidence_refs" not in place
+    for ids,status in [(["s80","s80"],422), (["s80","s100"],404), (list("1234567"),422)]:
+        assert client.get(url, params={"business_id":ids}).status_code == status
+    assert client.get("/api/runs/unknown/locations?business_id=s80").status_code == 404
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET longitude=100 WHERE business_id='s80'")
+    assert client.get(url+"?business_id=s80").status_code == 409
+
+
+def test_route_is_not_straight_line_and_must_be_resolved(client):
+    v = client.post("/api/sessions", json={"mode":"local",
+        "message":"上海两人，甲喜欢本帮菜，乙喜欢安静，从门店编号s80出发，步行15分钟以内。"}).json()
+    def reply(view, text):
+        return client.post("/api/sessions/"+view["session_id"]+"/messages",
+                           json={"message":text, "request_version":view["request_version"]}).json()
+    assert v["status"] == "waiting" and v["request"]["origin"]
+    assert v["request"]["max_distance_m"] is None and v["request"]["max_avg_cost_cny"] is None
+    assert "步行" in str(v["request"]["pending_questions"])
+    still = reply(v,"人均最多100元")
+    assert still["status"] == "waiting" and "步行" in str(still["request"]["pending_questions"])
+    done = reply(still,"改按直线距离2公里")
+    assert done["verification"]["verdict"] == "PASS" and done["request"]["max_distance_m"] == 2000
+    changed = reply(done,"从未知地点出发")
+    assert changed["status"] == "waiting" and not changed["request"]["origin"]
+    assert reply(changed,"取消距离限制")["verification"]["verdict"] == "PASS"
+
+
+def test_map_pending_and_unusable_coordinates(client, snapshot):
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET longitude=0, latitude=0 WHERE business_id='s100'")
+    v = run(client,"上海两人，甲花生过敏，乙喜欢本帮菜，人均最多120元。")
+    url = "/api/runs/"+v["run_id"]+"/locations"
+    response = client.get(url, params={"business_id":["s100","s80"]})
+    assert response.status_code == 200
+    place, = response.json()["places"]
+    assert place["pending"] and place["business_id"] == "s80"
+
+
+def test_unique_same_city_origin_and_distance_units(client, snapshot):
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET name='河畔小馆' WHERE business_id='s80'")
+    v = run(client, "上海两人，甲喜欢本帮菜，乙喜欢安静，从河畔小馆出发，直线距离两公里。")
+    assert v["request"]["max_distance_m"] == 2000
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE business SET name='河畔小馆' WHERE business_id='s100'")
+    for msg in ["上海两人，从河畔小馆出发，距离五百米", "北京两人，以门店编号s80为起点，距离2公里",
+                "上海两人，以门店编号s80为起点，距离-2公里"]:
+        data = client.post("/api/sessions", json={"mode":"local","message":msg}).json()
+        assert data["status"] == "waiting" and not data["insights"]

@@ -175,7 +175,8 @@ def test_invalid_requests_and_frontend_preflight(app):
             "Access-Control-Request-Headers": "content-type"})
         assert preflight.headers["access-control-allow-origin"] == origin
         spec = client.get("/openapi.json").json()
-        assert len(spec["paths"]) == 8
+        assert len(spec["paths"]) == 9
+        assert "get" in spec["paths"]["/api/runs/{run_id}/locations"]
         assert "/api/runs/{run_id}/evidence/{business_id}" in spec["paths"]
         exported = Path(__file__).resolve().parents[2] / "docs/openapi.json"
         assert spec == json.loads(exported.read_text(encoding="utf8"))

@@ -29,7 +29,7 @@ OUTPUTS = {"requirement": "request", "restaurant": "insights",
 def dispatch(role, body, path=DB):
     ctx = body.context
     if role == "requirement":
-        return parse(body)
+        return parse(body, path=path)
     if role == "restaurant":
         if body.request.required_inputs() or body.request.pending_questions:
             result = restaurant.run(ctx, preference_request(body.request), path=path)
@@ -104,7 +104,7 @@ def _execute(store, view, ctx, role, inputs, path):
     start_ns = perf_counter_ns()
     try:
         if role == "requirement":
-            result = parse(inputs, use_model=view.mode == "dsh", trace=trace)
+            result = parse(inputs, use_model=view.mode == "dsh", trace=trace, path=path)
         elif view.mode == "dsh":
             result = run_business(role, inputs, path, dispatch, trace)
         else:
@@ -182,7 +182,7 @@ def run_session(store, body, previous=None, *, path=DB, max_tasks=20, snapshot_i
     usage = RunUsage()
     start_ns = perf_counter_ns()
     try:
-        parsed = parse(requirement_input(), use_model=mode == "dsh", trace=trace)
+        parsed = parse(requirement_input(), use_model=mode == "dsh", trace=trace, path=path)
     except ModelError as exc:
         # Preserve the existing HTTP error contract while accounting for failed first turns.
         exc.usage = usage

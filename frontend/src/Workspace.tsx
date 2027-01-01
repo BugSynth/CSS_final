@@ -146,7 +146,7 @@ function RecommendationFacts({view,row,shop}:{view:Session;row:Decision;shop?:Sh
   return <span className="recommend-facts">
     <span className="budget-line">{costNote(view,shop)}</span>
     {facts.map((f,i)=><span key={i} data-state={f.state}>
-      <b>{f.state==="PASS"?"符合":f.state==="FAIL"?"不符":"待确认"}</b>
+      <b>{f.state==="PASS"?(f.divided?"多数支持":"符合"):f.state==="FAIL"?(f.divided?"多数不符":"不符"):"待确认"}</b>
       {f.who} · {f.label}{f.source && <small> · {f.source}</small>}
     </span>)}
     {strongest && <span className="quality-tip">{strongest.name}在同城第 {score(strongest.value!)} 百分位</span>}
@@ -173,7 +173,8 @@ async function loadDetail(run:string,snapshot:string,id:string,cache:Map<string,
   return data;
 }
 
-function Evidence({view, row, shop, sampled, cache, close}: {
+function Evidence({view, row, shop, sampled, cache, close, useOrigin}: {
+  useOrigin?:(id:string)=>void;
   view: Session; row: Decision; shop?: Shop; sampled: boolean; cache: Map<string, Detail>; close: () => void;
 }) {
   const [detail, setDetail] = useState(() => cache.get(row.business_id));
@@ -212,7 +213,8 @@ function Evidence({view, row, shop, sampled, cache, close}: {
 
   return <Dialog title={shop?.name || row.business_id} close={close}>
     <div className="evidence-meta">{shop?.cuisine && <span>{shop.cuisine}</span>}
-      <span><Wallet/>{price(shop)}</span></div>
+      <span><Wallet/>{price(shop)}</span>
+      {shop?.distance_m!=null && <span>距起点直线约 {Math.round(shop.distance_m)} 米，非路线里程</span>}</div>
     <div className="shop-location">
       {detail?.address && <span>{detail.address}</span>}
       {detail?.latitude!=null && detail.longitude!=null && <details className="shop-map">
@@ -224,6 +226,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
             在高德地图打开 ↗
           </a>
           <small>坐标系未标明，定位可能偏移，请核对地址。</small>
+          {useOrigin && <button className="faint" onClick={()=>useOrigin(business_id)}>设为起点，填写直线距离筛选</button>}
         </div>
       </details>}
     </div>
@@ -289,7 +292,7 @@ function Evidence({view, row, shop, sampled, cache, close}: {
   </Dialog>;
 }
 
-const Results = memo(function Results({view}: {view:Session}) {
+const Results = memo(function Results({view,originDraft}: {view:Session;originDraft:(id:string)=>void}) {
   const rec = verified(view);
   const [tab,setTab] = useState<Bucket>(()=>firstBucket(rec));
   const [page,setPage] = useState(0);
@@ -342,6 +345,9 @@ const Results = memo(function Results({view}: {view:Session}) {
   const comparison = tab==="ranking" && !page && preferred.length>=2 ?
     compareTop(view,preferred,shops.get(preferred[0].business_id)?.shop,shops.get(preferred[1].business_id)?.shop) : "";
   return <>
+    {view.request.max_distance_m!=null && <p className="ranking-note">
+      按同源起点筛选 · 直线距离上限 {view.request.max_distance_m} 米。实际路程与耗时需另行确认。
+    </p>}
     {view.request.preference_conflicts.length>0 && <div className="diff"><strong>偏好冲突</strong><p>{view.request.preference_conflicts.join("；")}</p>
       {rec.ranking[0] && <p>首选取舍 · {rec.ranking[0].scores.map(s=>s.member_id+" "+score(s.lower)+" 分").join("，")}</p>}</div>}
     {!rec.ranking.length && !!rec.pending.length && (allergy ? <aside className="check-first">
@@ -358,7 +364,7 @@ const Results = memo(function Results({view}: {view:Session}) {
       </button>;
     })}</div>
     {tab==="ranking" && rec.ranking.length>0 && <div className="choice-summary">
-      <strong>{full ? full+" 家偏好全部匹配" : preferred.length ? "符合硬性条件" : "暂未找到能兼顾每个人的餐厅"}</strong>
+      <strong>{full ? full+" 家各项偏好均有依据" : preferred.length ? "符合硬性条件" : "暂未找到能兼顾每个人的餐厅"}</strong>
       {preferred.length>full && preferred.some(d=>matchTier(d)==="partial") && <span>{full>0?"另有 ":""}{preferred.length-full} 家部分匹配</span>}
       {!!others && !!preferred.length && <button className="faint" aria-pressed={includeTradeoffs}
         onClick={()=>{showTradeoffs(!includeTradeoffs);setPage(0);}}>
@@ -404,7 +410,8 @@ const Results = memo(function Results({view}: {view:Session}) {
                 {matchTier(d)==="full"?"偏好全匹配":matchTier(d)==="partial"?"部分匹配":"需取舍"}</span>}
               {!d.quality_fields && d.group_score != null && <span className="score">{score(d.group_score)}<small>偏好分</small></span>}
             </span>
-            <span className="meta">{shop?.cuisine && <span>{shop.cuisine}</span>}<span><Wallet/>{price(shop)}</span></span>
+            <span className="meta">{shop?.cuisine && <span>{shop.cuisine}</span>}<span><Wallet/>{price(shop)}</span>
+              {shop?.distance_m!=null && <span><MapPin/>距起点直线约 {Math.round(shop.distance_m)} 米</span>}</span>
             <ScorePanel row={d}/>
             {tab==="ranking" || (d.allergy && shops.get(d.business_id)?.sampled) ?
               <RecommendationFacts view={view} row={d} shop={shop}/> : <span className="reason">{d.reason}</span>}
@@ -439,12 +446,15 @@ const Results = memo(function Results({view}: {view:Session}) {
         remove={togglePick} inspect={id=>select(available.get(id)?.row)}/>
     </Dialog>}
     {locations && <Dialog title={tab==="pending"?"待核实餐厅位置":"餐厅位置对比"} close={()=>compare(undefined)}>
-      <LocationCompare ids={locations} load={locate} inspect={id=>{
+      <LocationCompare ids={locations} run={view.run_id} snapshot={view.snapshot_id} inspect={id=>{
         compare(undefined);
         select(visible.find(d=>d.business_id===id));
       }}/>
     </Dialog>}
     {selected && <Evidence key={selected.business_id} view={view} row={selected} shop={shops.get(selected.business_id)?.shop}
+      useOrigin={available.has(selected.business_id) ? id=>{
+        select(undefined);openPicks(false);originDraft(id);
+      } : undefined}
       sampled={shops.get(selected.business_id)?.sampled ?? false} cache={cache.current} close={()=>select(undefined)}/>}
   </>;
 });
@@ -540,6 +550,17 @@ export function Workspace() {
   const [probeEdit,setProbeEdit]=useState("");
   const ticket=useRef(0);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const originDraft=useCallback((id:string)=>{
+    write(old=>(old.trim()?old.trim()+"，":"")+"以门店编号"+id+"为起点，直线距离不超过2公里");
+    requestAnimationFrame(()=>{
+      const input=composer.current;
+      if(input) {
+        input.focus();
+        const pos=input.value.lastIndexOf("2公里");
+        if(pos>=0) input.setSelectionRange(pos,pos+1);
+      }
+    });
+  },[]);
 
   async function load(task:()=>Promise<Session>, clear=false) {
     const id=++ticket.current;
@@ -732,7 +753,7 @@ export function Workspace() {
             frames={frames} interrupted={!!frames && !busy}/>}
           {view ? <>
             {(busy || frames) && rec && <p className="updating" role="status">{busy?"正在处理请求，当前显示上次核验结果。":"本轮未完成，以下为上次核验结果。"}</p>}
-            <Results key={view.run_id + "/" + view.status} view={view}/>
+            <Results key={view.run_id + "/" + view.status} view={view} originDraft={originDraft}/>
           </> : online ? null : busy ? <div className="empty">正在读取核验结果…</div> :
             <div className="panel intro">
               <div className="intro-icon"><ListChecks/></div>

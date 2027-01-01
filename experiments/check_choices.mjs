@@ -13,7 +13,7 @@ for (let i=0; i<149; i++) {
   const rows=view.recommendation.ranking;
   const top=rows[0];
   const choices=diningChoices(view);
-  const s=stats[view.group]??={full:0,partial:0,ask:0,pendingOnly:0,alternatives:0,saving:0,higher:0};
+  const s=stats[view.group]??={full:0,partial:0,ask:0,pendingOnly:0,alternatives:0,saving:0,higher:0,dissent:0};
   assert.equal(new Set(choices.map(c=>c.row.business_id)).size,choices.length);
   if (view.ask) {
     assert.equal(choices.length,0);
@@ -26,6 +26,7 @@ for (let i=0; i<149; i++) {
     assert.ok(["full","partial"].includes(matchTier(top)));
     s[matchTier(top)]++;
     if (choices.length>1) s.alternatives++;
+    if (matchFacts(view,top).some(f=>f.state==="PASS" && f.divided)) s.dissent++;
   }
   for (const {row,shop,title} of choices) {
     assert.ok(rows.includes(row) && matchTier(row)!=="tradeoff");

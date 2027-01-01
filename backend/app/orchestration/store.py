@@ -45,6 +45,8 @@ class EvidenceIndex:
         self.direct = any(hasattr(f, "positive") for f in view.insights.review_features)
         self.cited = {}
         rec = view.recommendation
+        self.mappable = {d.business_id: pending for group, pending in ((rec.ranking, False), (rec.pending, True))
+                         for d in group if d.business_id in self.shops}
         self.allergy = {d.business_id: d.allergy for d in rec.pending if d.allergy}
         for group in (rec.ranking, rec.pending, rec.rejected):
             for decision in group:

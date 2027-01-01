@@ -21,7 +21,8 @@ def _distance(origin, snapshot_id, row):
     if origin is None or origin.coordinate_system != snapshot_id:
         return None
     lat, lng = row["latitude"], row["longitude"]
-    if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+    if (not all(isinstance(v, (int, float)) for v in (lat, lng)) or (lat, lng) == (0, 0)
+            or not (-90 <= lat <= 90 and -180 <= lng <= 180)):
         return None
     a, b = map(math.radians, (origin.latitude, lat))
     h = (math.sin((a - b) / 2) ** 2 + math.cos(a) * math.cos(b)

@@ -286,3 +286,24 @@ test("模型质疑保留门店和责任角色",()=>{
   assert.equal(judgmentText({action:"challenge",basis:"review.business_id",business_id:"s80",repair_role:"restaurant"}),
     "质疑 · 门店 s80 · review.business_id · 交检索修复");
 });
+
+test("位置只读本轮，批量查询拒绝重复、错店、错快照和乱序响应",async t=>{
+  const places=["a","b"].map(business_id=>({business_id,name:business_id,pending:false}));
+  const reply={run_id:"r",snapshot_id:"s",places};
+  let result=reply;
+  const fetchMock=t.mock.method(globalThis,"fetch",async(url,init)=>{
+    assert.equal(url,"/api/runs/r/locations?business_id=a&business_id=b");
+    assert.equal(init.cache,"no-store");
+    return Response.json(result);
+  });
+  const load=(ids=["a","b"])=>httpClient().locations("r","s",ids);
+  await assert.rejects(load(["a","a"]));
+  await assert.rejects(load(Array.from("1234567")));
+  assert.equal(fetchMock.mock.callCount(),0);
+  assert.deepEqual(await load(),places);
+  for(const part of [{run_id:"wrong"},{snapshot_id:"other"},{places:[...places].reverse()},
+      {places:[places[0],places[0]]},{places:[{...places[0],business_id:"c"}]}]) {
+    result={...reply,...part};
+    await assert.rejects(load(),/不一致/);
+  }
+});

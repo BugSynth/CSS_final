@@ -83,7 +83,7 @@ export function httpClient(base = "/api") {
     const response = await fetch(
       base + path,
       body === undefined
-        ? { signal }
+        ? { signal, ...(path.includes("/locations?") ? {cache:"no-store" as const} : {}) }
         : {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -92,7 +92,7 @@ export function httpClient(base = "/api") {
     );
     if (!response.ok) {
       let message = "接口错误 " + response.status;
-      if (path.includes("/evidence/")) {
+      if (path.includes("/evidence/") || path.includes("/locations?")) {
         // A conflict here concerns the evidence, not the editable session head.
         if (response.status === 409) {
           const body = await response.json().catch(() => null);
@@ -141,6 +141,21 @@ export function httpClient(base = "/api") {
       call("/agents/" + role + "/runs?mode="+mode+"&from_session=true", input),
     evidence: (run: string, shop: string, signal?: AbortSignal) =>
       call("/runs/" + id(run) + "/evidence/" + id(shop), undefined, signal),
+    locations: async (run:string, snapshot:string, ids:string[], signal?:AbortSignal) => {
+      if(!ids.length || ids.length>6 || new Set(ids).size!==ids.length) throw Error("请选择 1 到 6 家不同餐厅");
+      const params=new URLSearchParams(ids.map(key=>["business_id",key]));
+      const batch=await call("/runs/"+id(run)+"/locations?"+params,undefined,signal);
+      signal?.throwIfAborted();
+      let last=-1;
+      if(batch.run_id!==run || batch.snapshot_id!==snapshot || !Array.isArray(batch.places) ||
+          !batch.places.every((place:{business_id:string;name:string;pending:boolean})=>{
+            const index=ids.indexOf(place.business_id);
+            if(index<=last || typeof place.pending!=="boolean" || !place.name) return false;
+            last=index;
+            return true;
+          })) throw Error("位置与本轮门店或快照不一致");
+      return batch.places;
+    },
     health: () => call("/health"),
   };
 }

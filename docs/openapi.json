@@ -332,6 +332,60 @@
         }
       }
     },
+    "/api/runs/{run_id}/locations": {
+      "get": {
+        "summary": "Locations",
+        "description": "按输入顺序只读本轮推荐或待核实门店位置，不加载评论或触发模型。",
+        "operationId": "locations_api_runs__run_id__locations_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "business_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationBatch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run_id}/evidence/{business_id}": {
       "get": {
         "summary": "Evidence Detail",
@@ -1606,6 +1660,83 @@
           "message"
         ],
         "title": "LocalSession"
+      },
+      "LocationBatch": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MapPlace"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "snapshot_id",
+          "places"
+        ],
+        "title": "LocationBatch"
+      },
+      "MapPlace": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "title": "Business Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "pending": {
+            "type": "boolean",
+            "title": "Pending"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "business_id",
+          "name",
+          "pending",
+          "latitude",
+          "longitude"
+        ],
+        "title": "MapPlace"
       },
       "Member": {
         "properties": {

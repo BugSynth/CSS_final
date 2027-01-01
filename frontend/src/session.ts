@@ -75,7 +75,7 @@ export type Session = {
   stop_reason: string | null; events: RunEvent[]; completed_tasks: string[]; invalidated_tasks: string[];
   request: {
     city: string | null; original_text: string; target_avg_cost_cny: number | null;
-    max_avg_cost_cny: number | null; required_cuisines: string[];
+    max_avg_cost_cny: number | null; max_distance_m?:number|null; required_cuisines: string[];
     members: {member_id: string; preferences: Record<string, number>; dislikes: string[]; restrictions: string[]}[];
     preference_conflicts: string[]; pending_questions: string[];
   };
@@ -133,7 +133,7 @@ export function matchFacts(view:Session, d:Decision) {
   const features = new Map((view.insights?.review_features??[])
     .filter(f=>f.business_id===d.business_id).map(f=>[f.aspect,f]));
   const cited = new Set(d.evidence_refs);
-  const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string}>();
+  const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string; divided:boolean}>();
   for (const m of view.insights?.matches ?? []) {
     if (m.business_id !== d.business_id) continue;
     const person = view.request.members.find(p=>p.member_id===m.member_id);
@@ -145,11 +145,13 @@ export function matchFacts(view:Session, d:Decision) {
     const state = negative && raw!=="UNKNOWN" ? (raw==="PASS"?"FAIL":"PASS") : raw;
     const label = (negative?"避开":"")+m.preference;
     const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
-    const note = grounded && reviewNote(features.get(aspects[m.preference]??m.preference));
+    const feature = features.get(aspects[m.preference]??m.preference);
+    const note = grounded && reviewNote(feature);
+    const divided = !!note && ((feature?.mixed??0)>0 || (!!feature?.positive && !!feature.negative));
     const source = !grounded ? "" : note || (state==="UNKNOWN" ? (count ? count+" 条评论，证据不足或有分歧" : "无有效证据") :
       count ? count+" 条评论" : m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签");
     const key = JSON.stringify([label,state,source]);
-    const group = byWish.get(key) ?? {people:[] as string[],label,state,source};
+    const group = byWish.get(key) ?? {people:[] as string[],label,state,source,divided};
     group.people.push(m.member_id);
     byWish.set(key,group);
   }
@@ -178,8 +180,9 @@ export function diningChoices(view:Session) {
   const price=base.avg_cost_cny;
   const target=view.request.target_avg_cost_cny;
   const quality=first.quality_score;
-  const choices=[{row:first,shop:base,title:"偏好优先",note:matchTier(first)==="full" ?
-    "每位成员的明确偏好都有依据" : "仍需确认部分偏好"}];
+  const hasDissent=matchFacts(view,first).some(f=>f.divided);
+  const choices=[{row:first,shop:base,title:"偏好优先",note:matchTier(first)!=="full" ?
+    "仍需确认部分偏好" : hasDissent ? "偏好均有支持，部分评价有分歧" : "每位成员的明确偏好都有依据"}];
   const cited=new Map(ranking.map(r=>[r.business_id,new Set(r.evidence_refs)]));
   const wishes=new Map<string,Set<string>>();
   for (const m of view.insights?.matches??[]) {
@@ -318,7 +321,8 @@ export function clarificationOptions(questions:string[]) {
     if(q.includes("请说明新的预算上限")) options.add("保留原预算");
     if(q.includes("是否接受部分匹配")) options.add("接受部分匹配");
     if(q.includes("这次优先") && q.includes("两种都可以")) options.add("两种都可以");
-    if(q.includes("距离筛选需要") || q.includes("距离上限是多少")) options.add("取消距离限制");
+    if(q.includes("距离筛选需要") || q.includes("距离上限是多少") || q.includes("未能唯一定位起点") ||
+       q.includes("无法核验交通路线")) options.add("取消距离限制");
     if(q.includes("是否只看历史")) options.add("只看历史");
     if(q.includes("是否按人数均摊")) options.add("按人数均摊");
     if(q.includes("是人均预算还是总预算")) {

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from backend.app.orchestration.criteria import VERSION, legacy_replay
 from experiments import current_pairs, runner
 
 ROOT = Path(__file__).parent / "results"
@@ -64,7 +65,12 @@ def verify():
         return [json.loads(line) for line in (ROOT / name).read_text(encoding="utf8").splitlines()]
     summary = receipts(lines("day21/smoke.jsonl"), lines("day24/updates.jsonl"))
     archived = json.loads((ROOT / "day25/current.json").read_bytes())
-    replay = current_pairs.run()
+    # Day 25 digests include the full pre-count review contracts. Check both
+    # the frozen bytes and the same assertions against today's live parser.
+    with legacy_replay(VERSION):
+        replay = current_pairs.run()
+    live = current_pairs.run()["report"]["rows"]
+    require(len(live) == 16 and all(r["passed"] for r in live), "current evidence replay failed")
     require(replay["sha256"] == archived["sha256"] == runner.digest(archived["report"]), "v3 replay drift")
     rows = replay["report"]["rows"]
     require(len(rows) == 16 and all(r["passed"] for r in rows), "v3 case failure")

@@ -37,7 +37,7 @@ export function ShortlistPanel({ids,available,view,load,remove,inspect}:Props) {
       </button>
     </div>
     {picks.some(p=>p.pending) && <p className="short-warning">含待核实餐厅，请先向门店确认限制条件。分数和菜名无法判断过敏风险。</p>}
-    {map ? <LocationCompare ids={ids} load={load} inspect={inspect}/> : <>
+    {map ? <LocationCompare ids={ids} run={view.run_id} snapshot={view.snapshot_id} inspect={inspect}/> : <>
       <div className="short-scroll" tabIndex={0} role="region" aria-label="收藏餐厅对比表">
         <table>
           <thead><tr><th scope="col">餐厅</th>

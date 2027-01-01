@@ -140,6 +140,21 @@ class DishHighlight(Contract):
     source: Literal["dishes", "reviews"]
 
 
+class MapPlace(Contract):
+    business_id: str
+    name: str
+    pending: bool
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    address: str | None = None
+
+
+class LocationBatch(Contract):
+    run_id: str
+    snapshot_id: str
+    places: list[MapPlace] = Field(max_length=6)
+
+
 class EvidenceDetail(Contract):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)

@@ -23,11 +23,12 @@ from backend.app.orchestration.local import SNAPSHOT_ID, dispatch, run_session, 
 from backend.app.orchestration.usage import record
 from backend.app.orchestration.reuse import snapshot_revision
 from backend.app.services.reviews import review_signals
+from backend.app.services.locations import coordinates
 from backend.app.orchestration.review_dishes import dish_highlights, review_excerpt
 from backend.app.orchestration.store import SESSION_DB, SessionStore, StaleRun
 from backend.app.services.dianping import DB, DianpingSnapshotProvider
 from backend.app.schemas.api import (
-    LocalSession, EvidenceDetail, ReviewExcerpt,
+    LocalSession, EvidenceDetail, ReviewExcerpt, LocationBatch, MapPlace,
     AgentInput, AgentOutput, ProbeOutput, RunUsage, Conflict, CreateSession, EventPage, Health, SessionView, UserMessage,
 )
 from backend.app.schemas.contracts import Role, RunEvent, TaskContext
@@ -288,9 +289,9 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
             try:
                 if mode == "dsh":
                     result = await run_in_threadpool(model_worker, request.state.model_generation,
-                                                     parse, body, use_model=True, trace=trace)
+                                                     parse, body, use_model=True, trace=trace, path=snapshot_path)
                 else:
-                    result = parse(body)
+                    result = parse(body, path=snapshot_path)
             except ModelError as exc:
                 return interrupted(exc)
             except (ValueError, ArithmeticError):
@@ -339,6 +340,38 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
     def inspect_page():
         return FileResponse(Path(__file__).with_name("inspect.html"), media_type="text/html")
 
+    @api.get("/api/runs/{run_id}/locations")
+    def locations(run_id: str, request: Request,
+                  business_id: list[str] = Query(min_length=1, max_length=6)) -> LocationBatch:
+        """按输入顺序只读本轮推荐或待核实门店位置，不加载评论或触发模型。"""
+        if len(set(business_id)) != len(business_id) or not all(s.strip() for s in business_id):
+            raise HTTPException(422, "invalid_location_selection")
+        view = store.evidence(run_id)
+        if not view:
+            raise HTTPException(404, "verified_run_not_found")
+        request.state.snapshot_id = view.snapshot_id
+        if not all(k in view.mappable for k in business_id):
+            raise HTTPException(404, "not_in_verified_selection")
+        places = []
+        try:
+            with DianpingSnapshotProvider(snapshot_path).reader(view.snapshot_id) as reader:
+                for key in business_id:
+                    row = reader.get_business(view.snapshot_id, key)
+                    shop = view.shops[key]
+                    if (not row or row["business_id"] != key or row["name"].strip() != shop.name
+                            or row["city"].strip() != shop.city):
+                        raise HTTPException(409, "snapshot_changed")
+                    point = coordinates(row)
+                    if point:
+                        places.append(MapPlace(business_id=key, name=shop.name, pending=view.mappable[key],
+                                               latitude=point[0], longitude=point[1],
+                                               address=(row.get("address") or "").strip() or None))
+            if not view.snapshot_revision or snapshot_revision(snapshot_path) != view.snapshot_revision:
+                raise HTTPException(409, "snapshot_changed")
+        except (ValueError, sqlite3.Error, OSError):
+            raise HTTPException(503, "snapshot_unavailable") from None
+        return LocationBatch(run_id=run_id, snapshot_id=view.snapshot_id, places=places)
+
     @api.get("/api/runs/{run_id}/evidence/{business_id}")
     def evidence_detail(run_id: str, business_id: str, request: Request) -> EvidenceDetail:
         """仅允许回查该次核验已通过的样本，摘录不进入模型或事件日志。"""
@@ -376,8 +409,9 @@ def create_app(*, session_path=SESSION_DB, snapshot_path=DB) -> FastAPI:
         tasks = list(view.tasks)
         if view.reuse and business_id in view.reuse.reused_ids:
             tasks.extend(view.reuse.retained_task_ids)
+        point = coordinates(row)
         return EvidenceDetail(run_id=run_id, snapshot_id=view.snapshot_id, business=shop,
-                              latitude=row.get("latitude"), longitude=row.get("longitude"),
+                              latitude=point[0] if point else None, longitude=point[1] if point else None,
                               address=(row.get("address") or "").strip() or None,
                               dish_highlights=dish_highlights(row.get("dishes"), samples),
                               reviews=excerpts, task_ids=tasks)

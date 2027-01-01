@@ -4,6 +4,7 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| V3 评论与选店修复、地图联调 | [规则、限制与复现](choices-map.md) | [离线回放](../replay_choices.py) · [页面决策检查](../check_choices.mjs) |
 | V4 新增 60 组验证 | [验证与敏感性检查](v4-pilot/validation/实验报告.md) | [逐组结果](v4-pilot/validation/results/paired60.csv) · [复现与盲评](v4-pilot/README.md) |
 | V3 与 V4 离线对照 | [历史与网页试验报告](v4-pilot/original/报告.md) | [历史 80 组](v4-pilot/original/results/historical80.csv) · [网页 9 例](v4-pilot/original/results/web9.csv) |
 | Day 28 同机隔离复现 | [环境、版本和命令](day28/README.md) | [只读归档核对](../verify_skills.py) |

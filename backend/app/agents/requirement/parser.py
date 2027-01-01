@@ -8,6 +8,8 @@ from pydantic import Field, model_validator
 
 from backend.app.harness.llm import call_model
 from backend.app.services.constraints import cuisine_name
+from backend.app.services.dianping import DB
+from backend.app.services.locations import location_request
 from backend.app.skills import requirement as skills
 from backend.app.skills.requirement.update import FORMAT, Update, apply_update, check_coverage
 from backend.app.orchestration.followup import resolution
@@ -40,7 +42,6 @@ PROMPT = """按聚餐对话提取城市、所有成员、硬性菜系和未决�
 """
 LABELS = "甲乙丙丁戊己庚辛壬癸"
 COUNT = re.compile(r"(\d+|[零一二两三四五六七八九十百千]+)\s*(?:个)?(?:人|位)(?!民币)")
-DISTANCE = re.compile(r"(\d+(?:\.\d+)?)\s*(公里|千米|米|km|m)(?![a-z])", re.I)
 MONEY = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块|人民币)")
 NUMBER = r"(\d+(?:\.\d+)?)(?![\d.]|\s*(?:个?人|位|米|公里|千米|km|m))"
 BUDGET = re.compile(r"(?:人均|每人|每位|总预算|总共|一共|合计|预算|总价|总额)[^\d，。；,]{0,8}" + NUMBER)
@@ -440,7 +441,7 @@ def budget(history: str, count: int, questions: dict) -> tuple[float | None, flo
     return target, cap
 
 
-def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOutput:
+def parse(inputs: AgentInput, *, use_model: bool = False, trace=None, path=DB) -> AgentOutput:
     ctx, text, prior = inputs.context, inputs.message, inputs.request
     history = f"{prior.original_text}\n{text}" if prior else text
     local = local_details(text, prior)
@@ -451,6 +452,8 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
         profile = skills.profile()
         incremental = bool(prior and prior.members and profile == "skills")
         payload = {"previous": prior.model_dump() if prior else None, "message": text}
+        if prior:
+            payload["previous"].pop("origin", None)  # Distance is resolved locally.
         guide = "" if profile == "legacy" else skills.instructions(text, prior)
         if trace is not None and guide:
             trace.append({"type": "requirement/skills", "names": skills.select(text, prior)})
@@ -562,25 +565,11 @@ def parse(inputs: AgentInput, *, use_model: bool = False, trace=None) -> AgentOu
     if (prior and "budget" not in questions and not MONEY.search(history) and not BUDGET.search(history)
             and not re.search("取消预算|不限预算|预算不限", history)):
         target, amount = prior.target_avg_cost_cny, prior.max_avg_cost_cny
-    distance = prior.max_distance_m if prior else None
-    match = DISTANCE.search(text)
-    if match:
-        distance = float(match[1]) * (1000 if match[2].lower() in ("公里", "千米", "km") else 1)
-    elif re.search(r"取消距离(?:限制|上限)?|不限制距离|不限距离|距离不限|忽略距离", text):
-        distance = None
-    elif re.search(r"距离\s*\d+(?:\.\d+)?\s*(?:以内|之内|以下|$)", text):
-        questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
-    elif prior and any("距离上限" in item for item in prior.pending_questions):
-        questions["max_distance_m"] = "距离上限是多少米或公里？请带单位。"
+    origin, distance = location_request(inputs, city, path, questions)
     if (re.search(r"过敏|忌口|不吃", NO_RESTRICTION.sub("", text)) and not any(m.restrictions for m in members)
             or prior and any(q.startswith("请明确哪位成员有哪些过敏") for q in prior.pending_questions)
             and not re.search(r"过敏|忌口|不吃", text)):
         questions["restrictions"] = "请明确哪位成员有哪些过敏或忌口限制。"
-    origin = inputs.origin or (prior.origin if prior and prior.city == city else None)
-    if origin and origin.coordinate_system != ctx.snapshot_id:
-        origin = None
-    if distance is not None and not origin:
-        questions["origin"] = "距离筛选需要同源起点坐标。可回复“取消距离限制”，再通过餐厅位置对比查看距离。"
     if REALTIME.search(history) and not re.search(r"不考虑实时|忽略实时|只看历史", history):
         questions["realtime"] = "历史快照无法确认实时营业或排队情况，是否只看历史数据？"
     additional = dict.fromkeys(local.questions + details.questions + pending)

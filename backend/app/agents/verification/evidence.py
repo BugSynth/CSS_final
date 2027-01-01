@@ -19,7 +19,8 @@ def distance(origin, version, row):
     lat, lon = row.get("latitude"), row.get("longitude")
     if not origin or origin.coordinate_system != version or lat is None or lon is None:
         return None
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+    if (not all(isinstance(v, (int, float)) for v in (lat, lon)) or (lat == 0 and lon == 0)
+            or not (-90 <= lat <= 90 and -180 <= lon <= 180)):
         return None
     a, b = radians(origin.latitude), radians(lat)
     arc = sin((a - b) / 2) ** 2 + cos(a) * cos(b) * sin(radians(origin.longitude - lon) / 2) ** 2
