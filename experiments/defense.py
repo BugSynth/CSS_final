@@ -8,6 +8,7 @@ from unittest.mock import patch
 from backend.app.orchestration import local
 from backend.app.orchestration.store import SessionStore
 from backend.app.schemas.api import AgentInput, LocalSession
+from backend.app.orchestration.criteria import VERSION, legacy_replay
 from backend.app.schemas.contracts import TaskContext
 from experiments import day9, runner
 
@@ -18,6 +19,7 @@ def spot_check(role, changed, plan, inputs, path):
     return day9.single(role, key, inputs[key], plan, path, variant)
 
 
+@legacy_replay(VERSION)  # Pin evidence handling to the archived V3 fixtures.
 def trace(plan, inputs, path, store):
     case = next(c for c in plan["cases"] if c["id"] == "cross_store")
     ctx = TaskContext(session_id="solo", run_id="solo", task_id="solo:1",

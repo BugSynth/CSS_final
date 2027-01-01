@@ -203,3 +203,31 @@ test("首选对比限定为同榜已知的两家，预算和质量区分解释",
   assert.equal(compareTop(view,rows,b,a),"");
   assert.equal(compareTop(view,rows.slice(0,1),a,b),"");
 });
+
+test("从已核验的同菜系正式榜给出不同取舍，不改序也不重复计入偏好",async()=>{
+  const {diningChoices,matchFacts}=await import("./src/session.ts");
+  const candidates=[80,52,50,20,18].map((avg_cost_cny,i)=>({
+    business_id:String(i),name:String(i),cuisine:i===3?"西餐":"本帮菜",avg_cost_cny
+  }));
+  const ranking=candidates.map(({business_id:k},i)=>({
+    business_id:k,group_score:i===1?75:100,quality_score:[41,98,36,40,10][i],
+    composite_score:[76,84,74,76,64][i],scores:[{lower:i===1?50:100,upper:100},{lower:100,upper:100}]
+  }));
+  const matches=ranking.flatMap(({business_id:k})=>["本帮菜","安静"].map(preference=>({
+    business_id:k,member_id:"甲",preference,evidence_refs:["s:"+k+":content:1"],
+    verdict:preference==="安静" && k==="1"?"UNKNOWN":"PASS"
+  })));
+  const view={...session,request:{members:[{member_id:"甲",preferences:{本帮菜:2,安静:1},dislikes:[]},{}]},
+    insights:{matches,candidates,review_features:[{business_id:"1",aspect:"安静",positive:1,negative:0,mixed:0,limited:2}]},
+    recommendation:{ranking,pending:[],rejected:[]}};
+  const before=structuredClone(view);
+  const choices=diningChoices(view);
+  assert.deepEqual(choices.map(x=>x.row.business_id),["0","1","2"]);
+  assert.match(choices[1].note,/省 ¥56/);
+  assert.match(matchFacts(view,ranking[1])[1].source,/证据不足.*2 条/);
+  assert.deepEqual(view,before);
+  ranking[0].quality_score=null;
+  assert.equal(diningChoices(view).length,1);
+  view.verification={verdict:"FAIL"};
+  assert.deepEqual(diningChoices(view),[]);
+});

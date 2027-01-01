@@ -49,6 +49,10 @@ export function usageText(usage: Usage) {
   ].join(" · ");
 }
 
+type ReviewFeature = {
+  business_id:string; aspect:string; positive?:number; negative?:number; mixed?:number; limited?:number;
+};
+
 type Match = {
   business_id: string; member_id: string; preference: string;
   verdict: "PASS" | "UNKNOWN" | "FAIL"; evidence_refs: string[];
@@ -65,7 +69,7 @@ export type Session = {
     members: {member_id: string; preferences: Record<string, number>; dislikes: string[]; restrictions: string[]}[];
     preference_conflicts: string[]; pending_questions: string[];
   };
-  insights: {matches?: Match[]; candidates: Shop[]; filtered?: Shop[]; evidence: unknown[]} | null;
+  insights: {review_features?:ReviewFeature[]; matches?: Match[]; candidates: Shop[]; filtered?: Shop[]; evidence: unknown[]} | null;
   verification: ReviewReport | null; recommendation: Recommendation | null; repair_history: ReviewReport[];
   reuse: {reused_ids: string[]; analyzed_ids: string[]} | null;
 };
@@ -98,9 +102,25 @@ export function scoreSummary(d: Decision) {
   };
 }
 
+const aspects: Record<string,string> = {
+  "好吃":"口味","味道好":"口味","服务好":"服务","环境好":"环境","不用排队":"少排队","性价比高":"性价比"
+};
+
+function reviewNote(f?:ReviewFeature) {
+  if (!f || f.positive==null || f.negative==null || f.mixed==null || f.limited==null) return "";
+  const {positive:p,negative:n,mixed:m,limited:l}=f;
+  const size=p+n+m;
+  const counts=size ? [p+" 正", n+" 负", ...(m?[m+" 混合"]:[])].join(" / ") : "无直接评价";
+  const scope=l ? "，另有 "+l+" 条受场景或跨店比较限制" : "";
+  const note=size<2 ? "证据不足" : size<5 ? "样本较少" : "正向占 "+Math.round(100*p/size)+"%";
+  return counts+" · "+note+scope;
+}
+
 // Use the same verified references as the decision. Repeated wishes share a
 // single observation count, even when the whole party wants the same thing.
 export function matchFacts(view:Session, d:Decision) {
+  const features = new Map((view.insights?.review_features??[])
+    .filter(f=>f.business_id===d.business_id).map(f=>[f.aspect,f]));
   const byWish = new Map<string, {people:string[]; label:string; state:Match["verdict"]; source:string}>();
   for (const m of view.insights?.matches ?? []) {
     if (m.business_id !== d.business_id) continue;
@@ -112,8 +132,9 @@ export function matchFacts(view:Session, d:Decision) {
     const state = negative && raw!=="UNKNOWN" ? (raw==="PASS"?"FAIL":"PASS") : raw;
     const label = (negative?"避开":"")+m.preference;
     const count = new Set(m.evidence_refs.filter(ref=>ref.includes(":content:"))).size;
-    const source = state==="UNKNOWN" ? "" : count ? count+" 条评论" :
-      m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签";
+    const note = reviewNote(features.get(aspects[m.preference]??m.preference));
+    const source = note || (state==="UNKNOWN" ? (count ? count+" 条评论，证据不足或有分歧" : "无有效证据") :
+      count ? count+" 条评论" : m.evidence_refs.some(ref=>ref.includes(":cuisine:")) ? "门店分类" : "历史标签");
     const key = JSON.stringify([label,state,source]);
     const group = byWish.get(key) ?? {people:[] as string[],label,state,source};
     group.people.push(m.member_id);
@@ -129,6 +150,70 @@ export function matchTier(d:Decision) {
   if (d.scores.every(s=>s.lower===100)) return "full";
   if (d.scores.some(s=>s.lower===0 || s.upper<100)) return "tradeoff";
   return "partial";
+}
+
+// Alternatives are links into the verified list. Never add points for a scenario,
+// use a pending shop, or change the ranking returned by the verifier.
+export function diningChoices(view:Session) {
+  const ranking=verified(view)?.ranking ?? [];
+  const first=ranking[0];
+  if (!first || first.group_score==null || ["tradeoff","neutral"].includes(matchTier(first))) return [];
+  const shops=new Map(view.insights?.candidates.map(s=>[s.business_id,s]));
+  const base=shops.get(first.business_id);
+  if (!base) return [];
+  const count=view.request.members.length;
+  const price=base.avg_cost_cny;
+  const target=view.request.target_avg_cost_cny;
+  const quality=first.quality_score;
+  const choices=[{row:first,shop:base,title:"偏好优先",note:matchTier(first)==="full" ?
+    "每位成员的明确偏好都有依据" : "仍需确认部分偏好"}];
+  const wishes=new Map<string,Set<string>>();
+  for (const m of view.insights?.matches??[]) {
+    const person=view.request.members.find(p=>p.member_id===m.member_id);
+    if (!person || !m.evidence_refs.length) continue;
+    const dislike=person.dislikes.includes(m.preference);
+    if ((!dislike && !person.preferences[m.preference]) || m.verdict!==(dislike?"FAIL":"PASS")) continue;
+    const supported=wishes.get(m.business_id)??new Set<string>();
+    supported.add(JSON.stringify([m.member_id,m.preference]));
+    wishes.set(m.business_id,supported);
+  }
+  const required=wishes.get(first.business_id);
+  if (!required?.size || quality==null || !base.cuisine || ["未知","其他","其它"].includes(base.cuisine)) return choices;
+  const pool=ranking.slice(1).flatMap(row=>{
+    const shop=shops.get(row.business_id);
+    if (!shop || shop.cuisine!==base.cuisine || matchTier(row)==="tradeoff" || !row.scores.length ||
+        row.group_score==null || row.quality_score==null || shop.avg_cost_cny==null ||
+        (target!=null && shop.avg_cost_cny>target)) return [];
+    const retained=[...required].every(k=>wishes.get(row.business_id)?.has(k));
+    return [{row,shop,retained,cost:shop.avg_cost_cny,q:row.quality_score,p:row.group_score}];
+  });
+  const better=pool.filter(x=>x.q>quality && x.row.composite_score!=null && first.composite_score!=null &&
+    x.row.composite_score>first.composite_score && (x.retained ||
+      (x.p>=75 && x.row.scores.every(s=>s.lower>=50) && x.p>=first.group_score!-25)))
+    .sort((a,b)=>b.row.composite_score!-a.row.composite_score!)[0];
+  const saving=price==null ? undefined : pool.filter(x=>x.retained && x.cost<=price-10 && x.q>=quality-20)
+    .sort((a,b)=>a.cost-b.cost)[0];
+  for (const item of new Set([better,saving])) {
+    if (!item) continue;
+    const {row,shop,q,cost}=item;
+    const diff=Number((q-quality).toFixed(2));
+    const notes=[diff===0?"质量分相同":"质量分"+(diff>0?"高 ":"低 ")+Math.abs(diff)];
+    if (price!=null && price!==cost) notes.push(count+" 人约"+(price>cost?"省":"多花")+" ¥"+
+      Number((Math.abs(price-cost)*count).toFixed(2)));
+    choices.push({row,shop,title:item===saving ? (item===better?"高分又省钱":"同菜系更省钱") : "综合分更高",
+      note:notes.join(" · ")});
+  }
+  return choices;
+}
+
+export function sceneAdvice(view:Session) {
+  const text=view.request.original_text;
+  if (/约会|叙旧|聊天/.test(text)) return "想安静聊天，建议确认用餐时段的大厅噪声和座位间距。";
+  if (/生日|庆生/.test(text)) return "生日聚餐可先确认包间、最低消费和自带蛋糕的要求。";
+  if (/午餐|午饭/.test(text)) return "午休时间有限，建议确认等位和出餐时间。";
+  if (/家庭|一家|家人/.test(text)) return "家庭聚餐可先确认桌型和菜品份量，再按人数估算花费。";
+  if (/下班/.test(text)) return "下班聚餐可先确认晚高峰等位情况和最后点单时间。";
+  return "";
 }
 
 export function compareTop(view:Session, rows:Decision[], first?:Shop, second?:Shop) {

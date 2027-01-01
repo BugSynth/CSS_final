@@ -11,7 +11,7 @@ from backend.app.schemas.api import AgentInput
 from backend.app.orchestration.allergy import allergies, preference_request
 from backend.app.services.reviews import preference_weights
 from backend.app.orchestration.criteria import VERSION, directed_votes, scoring_version
-from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, exclusive, matches_cuisine
+from backend.app.orchestration.criteria import QUALITY, cuisines, direct_quiet, direct_reviews, exclusive, matches_cuisine
 from backend.app.schemas.contracts import EvidenceRecord, RestaurantInsights
 from backend.app.services.reviews import analyze_reviews
 from backend.app.services.search import eligible_pool, sample_pool
@@ -149,8 +149,10 @@ class SessionSearch:
                                                 evidence=[e for e in batch.evidence if e.business_id not in hits])
                 else:
                     subset = batch
-                data = analyze_reviews(self.request, subset, path=self.path, expand_to=50 if initial else None)
-                guard_quiet(data, db)
+                data = analyze_reviews(self.request, subset, path=self.path,
+                                       expand_to=50 if initial else None, direct=direct_reviews())
+                if not direct_reviews():
+                    guard_quiet(data, db)
                 for field in ("matches", "review_features", "evidence"):
                     for item in getattr(data, field):
                         rows[item.business_id][field].append(item)

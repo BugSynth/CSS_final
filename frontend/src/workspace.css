@@ -235,6 +235,23 @@
 
 .choice-summary, .dish-highlights div { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap }
 .choice-summary { margin:12px 0 5px; color:var(--muted); font-size:13px }
+.choice-guide { container-type:inline-size; margin-block:10px; font-size:13px; color:var(--muted) }
+.choice-guide p { margin:8px 0; line-height:1.6 }
+.choice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:8px }
+.local .choice-grid button {
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start;
+  gap:4px; padding:12px; background:#fffdfa; border:1px solid #ded8cf; border-radius:12px;
+  line-height:1.5; font-size:12px; font-weight:400; color:#51473f; text-align:left; overflow-wrap:anywhere;
+}
+.local .choice-grid button:first-child { background:#eff6f1; border-color:#c6dccf }
+.local .choice-grid button:hover { border-color:#568069; box-shadow:0 2px 6px #244b3614 }
+.choice-grid strong { font-size:14px; color:#302924 }
+.choice-grid b { color:var(--green-text); font-size:13px }
+.choice-grid em, .choice-warning { color:var(--amber-text); font-style:normal; font-weight:600 }
+@container (max-width:350px) {
+  .local .choice-grid button { gap:2px; padding:9px 12px }
+  .choice-grid button span { font-size:12px }
+}
 .choice-summary strong { color:var(--green-text); font-size:15px }
 .local .choice-summary button { font-size:12px; min-height:30px; padding:4px 8px; margin-left:auto }
 .fit-tag, .recommend-facts b, .dish-highlights span { font-size:12px; font-weight:600; padding:3px 7px; border-radius:6px }

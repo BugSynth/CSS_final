@@ -19,6 +19,11 @@ V2 = "hybrid-explicit-first-v2"
 VERSION = "hybrid-explicit-first-v3"
 HYBRID_VERSIONS = (LEGACY, V2, VERSION)
 _scoring = ContextVar("scoring_config", default=VERSION)
+_archived = ContextVar("archived_reviews", default=False)
+
+
+def direct_reviews():
+    return not _archived.get()
 
 
 def scoring_version():
@@ -29,9 +34,11 @@ def scoring_version():
 def legacy_replay(version=LEGACY):
     """Pin archived experiments without changing production defaults or other requests."""
     token = _scoring.set(version)
+    archived = _archived.set(True)
     try:
         yield
     finally:
+        _archived.reset(archived)
         _scoring.reset(token)
 
 

@@ -114,6 +114,14 @@ class AspectEvidence(Contract):
     end_ms: int | None = None
 
 
+class DirectEvidence(AspectEvidence):
+    """One mutually exclusive outcome per distinct review mentioning the aspect."""
+    positive: int = Field(ge=0)
+    negative: int = Field(ge=0)
+    mixed: int = Field(ge=0)
+    limited: int = Field(ge=0)
+
+
 class MemberMatch(Contract):
     member_id: str
     business_id: str
@@ -127,7 +135,7 @@ class RestaurantInsights(Contract):
     candidates: list[CandidateRestaurant]
     filtered: list[CandidateRestaurant] = Field(default_factory=list)
     pending_ids: list[str] = Field(default_factory=list)
-    review_features: list[AspectEvidence] = Field(default_factory=list)
+    review_features: list[DirectEvidence | AspectEvidence] = Field(default_factory=list)
     matches: list[MemberMatch] = Field(default_factory=list)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
 

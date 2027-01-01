@@ -2,8 +2,8 @@
 from collections import defaultdict
 from math import asin, cos, isclose, radians, sin, sqrt
 
-from backend.app.orchestration.criteria import QUALITY, direct_quiet
-from backend.app.services.reviews import _ALIASES, _CUISINES, _signals
+from backend.app.orchestration.criteria import QUALITY, direct_quiet, direct_reviews
+from backend.app.services.reviews import _ALIASES, _CUISINES, _signals, scoped_signals
 
 FIELDS = {"city", "cuisine", "avg_cost_cny", "latitude", "longitude"}
 TAGS = {"atmosphere", "special", "dishes"}
@@ -25,6 +25,10 @@ def audit_evidence(request, data, provider, issue, *, hybrid=False):
     shops = {c.business_id: c for c in data.candidates}
     rows, records = {}, {}
     samples = defaultdict(dict)
+    direct = hybrid and direct_reviews()
+    # Older API payloads omit counts entirely. Still recompute their verdicts
+    # from raw evidence and reject partial or forged annotations.
+    annotated = any(hasattr(f, "positive") for f in data.review_features)
     quality = set(QUALITY) if hybrid else set()
     fields = defaultdict(set)
     for key, shop in shops.items():
@@ -85,14 +89,33 @@ def audit_evidence(request, data, provider, issue, *, hybrid=False):
             if content in seen:
                 continue
             seen.add(content)
-            for aspect, sign in _signals(review["content"]):
-                aspects[aspect].setdefault(ref, set()).add(sign)
+            for aspect, sign in (scoped_signals if direct else _signals)(review["content"]):
+                votes = aspects[aspect].setdefault(ref, set())
+                if sign is not None:
+                    votes.add(sign)
         for aspect, hits in aspects.items():
             signs = set().union(*hits.values())
             verdict = "UNKNOWN"
             if len(hits) >= 2 and len(signs) == 1:
                 verdict = "PASS" if True in signs else "FAIL"
-            if hybrid and aspect == "安静" and verdict == "PASS":
+            if direct:
+                pos = sum(votes == {True} for votes in hits.values())
+                neg = sum(votes == {False} for votes in hits.values())
+                mixed = sum(len(votes) == 2 for votes in hits.values())
+                n = pos + neg + mixed
+                verdict = "UNKNOWN"
+                if n >= 2:
+                    needed = n if n < 5 else (4*n + 4)//5
+                    if pos >= needed:
+                        verdict = "PASS"
+                    elif neg >= needed:
+                        verdict = "FAIL"
+                counts = (pos, neg, mixed, len(hits)-n)
+                feature = features.get((key, aspect))
+                actual = tuple(getattr(feature, k, None) for k in ("positive", "negative", "mixed", "limited"))
+                if annotated and counts != actual:
+                    issue("review_features." + aspect + ".counts", key, counts, actual, list(hits))
+            elif hybrid and aspect == "安静" and verdict == "PASS":
                 if sum(direct_quiet(samples[key][r]["content"]) for r in hits) < 2:
                     verdict = "UNKNOWN"
             times = [samples[key][r]["time_ms"] for r in hits if (samples[key][r]["time_ms"] or 0) > 0]

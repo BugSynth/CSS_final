@@ -4,7 +4,7 @@ import sqlite3
 from collections import defaultdict
 from contextlib import closing
 
-from backend.app.schemas.contracts import AspectEvidence, GroupRequest, MemberMatch, RestaurantInsights
+from backend.app.schemas.contracts import AspectEvidence, DirectEvidence, GroupRequest, MemberMatch, RestaurantInsights
 from backend.app.services.constraints import CUISINES, cuisine_matches
 
 from backend.app.services.dianping import DB
@@ -60,7 +60,28 @@ def _signals(text):
                 yield aspect, positive
 
 
-def _features(key, samples):
+# Avoid treating “性价比” and “比较安静” as comparisons to another venue.
+_OTHER_STORE = re.compile(
+    r"其[它他].{0,5}(?:店|餐厅)|(?:(?<!性价)比(?!较)|不如).{0,10}(?:店|餐厅|馆)|隔壁|别家|别的店"
+)
+_CONDITIONAL_QUIET = re.compile(r"人不(?:是)?(?:太|很)?多|人少|没什么人|人很少|人比较少|没几个人|人流量小")
+
+
+def scoped_signals(content):
+    """None records a mention without casting a vote about this restaurant."""
+    from backend.app.orchestration.criteria import LIMITED
+
+    for sentence in re.split(r"[。！？!?\n；;]", content):
+        if not _ANY_SIGNAL.search(sentence):
+            continue
+        other = _OTHER_STORE.search(sentence)
+        for aspect, sign in _signals(sentence):
+            limited = other or (aspect == "安静" and (
+                _CONDITIONAL_QUIET.search(sentence) or LIMITED.search(sentence)))
+            yield aspect, None if limited else sign
+
+
+def _features(key, samples, *, direct=False):
     votes = defaultdict(dict)
     seen = set()
     for ref, content, timestamp in samples:
@@ -68,17 +89,31 @@ def _features(key, samples):
         if not text or text in seen:
             continue
         seen.add(text)
-        for aspect, positive in _signals(content):
+        for aspect, positive in (scoped_signals if direct else _signals)(content):
             signs, _ = votes[aspect].setdefault(ref, (set(), timestamp))
-            signs.add(positive)
+            if positive is not None:
+                signs.add(positive)
     for aspect, hits in votes.items():
         signs = set.union(*(entry[0] for entry in hits.values()))
         times = [t for _, t in hits.values() if t and t > 0]
         verdict = "UNKNOWN"
         if len(hits) >= 2 and len(signs) == 1:
             verdict = "PASS" if True in signs else "FAIL"
-        yield AspectEvidence(
-            business_id=key, aspect=aspect, sample_size=len(hits), verdict=verdict,
+        counts = {}
+        if direct:
+            groups = [vote for vote, _ in hits.values()]
+            pos, neg = groups.count({True}), groups.count({False})
+            limited = groups.count(set())
+            size = len(groups) - limited
+            counts = dict(positive=pos, negative=neg, mixed=size-pos-neg, limited=limited)
+            # Two consistent reviews, or a clear majority in a larger sample.
+            # Mixed reviews stay in the denominator and never vote twice.
+            verdict = "UNKNOWN"
+            if size >= 2 and (max(pos, neg) == size or (size >= 5 and max(pos, neg)*5 >= size*4)):
+                verdict = "PASS" if pos > neg else "FAIL"
+        model = DirectEvidence if direct else AspectEvidence
+        yield model(
+            **counts, business_id=key, aspect=aspect, sample_size=len(hits), verdict=verdict,
             evidence_refs=list(hits), start_ms=min(times, default=None), end_ms=max(times, default=None),
         )
 
@@ -106,7 +141,7 @@ def _needs_more(member, initial, key, shop, tag_refs, cuisine_refs):
             feature = initial.get(aspect)
             if feature and feature.verdict != "UNKNOWN":
                 return False
-            if not feature or feature.sample_size < 2:
+            if not feature or feature.sample_size - getattr(feature, "limited", 0) < 2:
                 gap = True
         elif (key, pref) in tag_refs or (
             key in cuisine_refs and shop.cuisine not in {"", "未知", "其他", "其它"}
@@ -129,7 +164,7 @@ def _read_reviews(db, evidence):
 
 
 def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path=DB,
-                    expand_to: int | None = None) -> RestaurantInsights:
+                    expand_to: int | None = None, direct=False) -> RestaurantInsights:
     """Recheck evidence ownership, replace derived values, and retain the original sample."""
     if expand_to is not None and expand_to < 1:
         raise ValueError("Invalid review cap")
@@ -196,7 +231,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
                                 tag_refs[key, label] = cite(key, field)
             if not aspects_needed or not expand_to or len(samples[key]) >= expand_to:
                 continue
-            initial = {f.aspect: f for f in _features(key, samples[key])}
+            initial = {f.aspect: f for f in _features(key, samples[key], direct=direct)}
             unchanged_features[key] = initial
             if not any(_needs_more(m, initial, key, candidates[key], tag_refs, cuisine_refs)
                        for m in request.members):
@@ -217,7 +252,7 @@ def analyze_reviews(request: GroupRequest, insights: RestaurantInsights, *, path
     for key, shop in candidates.items():
         aspects = unchanged_features.get(key)
         if aspects is None:
-            aspects = {f.aspect: f for f in _features(key, samples[key])}
+            aspects = {f.aspect: f for f in _features(key, samples[key], direct=direct)}
         features.extend(aspects.values())
         for member in request.members:
             for preference in preference_weights(member):

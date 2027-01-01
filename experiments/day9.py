@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from backend.app.orchestration.local import dispatch
 from backend.app.schemas.api import AgentInput
+from backend.app.orchestration.criteria import VERSION, legacy_replay
 from backend.app.schemas.contracts import TaskContext
 from experiments.runner import PLAN, digest, encode, inject, snapshot, validate
 
@@ -18,6 +19,7 @@ FIELDS = ("wall_ms", "elapsed_ms", "model_calls", "tool_calls", "input_tokens", 
 ROLES = ("requirement", "restaurant", "recommendation", "verification")
 
 
+@legacy_replay(VERSION)  # Pin evidence handling to the archived V3 fixtures.
 def single(role, key, data, plan, path, variant=False):
     # Give the role its own input copy, never the result of a preceding test.
     ctx = TaskContext(session_id=role, run_id=role, task_id=f"{role}:1",

@@ -3,7 +3,7 @@ import { ArrowUp, BookOpen, Cake, Flame, Heart, House, ChevronRight, Code2, Hist
 import { versions } from "./trace";
 import { Collaboration } from "./Collaboration";
 import { groups, httpClient, roles, titles, type Role, type Progress } from "./client";
-import { appendEvents, compareTop, costNote, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
+import { appendEvents, compareTop, costNote, diningChoices, sceneAdvice, matchFacts, matchTier, scoreSummary, buckets, context, dishSummary, firstBucket, verified, usageText, type Bucket, type Decision, type Detail, type Session, type Shop, type Strategy } from "./session";
 import "./workspace.css";
 
 const api = httpClient();
@@ -152,6 +152,12 @@ function Evidence({view, row, shop, sampled, cache, close}: {
       <small>历史记录不保证当前在售。{row.allergy?"菜名无法确认配料，不能据此判断过敏风险。":""}</small>
     </section>}
     <ScorePanel row={row} detail/>
+    {row.scores.length>0 && view.insights?.review_features?.some(f=>f.business_id===row.business_id && f.positive!=null) && <section>
+      <h3>偏好与分歧</h3>
+      <RecommendationFacts view={view} row={row} shop={shop}/>
+      <p>正负指对该方面的评价。每条去重评论每项只计一次，混合评价单列。跨店比较和有条件的安静描述不参与表决。</p>
+      <p>至少 2 条直接评价才判断方向。少于 5 条须一致，达到 5 条后同向占比至少 80%。样本只反映历史记录。</p>
+    </section>}
     <p className="decision-reason">{row.reason}</p>
     {row.allergy && <p>{dishSummary(row.allergy)}</p>}
     {!!info?.review_count && entries.length>0 && <section className="dish-clues">
@@ -222,6 +228,8 @@ const Results = memo(function Results({view}: {view:Session}) {
   const allergy = rec.pending.find(d=>d.allergy)?.allergy;
   const rows = tab==="ranking" && preferred.length && !includeTradeoffs ? preferred : rec[tab];
   const pages = Math.ceil(rows.length/pageSize);
+  const choices = tab==="ranking" && !page ? diningChoices(view) : [];
+  const scene = sceneAdvice(view);
   const comparison = tab==="ranking" && !page && preferred.length>=2 ?
     compareTop(view,preferred,shops.get(preferred[0].business_id)?.shop,shops.get(preferred[1].business_id)?.shop) : "";
   return <>
@@ -242,11 +250,26 @@ const Results = memo(function Results({view}: {view:Session}) {
     })}</div>
     {tab==="ranking" && rec.ranking.length>0 && <div className="choice-summary">
       <strong>{full ? full+" 家偏好全部匹配" : preferred.length ? "符合硬性条件" : "暂未找到能兼顾每个人的餐厅"}</strong>
-      {preferred.length>full && preferred.some(d=>matchTier(d)==="partial") && <span>另有 {preferred.length-full} 家部分匹配</span>}
+      {preferred.length>full && preferred.some(d=>matchTier(d)==="partial") && <span>{full>0?"另有 ":""}{preferred.length-full} 家部分匹配</span>}
       {!!others && !!preferred.length && <button className="faint" aria-pressed={includeTradeoffs}
         onClick={()=>{showTradeoffs(!includeTradeoffs);setPage(0);}}>
         {includeTradeoffs?"收起需取舍的餐厅":"查看另 "+others+" 家需取舍的餐厅"}</button>}
     </div>}
+    {choices.length>0 && <section className="choice-guide" aria-label="选店对比">
+      {choices.length>1 && <div className="choice-grid">{choices.map(({row,shop,title,note})=>{
+        const unknown=matchFacts(view,row).filter(f=>f.state==="UNKNOWN").map(f=>f.who+" · "+f.label);
+        return <button type="button" key={row.business_id} onClick={()=>select(row)}>
+          <b>{title}</b><strong>{shop.name}</strong>
+          <span>{price(shop)} · {costNote(view,shop).split(" · ")[0]}</span>
+          <span>{note}</span>
+          {unknown.length>0 && <em>待确认 · {unknown.join("、")}</em>}
+        </button>;
+      })}</div>}
+      {matchTier(choices[0].row)==="partial" && <p className="choice-warning">首选仍需确认
+        {matchFacts(view,choices[0].row).filter(f=>f.state==="UNKNOWN").map(f=>f.who+"的"+f.label).join("、")}。
+        {scene}</p>}
+      {scene && matchTier(choices[0].row)!=="partial" && <p>{scene}</p>}
+    </section>}
     {rows.some(d=>d.quality_fields&&d.group_score!=null)&&<p className="ranking-note">
       优先满足每个人的偏好，同等条件下再看综合分。{tab==="pending"?"分数不代表已满足限制。":"点击查看菜品和评论依据。"}
     </p>}

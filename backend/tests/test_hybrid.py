@@ -64,6 +64,44 @@ def test_conflict_and_reply(client, answer, first):
     assert reply["verification"]["verdict"] == "PASS"
 
 
+def test_review_counts_are_verified_against_snapshot(client, snapshot):
+    with closing(sqlite3.connect(snapshot)) as db, db:
+        db.execute("UPDATE review SET content='包间安静。大厅很安静。' WHERE review_id=2")
+    view = run(client, "上海两人聚餐，甲喜欢本帮菜，乙喜欢安静，人均最多80元。")
+    data = view["insights"]
+    f = next(x for x in data["review_features"] if x["aspect"] == "安静" and x["business_id"] == "s80")
+    assert (f["positive"], f["negative"], f["mixed"], f["limited"]) == (2, 0, 0, 0)
+    f.update(positive=1, negative=1)
+    assert probe(client, view, insights=data) == "FAIL"
+
+
+@pytest.mark.parametrize("positive,negative,mixed,expected", [
+    (1, 0, 0, "UNKNOWN"), (2, 0, 0, "PASS"), (2, 1, 0, "UNKNOWN"),
+    (3, 1, 0, "UNKNOWN"), (4, 1, 0, "PASS"), (10, 1, 0, "PASS"),
+    (1, 4, 0, "FAIL"), (3, 1, 1, "UNKNOWN"), (4, 0, 1, "PASS"),
+])
+def test_review_majority_and_dedup(positive, negative, mixed, expected):
+    from backend.app.services.reviews import _features
+
+    texts = ["服务好"] * positive + ["服务差"] * negative + ["服务好。不过服务差"] * mixed
+    samples = [(str(i), str(i) + text, 0) for i, text in enumerate(texts)]
+    samples.append(("duplicate", " 0 服务好", 0))
+    feature, = _features("shop", samples, direct=True)
+    assert (feature.positive, feature.negative, feature.mixed) == (positive, negative, mixed)
+    assert feature.verdict == expected
+
+
+def test_direct_review_scope():
+    from backend.app.services.reviews import _features
+
+    texts = ["比五层的那些餐厅安静多了", "人少，所以比较安静", "包房很安静",
+             "这里比较安静", "隔壁的服务好。这里性价比高，这家店不错"]
+    features = {f.aspect: f for f in _features("shop", [(str(i), t, 0) for i,t in enumerate(texts)], direct=True)}
+    quiet = features["安静"]
+    assert (quiet.verdict, quiet.positive, quiet.limited) == ("UNKNOWN", 1, 3)
+    assert features["性价比"].positive == features["服务"].limited == 1
+
+
 def test_quiet_evidence_is_not_just_a_room(client, snapshot):
     with closing(sqlite3.connect(snapshot)) as db, db:
         db.execute("UPDATE review SET content='包间很安静。' WHERE review_id=2")

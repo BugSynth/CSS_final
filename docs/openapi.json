@@ -1029,6 +1029,96 @@
         ],
         "title": "Decision"
       },
+      "DirectEvidence": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "title": "Business Id"
+          },
+          "aspect": {
+            "type": "string",
+            "title": "Aspect"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "UNKNOWN"
+            ],
+            "title": "Verdict"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "sample_size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sample Size"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ms"
+          },
+          "positive": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Positive"
+          },
+          "negative": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Negative"
+          },
+          "mixed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Mixed"
+          },
+          "limited": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limited"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "business_id",
+          "aspect",
+          "verdict",
+          "evidence_refs",
+          "sample_size",
+          "positive",
+          "negative",
+          "mixed",
+          "limited"
+        ],
+        "title": "DirectEvidence",
+        "description": "One mutually exclusive outcome per distinct review mentioning the aspect."
+      },
       "DishAlert": {
         "properties": {
           "member_id": {
@@ -1780,7 +1870,14 @@
           },
           "review_features": {
             "items": {
-              "$ref": "#/components/schemas/AspectEvidence"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DirectEvidence"
+                },
+                {
+                  "$ref": "#/components/schemas/AspectEvidence"
+                }
+              ]
             },
             "type": "array",
             "title": "Review Features"
