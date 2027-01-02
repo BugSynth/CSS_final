@@ -5,3 +5,6 @@ results/stable-preferences/* text eol=lf
 results/price-benefit/*.json text eol=lf
 results/price-benefit/*.csv text eol=lf
 results/price-benefit/*.jsonl text eol=lf
+results/day32/*.jsonl text eol=lf
+results/day32/*.csv text eol=lf
+results/day32/*.json text eol=lf

@@ -25,7 +25,7 @@ CASES = ("normal", "weight", "cross_store")
 
 
 @contextmanager
-def loopback():
+def loopback(*, requirement_answer=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), LocalModel) as server:
         server.requests, server.steps = [], []
         config = {"baseURL": f"http://127.0.0.1:{server.server_port}", "apiKeyEnv": "DEEPSEEK_API_KEY"}
@@ -33,7 +33,8 @@ def loopback():
 
         def scripted(role, prompt, **kwargs):
             if role == "requirement":
-                answer = EDIT if server.edit else DETAILS
+                answer = (requirement_answer(prompt) if requirement_answer else
+                          EDIT if server.edit else DETAILS)
             else:
                 server.steps.extend((name, "") for name in dsh.TOOLS[role])
                 answer = {"pick": server.pick if role == "restaurant" else 0}

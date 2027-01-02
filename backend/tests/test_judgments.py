@@ -64,3 +64,24 @@ def test_member_interval_uses_matching_shop_and_member():
     shop = SimpleNamespace(business_id="s1", evidence_refs=["city", "a", "b", "c"])
     assert member_refs(turn, shop, "乙") == ["c"]
     assert member_refs(turn, shop) == ["a", "c"]
+
+
+@pytest.mark.parametrize("text", ['{"pick":1}', '```json\n{"pick":1}\n```'])
+def test_pick_resolves_exactly_one_local_option(text):
+    options = [Judgment(action="focus", basis="first"), Judgment(action="expand", basis="second")]
+    assert select(text, options) is options[1]
+
+
+@pytest.mark.parametrize(("text", "reason"), [
+    ("", "空回复"),
+    ('private {"pick":0}', "JSON 格式错误"),
+    ('{"pick":0,"pick":1}', "唯一"),
+    ('{"pick":"private"}', "不是整数"),
+    ('{"pick":true}', "不是整数"),
+    ('{"pick":2}', "超出"),
+    ('```json\n{"pick":0}\n```\nprivate', "JSON 格式错误"),
+])
+def test_bad_pick_explains_failure_without_copying_reply(text, reason):
+    result = select(text,[Judgment(action="focus",basis="first"),Judgment(action="expand",basis="second")])
+    assert result.action == "invalid" and reason in result.basis
+    assert "private" not in result.basis and not result.refs and result.repair_role is None

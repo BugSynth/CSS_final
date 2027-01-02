@@ -4,6 +4,7 @@
 
 | 实验 | 报告 | 结果 |
 |---|---|---|
+| Day 32 · V3 官方三对验收 | [实验与无效交接](day32/README.md) | [逐例用量](day32/acceptance.csv) · [官方记录](day32/official.jsonl) · [脱敏诊断](day32/handoff.jsonl) |
 | 评分稳定性与补查 | [对照、反例和复现](stable-preferences/README.md) | [149 组结果](stable-preferences/checked.csv) · [逐店证据](stable-preferences/checked.jsonl) |
 | 方案四与价格取舍 | [比较、复算与证据](price-benefit/README.md) | [149 组逐例](price-benefit/paired-10.csv) · [候选与引用](price-benefit/decisions.jsonl) · [答辩核对](price-benefit/course.md) |
 | 动态偏好证据离线试算 | [公式、对照与局限](dynamic-preferences.md) | [四种排序逐组明细](dynamic-preferences.csv) · [脚本](../dynamic_preferences.py) |

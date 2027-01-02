@@ -1,0 +1,18 @@
+{
+  "base": "1d0d974",
+  "local_result": "2af45b9fa8f7ed30466e3285dbe4255fe2651389d5f6efd456086de9a5c7ba66",
+  "outputs": {
+    "acceptance.csv": "245d2f6524a1aa032dc919443725eef1384862bfe2ec2bc5b79686bbae5fe3fa",
+    "handoff.jsonl": "bb146fd4f6cfa07ed836537e63b3a5f527ea9ec0effd766714d8fe4ede37eb33",
+    "local.jsonl": "bf3dcc8f74d5c0388a080937ffe767ddd73a46f84658bec4c9dd740220c66786",
+    "loopback.jsonl": "021adcb0fe81024aaf2d8542bb4b761c18224fe251e3d01a6a95e91dd90296dd",
+    "official.jsonl": "6fdffa86ed39e757cdb838354cd4c920456012c907f5aec8607300ebb11d655f"
+  },
+  "plan": "a688156673d48abf007e161226dde12731849e71bd0373254d21e17efb91b560",
+  "pre_probe_judgments_py_lf": "3597a4af542e08af198bda228210eb8cd7ab44bdc770c9d3b649e6234e94bf6e",
+  "provider_runs": 6,
+  "reference_replay_hash_seed": [
+    0,
+    97
+  ]
+}

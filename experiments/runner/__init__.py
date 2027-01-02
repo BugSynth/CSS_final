@@ -134,7 +134,7 @@ def measure(usage, version, start):
     return dict(version=version, wall_ms=wall_ms, **data)
 
 
-def run_case(store, path, plan, case, strategy, mode):
+def run_case(store, path, plan, case, strategy, mode, *, observe=None):
     change = case.get("replace")
     expected = case["expected"]
     injected = []
@@ -161,6 +161,8 @@ def run_case(store, path, plan, case, strategy, mode):
             break
         costs.append(measure(view.usage, view.request_version, start))
         turn = summarize(view, path, plan, expected, index)
+        if observe is not None:
+            observe(view, turn)
         turns.append(turn)
         failures.extend(f"v{index+1}.{k}" for k, ok in turn["checks"].items() if not ok)
         if not turn["checks"]["verified"]:
