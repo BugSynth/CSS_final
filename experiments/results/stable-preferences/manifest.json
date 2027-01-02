@@ -1,0 +1,10 @@
+{
+  "base": "5a1537eb6cfa65415bb4a0e89a4fa3857b7c12cc1dd671a2a77ad9d0d7a398f7",
+  "input_sha256": "fb81ce3d83d3b799434ae77e41fbf27aa38ed66c919ad3e0efea9993c15c8e7e",
+  "plan": "4556563d1e541a78b7d59c445996d3956b0fe42c440799ecccd75b430c4127b4",
+  "results": {
+    "evidence.jsonl": "79fc67f21a5199b48dd8c46aec35fad86a71dbc77204444f3efe0e43468b8e10",
+    "paired.csv": "fd4ef399a111f8e59b5486d1d1b61356b5a2c14d219ae448a8dc9055ed2230eb",
+    "summary.json": "1cc53a21714f3ba2d83089fae4783487639f20b373bb3583e4ff23ce7b564df4"
+  }
+}

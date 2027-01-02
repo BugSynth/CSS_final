@@ -1,6 +1,7 @@
 dynamic_preferences.py text eol=lf
 price_benefit.py text eol=lf
 results/dynamic-preferences.csv text eol=lf
+results/stable-preferences/* text eol=lf
 results/price-benefit/*.json text eol=lf
 results/price-benefit/*.csv text eol=lf
 results/price-benefit/*.jsonl text eol=lf

@@ -1,0 +1,67 @@
+{
+  "calls": 0,
+  "eligible": 100,
+  "price_rate": 10,
+  "priors": [
+    2,
+    4,
+    8
+  ],
+  "scaled": {
+    "changed": 9,
+    "cheaper": 0,
+    "dearer": 9,
+    "eligible": {
+      "composite": 0.108076,
+      "cost": 1.66,
+      "fixed": -0.13225,
+      "p": 0.551723,
+      "q": -1.158209,
+      "worst": 0.702751
+    },
+    "max_drop": 4.444444444444457,
+    "sensitive": 5,
+    "switched": {
+      "composite": 1.200841,
+      "cost": 18.444444,
+      "fixed": -1.469442,
+      "p": 6.130254,
+      "q": -12.868987,
+      "worst": 7.80834
+    }
+  },
+  "stable": {
+    "changed": 2,
+    "cheaper": 2,
+    "dearer": 0,
+    "eligible": {
+      "composite": -0.031094,
+      "cost": -0.17,
+      "fixed": -0.029612,
+      "p": -0.022222,
+      "q": -0.040697,
+      "worst": -0.033333
+    },
+    "max_drop": 3.333333333333343,
+    "sensitive": 1,
+    "switched": {
+      "composite": -1.554681,
+      "cost": -8.5,
+      "fixed": -1.480607,
+      "p": -1.111111,
+      "q": -2.03485,
+      "worst": -1.666667
+    }
+  },
+  "status": {
+    "ask": 10,
+    "compared": 44,
+    "no_cheaper_peer": 11,
+    "no_score": 25,
+    "partial": 2,
+    "pending": 11,
+    "price_unresolved": 1,
+    "value_already_requested": 45
+  },
+  "total": 149
+}

@@ -1,0 +1,18 @@
+{
+  "actions": {
+    "retain": 95,
+    "trade": 5,
+    "untouched": 49
+  },
+  "adaptive": true,
+  "baseline_supported": 100,
+  "cap": 50,
+  "costs_saved": -10.0,
+  "files": {
+    "checked.csv": "f53c026eef16ea14481e9ec963fbaa9e260d1dbe4c76ae6be7903506ed554e68",
+    "checked.jsonl": "cced52fd184eeadf5de7e85a8bb2504e83fd4a7d890d88ef11827b8858c24e49",
+    "manifest.json": "fb41ac0ab97934cf2acb948773ee3fa776900c1f3704ae66be105e5eb626b7ad"
+  },
+  "final_supported": 100,
+  "store_checks": 492
+}
